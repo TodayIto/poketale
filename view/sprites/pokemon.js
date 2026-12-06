@@ -7,13 +7,14 @@ import { teamOf, fieldOffset, DRAW_ORDER } from '../positions.js';
 
 /** Placement moved by (dx, dy): anchor and sprite box together */
 const shifted = (placement, dx, dy) => (dx || dy ? { ...placement, x: placement.x + dx, y: placement.y + dy,
+  ground: placement.ground && [placement.ground[0] + dx, placement.ground[1] + dy],
   box: { left: placement.box.left + dx, top: placement.box.top + dy, right: placement.box.right + dx, bottom: placement.box.bottom + dy } } : placement);
 
 export class PokemonSprite {
   constructor(scene, side, mon, asset) {
     this.scene = scene; this.side = side; this.mon = { ...mon }; this.asset = asset;
     const player = teamOf(side) === 'player';
-    this.placement = shifted(placeSprite(asset, teamOf(side)), ...fieldOffset(scene.double, side));
+    this.placement = shifted(placeSprite(asset, teamOf(side), mon), ...fieldOffset(scene.double, side));
     this.container = scene.add.container(this.placement.x, this.placement.y).setDepth(player ? 2 : 1).setVisible(false);
     scene.field.add(this.container);
     if (scene.double) this.keepDrawOrder();

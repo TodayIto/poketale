@@ -92,10 +92,10 @@ export function fieldLayout(double, mons) {
   const tOf = position => (who === 'both' ? (team(position) === 'enemy' ? 0.5 + SPREAD : 0.5 - SPREAD) : 0.5);
   for (const position of positions) {
     const { box } = mons[position], side = team(position);
-    const foot = [(box.left + box.right) / 2, box.bottom];
-    if (!who) { out.mons[position] = { kind: 'normal', centre: foot, zoom: 1, move: [0, 0], depth: box.bottom }; continue; }
+    const foot = mons[position].ground ?? [(box.left + box.right) / 2, box.bottom];
+    if (!who) { out.mons[position] = { kind: 'normal', centre: foot, zoom: 1, move: [0, 0], depth: foot[1] }; continue; }
     if (mons[position].giant) {
-      const spot = giantSpot(double, who, side), zoom = giantZoom(double, who, side, box.right - box.left, box.bottom - box.top);
+      const spot = giantSpot(double, who, side), zoom = giantZoom(double, who, side, box.right - box.left, foot[1] - box.top);
       // my giant is in front of everything, the foe's behind everything (rule 5)
       out.mons[position] = { kind: 'giant', centre: foot, zoom, move: [spot.x - foot[0], spot.feet - foot[1]], depth: side === 'player' ? Infinity : -Infinity };
     } else if (middles.includes(position)) {
@@ -147,7 +147,7 @@ export function quadLayout(mons) {
   const out = { who: who ?? 'quad', camera: { zoom: 1, tilt: 0, horizon: HORIZON }, mons: {}, bases: {}, middles: [] };
   for (const side of ['player', 'enemy']) out.bases[side] = { show: false, centre: BASE_CENTRE[side], zoom: 1, move: [0, 0] };
   for (const position of positions) {
-    const { box } = mons[position], foot = [(box.left + box.right) / 2, box.bottom], w = box.right - box.left, h = box.bottom - box.top;
+    const { box } = mons[position], foot = mons[position].ground ?? [(box.left + box.right) / 2, box.bottom], w = box.right - box.left, h = foot[1] - box.top;
     if (team(position) === 'enemy') {
       const zoom = Math.min(QUAD_BOSS.height / h, QUAD_BOSS.width / w, MAX_GROW);
       out.mons[position] = { kind: 'giant', centre: foot, zoom, move: [0, 0], depth: -Infinity };

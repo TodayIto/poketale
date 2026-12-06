@@ -179,7 +179,7 @@ function installSheet(assets, mon, back, key, url, sheet, failures, cached) {
 
   assets.scene.anims.create({ key, frameRate: 1000, repeat: -1,
     frames: durations.map((ms, i) => ({ key, frame: i, duration: ms - 1 })) });
-  const result = { key, frame: 0, bounds, width: w, height: h, medianOpaquePixels, url, durations, fallback: failures };
+  const result = { key, frame: 0, bounds, width: w, height: h, medianOpaquePixels, url, durations, fallback: failures, spriteId: mon.spriteId };
   assets.diagnostics.push({ sprite: mon.spriteId, back, url, frames: durations.length, cached, bounds, width: w, height: h,
     sheet: [canvas.width, canvas.height], medianOpaquePixels, durations, fallback: failures });
   return result;

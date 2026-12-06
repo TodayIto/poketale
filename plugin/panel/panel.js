@@ -512,7 +512,7 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
 
     const shownUi = now.unreadable && !ui.message ? { ...ui, message: { text: unreadableLine(now.lang), error: true } } : ui;
     const view = renderPanel(panelModel({ state: now.state, ctx: now.ctx, lang: now.lang, locked: now.locked, resume: now.resume, debug: now.debug, offer: now.offer, travel: now.travel,
-      compat: now.compat, dexHome: now.dex?.home ?? null, dexRegions: now.dex?.regions ?? [], dexMentions: now.dex?.mentions ?? [], ui: shownUi, screen, money: now.money, labHere: now.labHere ?? false }), { aux: now.aux, picture: pictures?.src, shift: shiftNow(), below: now.below, room: now.room,
+      compat: now.compat, dexHome: now.dex?.home ?? null, dexRegions: now.dex?.regions ?? [], dexMentions: now.dex?.mentions ?? [], ui: shownUi, screen, money: now.money, labHere: now.labHere ?? false }), { aux: now.aux, picture: pictures?.src, boxScale: pictures?.boxScale, shift: shiftNow(), below: now.below, room: now.room,
       rested: glow && Date.now() < glow.until ? glow.uids : null, drag: !!drag(), tale: now.tale ?? null });
     const states = [view.open && PANEL_STATES.open, view.locked && PANEL_STATES.locked, view.gathered && PANEL_STATES.gathered].filter(Boolean);
 
