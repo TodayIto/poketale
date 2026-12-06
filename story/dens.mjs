@@ -11,6 +11,7 @@ import { gimmicksFor } from './gimmicks.mjs';
 import { eggMovesOf } from '../engine/breeding.mjs';
 import { badgeCountIn } from './badges.mjs';
 import { OUTSIDE_ITEMS, isTr } from './items.mjs';
+import { rulesAt } from './setting-changes.mjs';
 
 export const DENS = Object.freeze({
   glow: Object.freeze({ one: 20, from: 5, most: 50 }),
@@ -152,7 +153,7 @@ function denRecords(chat, actions, place) {
   for (const action of actions ?? []) {
     const record = action?.type === 'zone' ? action.ops?.[0]?.zone : null;
     if (!isDen(record) || record.place !== place || !index.has(record.at)) continue;
-    (record.got === 'den' ? out.challenges : out.wishes).push({ record, index: index.get(record.at) });
+    (record.got === 'den' ? out.challenges : out.wishes).push({ record, index: index.get(record.at), time: action.at });
   }
   return out;
 }
@@ -164,10 +165,12 @@ export function denAt(chat, i, { place, region, state = null, actions = [], top 
   const { challenges, wishes } = denRecords(chat, actions, place);
   const today = challenges.filter(c => denDay(chat, c.index).key === day.key);
   const last = challenges.at(-1) ?? null;
-  const caught = c => battleOf(c.record)?.outcome === 'capture';
-  if (today.some(caught)) return null;
+  const readAt = rulesAt(chat);
+  // A win without a catch clears the den only from denWins013; before it, the den stays open to retry, as in 0.1.2.
+  const cleared = c => { const outcome = battleOf(c.record)?.outcome; return outcome === 'capture' || (outcome === 'win' && readAt(c.index, c.time).denWins013); };
+  if (today.some(cleared)) return null;
 
-  const lostStays = last && !caught(last) && battleOf(last.record)?.phase !== 'discarded'
+  const lostStays = last && !cleared(last) && battleOf(last.record)?.phase !== 'discarded'
     && (day.dated ? denDay(chat, last.index).key === day.key : day.ai - denDay(chat, last.index).ai < DENS.lostMessages);
   const wished = wishes.some(w => denDay(chat, w.index).key === day.key);
   const lit = lostStays ? 'lost' : wished ? 'wish' : denGlows(place, day.key) ? 'day' : null;
@@ -274,8 +277,11 @@ export function denRewards(den, { seed, dex, bossTypes = [], known = bagKnows(de
 export const denBalls = (bag, isBall) => Object.entries(bag ?? {}).filter(([id, n]) => n > 0 && isBall(id));
 
 export function raidCatch(result, ball, rewards = []) {
-  const won = result?.raid?.won && result.raid.catch;
-  if (!won || !ball) return result;
+  const won = result?.raid?.won;
+  if (!won) return result;
+  const rewarded = { ...result, raidRewards: rewards.map(([id, n]) => [id, n]) };
+  // Loot belongs to the victory, even when catching is skipped or no balls remain.
+  if (!ball || !result.raid.catch) return rewarded;
   const { uid, species } = result.raid.catch;
-  return { ...result, captured: { uid, species, ball, raid: true }, itemsUsed: [...(result.itemsUsed ?? []), { item: ball, raid: true }], raidRewards: rewards.map(([id, n]) => [id, n]) };
+  return { ...rewarded, captured: { uid, species, ball, raid: true }, itemsUsed: [...(result.itemsUsed ?? []), { item: ball, raid: true }] };
 }

@@ -313,7 +313,7 @@ export function mountBattle({ parent = document.body, fetchBytes, onClose = () =
     const ball = await new Promise(resolve => {
       const picker = mountRaidCatch(screenBox, { lang, balls, onPick: id => { picker.remove(); resolve(id); } });
     });
-    return ball ? catcher.pick(result, ball) : result;
+    return catcher.pick(result, ball); // resolve victory rewards even if the catch was skipped
   }
 
   function showEnd(result) {
