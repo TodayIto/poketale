@@ -39,6 +39,8 @@ function settingsProblem(settings) {
   if (settings === null) return null;
   if (!isRecord(settings) || !BATTLE_RULES.includes(settings.battleRule) || !isRecord(settings.rows)) return 'shape';
   if (!Object.entries(settings.rows).every(([key, value]) => isChatRow(key, value))) return 'shape';
+  if (settings.battleStyle !== undefined && !isChatRow('battleStyle', settings.battleStyle)) return 'shape';
+  if (settings.battleStyle !== undefined && settings.rows.battleStyle !== undefined && settings.battleStyle !== settings.rows.battleStyle) return 'shape';
   if (settings.gameWorld !== undefined && settings.gameWorld !== null && !GAME_WORLDS.includes(settings.gameWorld)) return 'shape';
   if (settings.battlesOff !== undefined && typeof settings.battlesOff !== 'boolean') return 'shape';
   return null;
@@ -54,7 +56,17 @@ export function slotProblem(slot, sim = null) {
 export const fileFailure = why => failed(why === 'version' ? 'slotVersion' : why === 'big' ? 'slotBig' : 'slotFile');
 
 /** A slot's file / stored text */
-export const slotText = slot => JSON.stringify(slot);
+export const slotText = slot => JSON.stringify(slot.settings ? { ...slot, settings: storedSettings(slot.settings) } : slot);
+
+// 0.1.2 rejects unknown rows, but permits optional settings metadata. Keep Set
+// implicit and store Switch outside rows so either slot still opens in 0.1.2
+// (which uses Set). Older local slots with the row remain readable.
+const styleOf = settings => settings?.battleStyle ?? settings?.rows?.battleStyle ?? 'set';
+function storedSettings(settings) {
+  if (settings == null || settingsProblem(settings)) return clone(settings);
+  const { battleStyle: _, rows: { battleStyle: __, ...rows }, ...rest } = settings;
+  return { ...rest, rows, ...(styleOf(settings) === 'switch' ? { battleStyle: 'switch' } : {}) };
+}
 
 export function readSlotText(text, sim = null) {
   if (!isText(text) || !text.trim()) return { why: 'json' };
@@ -68,12 +80,12 @@ export function readSlotText(text, sim = null) {
 export function chatSettingsOf(chat, settings, { gameWorld = false } = {}) {
   const now = chatRulesNow(chat, settings);
   if (!now.values) return null;
-  return { battleRule: now.battleRule, rows: Object.fromEntries(CHAT_ROW_KEYS.map(key => [key, now.values[key]])),
-    ...(gameWorld ? { gameWorld: gameWorldOf(chat) } : {}), battlesOff: battlesOff(chat) };
+  return storedSettings({ battleRule: now.battleRule, rows: Object.fromEntries(CHAT_ROW_KEYS.map(key => [key, now.values[key]])),
+    ...(gameWorld ? { gameWorld: gameWorldOf(chat) } : {}), battlesOff: battlesOff(chat) });
 }
 
 export function makeSlot({ state, settings = null, char = '', chat = '', now = Date.now() }) {
-  return { kind: SLOT_KIND, v: SLOT_VERSION, savedAt: now, char: String(char ?? ''), chat: String(chat ?? ''), state: clone(state), settings: settings ? clone(settings) : null };
+  return { kind: SLOT_KIND, v: SLOT_VERSION, savedAt: now, char: String(char ?? ''), chat: String(chat ?? ''), state: clone(state), settings: settings ? storedSettings(settings) : null };
 }
 
 // -- The plugin's storage ------------------------------------------
@@ -114,7 +126,7 @@ export function hasRecords(chat, state) {
 }
 
 export function applySlotSettings(chat, kept, settings, { now = Date.now(), gameWorld = false } = {}) {
-  const done = Object.values(writeChatRules(chat, { battleRule: kept.battleRule, rows: kept.rows }, settings, { now }));
+  const done = Object.values(writeChatRules(chat, { battleRule: kept.battleRule, rows: { ...kept.rows, battleStyle: styleOf(kept) } }, settings, { now }));
   if (gameWorld && GAME_WORLDS.includes(kept.gameWorld)) done.push(setGameWorld(chat, kept.gameWorld, { now }));
   if (typeof kept.battlesOff === 'boolean') done.push(setBattlesOff(chat, kept.battlesOff, { now }));
   return done.some(Boolean);

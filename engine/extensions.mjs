@@ -14,6 +14,7 @@ import { guardTrainerGimmicks, allowRayquazaMega, blockRayquazaMega, blockZMoves
 import { installEraGimmicks, keepStoryGenders } from './era-gimmicks.mjs';
 import { runLaterMoves } from './later-moves.mjs';
 import { installRaid, raidResult } from './raid.mjs';
+import { installSwitchStyle } from './switch-style.mjs';
 import { installIllusions, illusionResult } from './illusions.mjs';
 import { formItems, teraForm, toID } from './mon.mjs';
 import { ruleGen, generationOf, battleHas } from './generation.mjs';
@@ -60,6 +61,7 @@ export const EXTENSIONS = [
 
 	{ name: 'raid', at: 'create', install: (sim, battle, { raid }) => installRaid(battle, raid), keys: ['storyRaid'], copy: 'reapply',
 		fields: ['raid'], result: raidResult },
+	{ name: 'switch-style', at: 'create', install: (sim, battle, { spec }) => installSwitchStyle(battle, spec), keys: ['storySwitchStyle'], copy: 'keep' },
 
 	{ name: 'quiet-failures', at: 'create', install: (sim, battle) => sayQuietFailures(battle), keys: [], copy: 'reapply' },
 
