@@ -106,6 +106,7 @@ export async function createBattleView(options) {
     view[api] = (...args) => life.run(() => scene.effects[api](...args));
   }
 
+  view.teraBreak = (...args) => life.run(() => scene.tera.break(...args));
   view.terastallize = (...args) => life.run(() => scene.tera.terastallize(...args));
 
   view.dynamax = (side, options) => life.run(() => { if (!POSITIONS.includes(side)) throw new Error(`Invalid side: ${side}`); return scene.dynamax.dynamax(side, options); });

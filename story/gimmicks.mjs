@@ -359,12 +359,12 @@ function planGifts(list, candidates) {
   return best;
 }
 
-export function trainerGimmicks(dex, team, writtenSets, mode, { trainer, strong, region, rule, dynamax, seed, levelUp }) {
+export function trainerGimmicks(dex, team, writtenSets, mode, { trainer, strong, region, rule, dynamax, seed, levelUp, automatic = true }) {
   const permissions = writtenSets.map(set => writtenGimmicks(dex, set, rule));
   let result = team;
   const named = namedTrainer(trainer);
   const signature = signatureZ(trainer);
-  if ((strong || named || signature) && !permissions.some(list => list.length)) {
+  if (automatic && (strong || named || signature) && !permissions.some(list => list.length)) {
     const upTo = mode === 'gen' && Number.isInteger(rule) ? rule : null;
     let list = gimmicksFor(mode, { rule, region, dynamax }).filter(g => g !== 'ultra');
     if (mode === 'gen' && list.length > 1) {

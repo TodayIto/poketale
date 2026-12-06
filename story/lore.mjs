@@ -66,6 +66,7 @@ pokemon: Species Lv{n} | field value | …
 - place: One of: town, plains, grass, tall grass, metropolis, forest, sea, swamp, beach, lake, seabed, mountain, badlands, cave, desert, ice cave, meadow, power plant, volcano, graveyard, dojo, factory, ruins, wasteland, abyss, space, construction site, jungle, fairy cave, temple, slum, snowy forest, island, laboratory.
 - format: double when two Pokémon on each side battle at once, such as a Double Battle or two wild Pokémon appearing together. Leave it out otherwise.
 - partner: The name of a Trainer fighting on {{user}}'s side (a Tag Battle), written like name. One partner pokemon line per Pokémon, up to 6. Against Trainers, give the opposing side at least two Pokémon in total; with only one, the battle opens as a single battle without the partner.
+- titan: yes only for a Titan partner battle, against one wild Titan Pokémon with exactly one partner trainer (opponent: wild, one pokemon line, one partner). One Pokémon from each trainer fights the Titan, which has twice its normal HP, and each trainer switches within their own bench. Leave it out otherwise.
 - foe partner: The name of a second Trainer fighting beside the opponent, such as the other of a pair of twins, written like name. One foe partner pokemon line per Pokémon, up to 3.
 ${FOE_LOOK_LINE}
 ${COLOR_LINE}
@@ -116,7 +117,19 @@ export const RAID_VAR = '$pkb_raid';
 const RAID_FORMAT_PART = `{{getvar::${RAID_FORMAT_VAR.slice(1)}}}`;
 const RAID_PART = `{{getvar::${RAID_VAR.slice(1)}}}`;
 
-export const raidTexts = on => ({ raidFormat: on ? `\n${RAID_BLOCK_FORMAT}` : '', raid: on ? `\n${RAID_BLOCK_LINE}` : '' });
+export const TERA_RAID_FORMAT = 'tera 1-7';
+const wildGimmicksLine = ({ max, tera }) => `- Wild gimmicks: Use the same pokemon fields as for Trainers, only when the story explicitly calls for that gimmick: item Mega Stone or Z-Crystal${tera ? ', tera Type' : ''}${max ? ', dynamax, or gigantamax before the species' : ''}. Do not give ordinary wild Pokémon gimmicks. Wild Z-Moves are a roleplay option.`;
+export const WILD_TERA_LINE = '- Wild Tera Pokémon: For a single glowing wild Tera Pokémon, add tera and its Tera Type to its pokemon line (e.g., pokemon: Pikachu Lv20 | tera Fire). It starts Terastallized, breaks at 20% HP, and cannot be caught until then. No partners or double battle.';
+export const TERA_RAID_LINE = '- raid: For a Tera Raid, use raid: tera 1 through raid: tera 7, opponent: wild, and exactly one pokemon line with | tera Type. These raids use turns, shields and cheers, with no real-time countdown.';
+
+/** The Battle Block's raid lines: Max Raids and Tera (wild Tera Pokémon, Tera Raids) each only where the chat's rules open them */
+export const raidTexts = on => {
+  const { max = false, tera = false } = on === true ? { max: true, tera: true } : on || {};
+  if (!max && !tera) return { raidFormat: '', raid: '' };
+  const format = max ? [RAID_BLOCK_FORMAT, ...(tera ? [TERA_RAID_FORMAT] : [])].join(' | ') : `raid: ${TERA_RAID_FORMAT}`;
+  const lines = [wildGimmicksLine({ max, tera }), ...(tera ? [WILD_TERA_LINE, TERA_RAID_LINE] : []), ...(max ? [RAID_BLOCK_LINE] : [])];
+  return { raidFormat: `\n${format}`, raid: `\n${lines.join('\n')}` };
+};
 
 export const withRaidVars = (entry, on) => { const texts = raidTexts(on); return entry.split(RAID_FORMAT_PART).join(texts.raidFormat).split(RAID_PART).join(texts.raid); };
 const FORMAT_FORMAT = '\nformat: single|double\n';
@@ -361,7 +374,7 @@ export const HELD_LINE = " This includes Mega Evolution and Z-Moves: when the st
 
 export const genLineHeld = (gen, rows = false) => (rows ? `${GEN_LINE_ROWS_NORMALLY(gen)}${engineHas(gen, 'mega') ? HELD_LINE : ''}` : GEN_LINE_NORMALLY(gen));
 
-export const WRITTEN_FIELDS = "- tera, dynamax: Only on a Pokémon that uses the gimmick in this battle, one per Trainer for each gimmick. tera and its Tera Type (e.g., tera Fire) means it Terastallizes; dynamax, with no value, means it Dynamaxes (e.g., pokemon: Snorlax Lv50 | dynamax); gigantamax before its species means it Gigantamaxes. Leave them off every other Pokémon.";
+export const WRITTEN_FIELDS = "- tera, dynamax: Only on a Pokémon that uses the gimmick in this battle, one per Trainer for each gimmick. tera and its Tera Type (e.g., tera Fire) means it Terastallizes; dynamax, with no value, means it Dynamaxes (e.g., pokemon: Snorlax Lv50 | dynamax); gigantamax before its species means it Gigantamaxes. The same fields work for explicitly requested wild gimmick encounters. Leave them off every other Pokémon.";
 
 export const WRITTEN_LINE = " This includes Mega Evolution, Z-Moves, Terastallization and Dynamax: when the story has a Trainer use one, mark that Pokémon (its Mega Stone or Z-Crystal as its item, tera and its type, dynamax, or gigantamax before its species). Ordinary Trainers do not have them.";
 
@@ -592,7 +605,7 @@ export function breedingLabels(state) {
 export const LEAD_ITEMS = ['cleansetag', 'pureincense'];
 export const leadItemLine = (id, namer) => `${namer.items(id)} held by the lead Pokémon: wild Pokémon appear less often.`;
 
-const KIND_LABEL = { double: ['Double Battle'], tag: ['Tag Battle'] };
+const KIND_LABEL = { double: ['Double Battle'], tag: ['Tag Battle'], titan: ['Titan Battle', '2 allies vs 1 boss'] };
 
 export const BAG_MONEY = n => `Money: ¥${Number(n).toLocaleString('en-US')}`;
 
@@ -650,7 +663,7 @@ export function varTexts(state, { sim, battle = null, lang = 'ko', en = null, ef
     bag: [`[Bag | ${[...(Number.isFinite(money) ? [BAG_MONEY(money)] : []), ...(items.length ? items : ['Empty'])].join(' | ')}]`, keyItems ? keyItemsText(state, keyItems.gimmicks, keyItems) : null].filter(Boolean).join('\n'),
     ...(badges ? { badges: badgesText(state, badges.region ?? null, badges.game ?? null, { league: !!badges.league }) } : {}),
     ...(den !== undefined ? { den: denText(den) } : {}),
-    ...(raids !== undefined ? raidTexts(!!raids) : {}),
+    ...(raids !== undefined ? raidTexts(raids) : {}),
   };
 }
 

@@ -35,7 +35,8 @@ import { installGameSpeed } from './game-speed.js'; // game speed
 import { fitCamera } from './quality.js'; // render quality
 import { viewWords } from './words.js'; // the frame's words in the view's language
 import BAG_ICONS from '../data/bag-icons.json' with { type: 'json' }; // pb_particles atlas
-import { fieldPositions, checkPosition, isPlayerSide, infoLayout, QUAD } from './positions.js'; // single / double / 4-slot raid field positions
+import { fieldPositions, checkPosition, isPlayerSide, infoLayout, QUAD, TITAN } from './positions.js'; // single / double / raid / Titan field positions
+import { TeraRaidStatus } from './tera-raid-status.js';
 import { RaidStatus } from './raid-status.js';
 
 const COMMON_ANIMS = ['burn', 'confusion', 'frozen', 'health-up', 'paralysis', 'poison', 'sleep', 'use-item'];
@@ -79,9 +80,9 @@ export class BattleScene extends Phaser.Scene {
     this.encounter = new BattleEncounter(this); // battle start sequence (view/encounter.js)
     this.stopTapBack = installTapBack(this); // view/ui/tap-back.js
   }
-  async prepare({ mons, moves = [], biome, biomeProps, enemyTrainer, enemyBlack, playerTrainer, playerBlack, enemyTrainer2, enemyBlack2, double = false, tag = false, raid = null }) {
+  async prepare({ mons, moves = [], biome, biomeProps, enemyTrainer, enemyBlack, playerTrainer, playerBlack, enemyTrainer2, enemyBlack2, double = false, tag = false, raid = null, titan = false }) {
     this.raid = raid ?? null;
-    this.double = double && raid?.slots > 2 ? QUAD : !!double; // more than two of ours: the 4-slot raid layout (positions.js QUAD)
+    this.double = titan ? TITAN : double && raid?.slots > 2 ? QUAD : !!double;
 
     this.tag = this.double && !!tag;
 
@@ -173,7 +174,8 @@ export class BattleScene extends Phaser.Scene {
 
   raidStatus(state, { instant = false } = {}) {
     this.requireReady();
-    return (this.raidBox ??= new RaidStatus(this, { corner: this.double === QUAD ? 'left' : 'right' })).show(state, { instant });
+    const Status = state?.kind === 'tera' ? TeraRaidStatus : RaidStatus;
+    return (this.raidBox ??= new Status(this, { corner: this.double === QUAD ? 'left' : 'right' })).show(state, { instant });
   }
 
   async restore({ stages = {}, substitute = {}, hidden = {}, trainer = false, dynamax = {}, raid = null, ...mons } = {}) {

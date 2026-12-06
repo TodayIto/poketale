@@ -3,7 +3,7 @@ import { say } from './screen-text.mjs';
 import { regionName, itemPicture } from './shop-card.mjs';
 import { PR_BASE, panelSpriteUrl } from './panel-html.mjs';
 import { itemIcon, namesFor } from './panel.mjs';
-import { withParticle } from './diary.mjs';
+import { withParticle, typeName } from './diary.mjs';
 import { BIOMES } from '../view/arena.js';
 import { spriteIdOf } from '../engine/mon.mjs';
 import { ZONE_MS, ZONE_ART_CSS, ZONE_EDGES, sceneOf, fieldArt, coverArt, dropSpotCss, fieldTime } from './zone-art.mjs';
@@ -20,6 +20,7 @@ const ROCKY = new Set(['cave', 'ice_cave', 'mountain', 'badlands', 'volcano', 'r
 export const lookOf = ({ water, terrain }) => (water ? 'water' : ROCKY.has(terrain) ? 'rock' : 'grass');
 
 const rowStatus = (r, now) => (r.phase === 'discarded' ? 'cancelled' : now?.status ?? (r.phase === 'open' ? 'progress' : r.phase === 'story' ? 'done' : r.phase ?? 'ready'));
+const teraLabel = (type, lang) => type ? say(lang, 'zone.tera.type', { type: typeName(type, lang) }) : null;
 
 export function zoneCardView(zone, { lang, sim, mem = {}, buttonsOff = false, battleNow = () => null, iron = false, open = null }) {
   if (!zone) return null;
@@ -39,7 +40,7 @@ export function zoneCardView(zone, { lang, sim, mem = {}, buttonsOff = false, ba
 
     const live = !past && !buttonsOff && !zone.waiting;
     return { n: r.n, got: r.got, status, outcome, told: r.told,
-      mon: r.species ? { species: r.species, name: speciesName(r.species), spriteId: spriteId(r.species), level: r.level } : null,
+      mon: r.species ? { species: r.species, name: speciesName(r.species), spriteId: spriteId(r.species), level: r.level, tera: teraLabel(r.teraType, lang) } : null,
       item: r.item ? { id: r.item, name: names.item(r.item), icon: itemIcon(r.item, sim) } : null,
       canTell: live && status !== 'cancelled', canRedo: live && !iron && status === 'done' && !!r.redo, cancels: r.redo?.cancels.length ?? 0, wait: fighting,
       act: buttonsOff || status === 'cancelled' ? null : status === 'ready' ? 'open' : status === 'progress' ? 'resume' : null };
@@ -58,6 +59,7 @@ export function zoneCardView(zone, { lang, sim, mem = {}, buttonsOff = false, ba
   const scene = sceneOf(zone.terrain);
   return { key: zone.key, phase: past ? 'past' : 'open', place, sub, look: lookOf(zone), scene, time: fieldTime(scene, zone.time), arena: arenaOf(zone.terrain), water: zone.water, rows,
     tries: zone.tries, ended: zone.ended, locked: zone.locked, why: zone.why,
+    tera: zone.tera && !past && !zone.ended ? say(lang, zone.tera.available ? 'zone.tera.ready' : zone.tera.daily ? 'zone.tera.dayUsed' : 'zone.tera.used') : null,
     search: zone.search ? { species: zone.search, spriteId: spriteId(zone.search) } : null,
     last: last ? lastTry(last, { lang, names, sim, speciesName, spriteId, row: lastRow?.n === last.n ? lastRow : null }) : null,
     history, histOpen: !!mem.history && history.length > 0, slide: !!mem.slide, ask: asked ? { n: asked.n, cancels: asked.cancels } : null,
@@ -97,7 +99,7 @@ function lastTry(z, { lang, names, sim, speciesName, spriteId, row = null }) {
   const item = z.item ? names.item(z.item) : null;
   switch (z.got) {
   case 'item': return { got: 'item', item: { id: z.item, icon: itemIcon(z.item, sim) }, line: say(lang, 'zone.item', { item: withParticle(lang, item, '을/를') }) };
-  case 'battle': return { got: 'battle', mon: { species: z.species, name: speciesName(z.species), spriteId: spriteId(z.species) }, status: row?.status ?? null, outcome: row?.outcome ?? null,
+  case 'battle': return { got: 'battle', mon: { species: z.species, name: speciesName(z.species), spriteId: spriteId(z.species), tera: teraLabel(z.teraType, lang) }, status: row?.status ?? null, outcome: row?.outcome ?? null,
     line: row?.status === 'done' ? outcomeLine(lang, speciesName(z.species), row.outcome) : null };
   default: return { got: 'none', line: say(lang, 'zone.none') };
   }
@@ -171,7 +173,7 @@ function resultLine(view, lang, picture, battleLine) {
     : last.got === 'battle' ? '<span class="x-risu-pkb-znex"></span>'
     : last.got === 'item' ? itemPicture(last.item.icon, picture) : '<span class="x-risu-pkb-zndot"></span>';
   const quiet = last.got !== 'battle' && last.got !== 'item';
-  return `<div class="x-risu-pkb-znres${quiet ? ' x-risu-pkb-znres-quiet' : ''}">${icon}<span>${esc(line)}</span></div>`;
+  return `<div class="x-risu-pkb-znres${quiet ? ' x-risu-pkb-znres-quiet' : ''}">${icon}<span>${esc(line)}${last.mon?.tera ? ` · ${esc(last.mon.tera)}` : ''}</span></div>`;
 }
 
 const note = n => (n ? `<div class="x-risu-pkb-note x-risu-pkb-note-${n.kind}">${esc(n.text).replaceAll('\n', '<br>')}</div>` : '');
@@ -194,7 +196,7 @@ function rowChip(r, lang) {
 
 function historyRow(view, r, lang, picture) {
   const icon = r.mon ? img(picture({ spriteId: r.mon.spriteId }), 'x-risu-pkb-znhip') : r.item ? itemPicture(r.item.icon, picture) : '<span class="x-risu-pkb-zndot"></span>';
-  const name = r.mon ? `<span class="x-risu-pkb-znhnm">${esc(r.mon.name)}</span><span class="x-risu-pkb-znhlv">Lv${esc(r.mon.level)}</span>`
+  const name = r.mon ? `<span class="x-risu-pkb-znhnm">${esc(r.mon.name)}</span><span class="x-risu-pkb-znhlv">Lv${esc(r.mon.level)}${r.mon.tera ? ` · ${esc(r.mon.tera)}` : ''}</span>`
     : r.item ? `<span class="x-risu-pkb-znhnm">${esc(r.item.name)}</span>`
       : `<span class="x-risu-pkb-znhnm x-risu-pkb-znhq">${esc(say(lang, 'zone.none'))}</span>`;
   const item = `n${r.n}`;
@@ -240,6 +242,7 @@ export function renderZoneInside(view, lang, { picture = directPicture, battleLi
   }
 
   const main = `<div class="x-risu-pkb-znmain">${top}<div class="x-risu-pkb-znlist">${listRows(view, lang, picture)}</div>${denRow(view)}`
+    + (view.tera ? `<div class="x-risu-pkb-znden"><span class="x-risu-pkb-zndent">${esc(view.tera)}</span></div>` : '')
     + `${resultLine(view, lang, picture, battleLine)}${note(view.note)}${fieldWindow(view, lang, picture)}</div>`;
   const hist = view.histOpen ? `<div class="x-risu-pkb-znhcell">${historyPanel(view, lang, picture)}</div>` : '';
   return `<div class="x-risu-pkb-box x-risu-pkb-l-${look}${view.histOpen ? ' x-risu-pkb-znopen' : ''}${view.slide ? ' x-risu-pkb-znslide' : ''}">${head}`

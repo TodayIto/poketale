@@ -100,6 +100,9 @@ const STYLE_KEYS = new Set(['outfitStyle', 'foePartnerStyle']);
 export const readsBattleRegion = reading => reading?.battleRegion !== false;
 
 export const readsRaidBlock = reading => reading?.raidBlock011 !== false;
+export const readsWildGimmicks = reading => reading?.wildGimmicks013 !== false;
+const readsTeraRaids = reading => reading?.teraRaids013 !== false;
+const readsTitans = reading => reading?.titanBattles013 !== false;
 
 export const readsBattleShape = reading => reading?.battleShape011 !== false;
 
@@ -124,6 +127,11 @@ const battleGround = (terrain, place) => {
 };
 
 export function readRaid(value) {
+  const tera = /^(?:tera|테라)\s+/iu.test(String(value ?? '').trim());
+  if (tera) {
+    const stars = /^([1-7])(?:\s*(?:stars?|★|성))?$/iu.exec(String(value).trim().replace(/^(?:tera|테라)\s+/iu, ''));
+    return stars ? { kind: 'tera', stars: Number(stars[1]), rare: false } : null;
+  }
   let rare = null;
   const rest = String(value ?? '').split(/[\s,，/|·()（）]+/).filter(word => {
     const kind = word && RAID_KIND.get(norm(word));
@@ -467,6 +475,7 @@ const SHINY = words({
 const NOT_SHINY = new Set(['notshiny', 'nonshiny', 'noshiny', '이로치아님', '이로치아니다', '이로치아니']);
 const OPPONENT = words({ wild: ['wild', '야생'], trainer: ['trainer', '트레이너', '사람'] });
 const RANK = words({ normal: ['normal', '일반', '보통'], boss: ['boss', '보스', 'ace', '강적'] });
+const TITAN = words({ yes: ['yes', 'y', 'true', 'on', 'o', '1', 'titan', '예', '네', '응', '맞음', '주인'], no: ['no', 'n', 'false', 'off', 'x', '0', 'none', '아니', '아님', '아니오', '아니요', '없음'] });
 const BOSS_CLASS = /관장|사천왕|챔피언|gym\s*leader|elite\s*four|champion/i;
 
 const LOOKS = words({
@@ -675,6 +684,7 @@ function lines(body, errors) {
 }
 
 const BATTLE_KEYS = words({
+  titan: ['titan', 'titanbattle', '타이탄', '주인포켓몬', '주인포켓몬배틀'],
   opponent: ['opponent', 'type', 'battle', 'vs', '상대', '종류', '배틀'], name: ['name', 'trainer', 'trainername', '이름', '트레이너이름'],
   gender: ['gender', 'sex', '성별'], look: ['look', 'looks', 'appearance', '모습', '외모', '겉모습'], class: ['class', 'trainerclass', 'job', '직업'], rank: ['rank', 'tier', '등급'],
   place: ['place', 'biome', 'location', 'area', '장소', '바이옴', '지형'],
@@ -950,7 +960,7 @@ export function parseBattle(body, reading) {
   let fatal = false;
   const spec = { wild: null, name: null, gender: null, look: null, trainerClass: null, boss: null, place: null, time: null, team: [] };
 
-  let format = null, partnerName = null, foePartnerName = null, foePartnerLook = null, foePartnerGender = null;
+  let titan = null, format = null, partnerName = null, foePartnerName = null, foePartnerLook = null, foePartnerGender = null;
   const partnerTeam = [], foePartnerTeam = [];
 
   const partnerGroups = [];
@@ -966,6 +976,7 @@ export function parseBattle(body, reading) {
 
     const k = (!foeLooks && (read === 'foePartnerLook' || read === 'foePartnerGender')) || (!colorFields && COLOR_KEYS.has(read))
       || (!styleFields && STYLE_KEYS.has(read)) || (!regionField && read === 'region') || (!raidField && read === 'raid')
+      || (!readsTitans(reading) && read === 'titan')
       || (!sceneField && (read === 'weather' || read === 'date')) ? null : battlePlaceKey(read, key, reading);
     if (!k) { errors.push(note('unknownKey', { line })); continue; }
     if (k === 'pokemon' || k === 'partnerPokemon' || k === 'foePartnerPokemon') {
@@ -1001,9 +1012,12 @@ export function parseBattle(body, reading) {
 
       const r = readRegion(value);
       if (r) spec.region = r;
+    } else if (k === 'titan') {
+      const t = TITAN.get(norm(value));
+      if (t) titan = t === 'yes'; else errors.push(note('titanWord', { value }));
     } else if (k === 'raid') {
-      const raid = readRaid(value);
-      if (raid) { spec.raid = raid.stars; if (raid.rare) spec.raidRare = true; } else errors.push(note('raidStars', { value }));
+      const found = readRaid(value), raid = found?.kind === 'tera' && !readsTeraRaids(reading) ? null : found;
+      if (raid) { spec.raid = raid.stars; if (raid.kind) spec.raidKind = raid.kind; if (raid.rare) spec.raidRare = true; } else errors.push(note('raidStars', { value }));
     } else if (k === 'time') {
       const t = readTime(value), hour = clockHourOf(value);
       if (t) spec.time = t; else errors.push(note('timeWord', { value }));
@@ -1041,7 +1055,7 @@ export function parseBattle(body, reading) {
   }
   if (spec.raid && spec.wild == null) spec.wild = true; // a raid is a wild boss: its opponent line may be left out
   if (spec.wild == null) { errors.push(note('noSide')); fatal = true; }
-  if (spec.wild || spec.raid) {
+  if (spec.raid || (spec.wild && !readsWildGimmicks(reading))) {
     for (const set of [...spec.team, ...partnerTeam, ...foePartnerTeam]) if (set.dynamax) {
       delete set.dynamax;
       errors.push(note('unknownExtra', { seg: 'dynamax' }));
@@ -1085,7 +1099,19 @@ export function parseBattle(body, reading) {
 
   if (spec.raid && (spec.wild !== true || n !== 1)) { errors.push(note(spec.wild ? 'raidOne' : 'raidTrainer')); delete spec.raid; delete spec.raidRare; }
 
-  if (!fatal && spec.wild === true && n === 1 && spec.partner && !spec.raid && spec.boss !== true && readsBattleShape(reading)) spec.team.push(wildSecond(spec.team[0], body));
+  // The same per-Pokémon Tera field used by trainers starts a wild Tera encounter.
+  if (readsWildGimmicks(reading) && spec.wild === true && !spec.raid) {
+    const tera = spec.team.find(member => member.teraType)?.teraType;
+    if (tera) spec.wildTera = tera;
+  }
+  if (spec.wildTera && (n !== 1 || double)) { errors.push(note('wildTeraSingle')); fatal = true; }
+  // A Titan partner battle only when the block asks for one (titan: yes); otherwise it opens as before
+  if (titan && !fatal) {
+    if (spec.wild !== true || n !== 1 || !spec.partner || spec.raid || spec.wildTera || spec.foePartner) errors.push(note('titanShape'));
+    else if (partnerGroups.filter(group => group.team.length).length > 1) errors.push(note('titanPartner'));
+    else { spec.titan = true; spec.boss ??= true; }
+  }
+  if (!fatal && spec.wild === true && n === 1 && spec.partner && !spec.wildTera && !spec.raid && !spec.titan && spec.boss !== true && readsBattleShape(reading)) spec.team.push(wildSecond(spec.team[0], body));
   // Without a rank, guess from the class (else the name)
   if (spec.boss == null) spec.boss = !spec.wild && BOSS_CLASS.test(`${spec.trainerClass ?? ''} ${spec.name ?? ''}`);
 

@@ -14,7 +14,7 @@ Upstream revisions used for the build:
 | PokeRogue assets (`pagefaultgames/pokerogue-assets`) | `37789817134f881da0a038af21991ccc93a66372` |
 | PokeRogue locales (`pagefaultgames/pokerogue-locales`) | `485b48ebcd11b962b303875b9776fad9a844b6f7` |
 | PokéAPI (`PokeAPI/pokeapi`, CSV data) | `2bf639e5572812a67d2b94903fdcb9d095f5aeb2` |
-| PKHeX (`kwsch/PKHeX`, location name text only) | `6c9583883c7551ac74a4b74180cead249d4277b8` |
+| PKHeX (`kwsch/PKHeX`, location text and encounter data) | `6c9583883c7551ac74a4b74180cead249d4277b8` |
 | Phaser (npm `phaser`) | 3.90.0 |
 | eventemitter3 (npm, dependency of Phaser) | 5.0.4 |
 | ts-chacha20 (npm, dependency of Pokémon Showdown) | 1.2.0 |
@@ -154,6 +154,12 @@ Move animation data, by upstream `battle-anims/REUSE.toml`:
   at the same revision, stored trimmed in `data/sources/encounters-lgpe/`).
   `tools/build-zone.mjs` reads `data/encounters.json` into the wild zone tables of `data/zone.json`, which the
   plugin includes (the wild zone card of those games).
+- Fixed Scarlet/Violet wild Tera encounters at that revision are also included:
+  `PKHeX.Core/Resources/legality/wild/Gen9/encounter_fixed_paldea.pkl`, independently decoded by
+  `tools/build-wild-tera.mjs` into `data/sources/wild-tera/slots.csv` and `data/wild-tera.json`.
+  The plugin uses specified Tera types (including Stellar), species/forms, levels, moves,
+  ability/IV constraints and valid met-location areas. Source and derived-data checksums are
+  recorded in `data/sources/wild-tera/source.json`; no PKHeX implementation code is included.
 
 ### 1.8 Fonts (embedded as base64)
 

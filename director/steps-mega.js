@@ -9,7 +9,7 @@ export const prepareMove = (view, dex, move) => (move && movePlays(move) && view
   ? () => view.prefetchMove(dex.toID(move.kwArgs?.anim ?? move.args[1]), positionOf(move.args[0])) : null);
 
 /** Lines this module handles (steps.js dispatch table) */
-export const MEGA_KINDS = ['-terastallize', '-mega', '-primal', '-burst', '-zpower', '-zbroken'];
+export const MEGA_KINDS = ['-story-terabreak', '-terastallize', '-mega', '-primal', '-burst', '-zpower', '-zbroken'];
 
 export const specGimmicks = (spec, { champions = false, gen = null } = {}) => {
   const rows = Array.isArray(spec?.myGimmicks);
@@ -139,6 +139,10 @@ export function createMegaTera({ view, warn, ledger, dex, lang = DEFAULT_LANG, a
   async function present(event) {
     const { kind, args: a } = event;
     switch (kind) {
+    case '-story-terabreak':
+      if (ledger.onField(a[0])) await view.teraBreak?.(positionOf(a[0]));
+      await say('own.teraBreak', nv(a[0]));
+      return;
     case '-terastallize': {
 
       const side = positionOf(a[0]), type = a[1];
