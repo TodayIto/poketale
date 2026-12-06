@@ -2,7 +2,7 @@ import { createStoryBattle, extractResult } from '../engine/core.mjs';
 import { createProtocolReader } from './parse.js';
 import { createSteps } from './steps.js';
 import { arrange } from './order.js'; // grouping + ordering table (R1-R6)
-import { text, nameWithAffix, screenLog, recordingView } from './text.js';
+import { text, ownText, nameWithAffix, screenLog, recordingView } from './text.js';
 import { checkLang, DEFAULT_LANG } from './lang.js';
 import { simpleAI, isReviving, lockedTurn } from './simple-ai.js';
 import { monView } from './mon.js';
@@ -21,6 +21,7 @@ import { battleRuleGen } from '../engine/generation.mjs'; // the battle's rule g
 import { commitChoice } from '../ai/commit.js'; // AI state reflects only choices the engine accepted
 import { chooseDouble } from './double.js';
 import { moveTargets } from './targets.js';
+import { switchOpportunity, chooseStyleSwitch, announcedFoe } from '../engine/switch-style.mjs';
 
 export function partySlots(battle, names, lang, request, { trapped = false, reviving = false, options } = {}) {
   const side = battle.sides[0];
@@ -217,6 +218,7 @@ export async function snapshotLines(sim, snapshot, { lang = DEFAULT_LANG, names,
 
 export function applyInput({ battle, bag, run }, input) {
   const [who, choice] = input;
+  if (who === 'shift') return chooseStyleSwitch(battle, choice);
   if (who === 'p1') return run.owns(choice) ? run.commit(choice) : bag?.owns(choice) ? bag.commit(choice) : battle.choose('p1', choice);
 
   if ((who === 'p2' || who === 'p4') && hasEnemyItem(choice)) return chooseEnemyParts(battle, choice, who).ok;
@@ -446,6 +448,27 @@ export async function runBattle({ sim, spec, options = {}, view, names, lang = D
       const otherChoices = [];
       for (const id of others) otherChoices.push([id, await enemyAI(battle, id)]);
       if (!playerChoice && !otherChoices.length) throw new Error('Both sides are waiting without an update');
+
+      const foeChoice = otherChoices.find(([id]) => id === 'p2')?.[1];
+      const replacement = typeof foeChoice === 'string' && /^switch (\d+)$/.exec(foeChoice.trim());
+      const foe = replacement && battle.sides[1].pokemon[Number(replacement[1]) - 1];
+      if (foe && switchOpportunity(battle, foe.m.uid)) {
+        asking = true;
+        let slot = null;
+        try {
+          await view.message(ownText('own.switchStyleQuestion', { trainerName: battle.sides[1].name,
+            pokemonName: pokemonName(names, announcedFoe(battle, foe)) }, lang), { hold: 0 }); // Illusion shows its disguise
+          if (await view.confirm()) {
+            const party = partySlots(battle, names, lang, { side: battle.sides[0].getRequestData() }, { options: battleOptions });
+            const chosen = await view.chooseSwitch({ party, forced: false });
+            if (chosen?.kind === 'switch') {
+              switchChoice(chosen, party); // validate before recording the free choice
+              slot = chosen.slot;
+            }
+          }
+        } finally { asking = false; }
+        if (!input(['shift', { foe: foe.m.uid, slot }])) throw new Error('Engine rejected the free switch');
+      }
 
       if (playerChoice && !input(['p1', playerChoice])) {
 

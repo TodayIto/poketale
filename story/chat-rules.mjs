@@ -41,12 +41,14 @@ const CHAT_ROWS = Object.freeze({
   hatchRate: isExpRate,
   iron: oneOf([false, true]),
   effectItems: oneOf([false, true]),
+  battleStyle: oneOf(['set', 'switch']),
 });
 export const CHAT_ROW_KEYS = Object.freeze(Object.keys(CHAT_ROWS));
 
 export const isChatRow = (key, value) => Object.hasOwn(CHAT_ROWS, key) && CHAT_ROWS[key](value);
 
-const LATER_ROWS = new Set(['level']);
+// Older records may omit these settings; fillRows supplies their defaults on read.
+const LATER_ROWS = new Set(['level', 'battleStyle']);
 
 export const PRESET_ROWS = Object.freeze(['battleRule', 'myGimmicks', 'foeGimmicks', 'eraGimmicks', 'expShare', 'learnMoves', 'gameShop', 'tradeEvolution']);
 
@@ -64,7 +66,7 @@ const isGenRule = value => value === 'auto' || isGen(value);
 const fillRows = (values, fallback) => Object.fromEntries(CHAT_ROW_KEYS.map(key => [key, CHAT_ROWS[key](values?.[key]) ? values[key] : fallback[key]]));
 
 export const CHAT_RULES_DEFAULT = Object.freeze({ difficulty: 'normal', level: 'base', ...Object.fromEntries(Object.entries(PRESETS.casual).filter(([key]) => key !== 'battleRule')),
-  tradeEvolution: DEFAULT_TRADE_EVOLUTION_SETTING, expRate: DEFAULT_EXP_RATE, friendshipRate: DEFAULT_EXP_RATE, hatchRate: DEFAULT_EXP_RATE, iron: false, effectItems: false });
+  tradeEvolution: DEFAULT_TRADE_EVOLUTION_SETTING, expRate: DEFAULT_EXP_RATE, friendshipRate: DEFAULT_EXP_RATE, hatchRate: DEFAULT_EXP_RATE, iron: false, effectItems: false, battleStyle: 'set' });
 
 export function legacyChatRules(settings, rule) {
   const s = settings ?? {};
@@ -72,6 +74,7 @@ export function legacyChatRules(settings, rule) {
   const values = fillRows({
     difficulty: s.difficulty, tradeEvolution: s.tradeEvolution, expRate: s.expRate, friendshipRate: s.friendshipRate, hatchRate: s.hatchRate, iron: s.iron === true,
     effectItems: s.effectItems === true,
+    battleStyle: s.battleStyle === 'switch' ? 'switch' : 'set',
     myGimmicks: gens || rule === 'champions' ? 'gen' : 'all',
     foeGimmicks: s.foeGimmicks === 'pokerogue' ? 'all' : CHAT_ROWS.foeGimmicks(s.foeGimmicks) && s.foeGimmicks !== 'region' ? s.foeGimmicks : gens ? 'gen' : 'region',
     ...(gens ? { eraGimmicks: s.eraGimmicks, expShare: s.expShare, learnMoves: s.learnMoves, gameShop: s.gameShop } : {}),

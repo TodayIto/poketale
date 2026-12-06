@@ -1541,7 +1541,7 @@ async function prepareBattle(press, mode, retryOf, owner, leave = false) {
 
     const then = foldCtxAt(pass.chat, ctx)(at), mine = rowsApart(rule.value, then) ? own.myGimmicks : null;
     spec = start ? restartSpec(start, freshSeed()) : toEngineSpec(state, fought, { ...chatNowCtx(pass.chat, ctx), ...ruleValues(then), playerName, lang: currentLang(pass.chat) },
-      { seed: freshSeed(), formatid: rule.format, expShare: own.expShare, eraGimmicks: own.eraGimmicks, expRate: own.expRate, effectItems: own.effectItems, foeGimmicks: own.foeGimmicks,
+      { seed: freshSeed(), formatid: rule.format, battleStyle: own.battleStyle, expShare: own.expShare, eraGimmicks: own.eraGimmicks, expRate: own.expRate, effectItems: own.effectItems, foeGimmicks: own.foeGimmicks,
         myGimmicks: mine, picture: pictureOptions(key, pass.chat), player: playerOptions(persona.look),
         status: sceneIn(pass.chat, at, blockScene('battle', opened.body, reading)),
         safariZone: safariZoneAt(pass.chat, at, blockScene('battle', opened.body, reading)), // the same scene: a wild battle there lists Safari Balls only in the Bag

@@ -1,6 +1,7 @@
 import { checkLang, DEFAULT_LANG } from './lang.js';
 
 const KO = {
+  'own.switchStyleQuestion': '{{trainerName}}[[는]] {{pokemonName}}[[를]] 내보내려 한다!\n포켓몬을 교체하시겠습니까?',
 
   'own.itemObtained': '{{pokemonNameWithAffix}}[[는]]\n{{itemName}}[[를]] 손에 넣었다!',
 
@@ -147,6 +148,7 @@ const KO = {
 };
 
 const EN = {
+  'own.switchStyleQuestion': '{{trainerName}} is about to send out {{pokemonName}}!\nWould you like to switch Pokémon?',
   'own.itemObtained': '{{pokemonNameWithAffix}} obtained\n{{itemName}}.', // default addItem
   'own.airBalloon': '{{pokemonNameWithAffix}} floats in the air\nwith its Air Balloon!', // items airballoon.start
   'own.airBalloonPopped': '{{pokemonNameWithAffix}}\'s\nAir Balloon popped!', // items airballoon.end

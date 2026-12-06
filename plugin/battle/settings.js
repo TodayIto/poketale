@@ -7,6 +7,7 @@ import { GAME_SPEEDS, DEFAULT_SPEED } from '../../view/game-speed.js'; // speed 
 import { QUALITIES as QUALITY_IDS } from '../../view/quality.js'; // quality ids too
 import { SPRITE_STYLES as SPRITE_STYLE_IDS, DEFAULT_SPRITE_STYLE } from '../../view/sprites/styles.js'; // Pokemon picture styles too
 import { RULE_IDS, DEFAULT_RULE, GENS } from '../../engine/rules.mjs'; // rule ids and their engine formats are owned by the rules
+import { BATTLE_STYLES } from '../../engine/switch-style.mjs';
 import { BATTLE_RULES, GEN_OPTIONS } from '../../story/battle-rule.mjs';
 import { PRESETS, PRESET_IDS, presetOf, chatStartOf, LEVEL_IDS, levelIn, GIMMICK_MODE_IDS } from '../../story/chat-rules.mjs';
 import { EXP_RATES, RATES, DEFAULT_EXP_RATE, EXP_RATE_DIGITS, EXP_RATE_MIN, EXP_RATE_MAX, isExpRate, isExpRateSetting } from '../../engine/exp.mjs'; // experience rates are owned by the experience formula
@@ -43,7 +44,7 @@ const OLD_LANG = 'ko';
 export const langOf = tag => (/^ko\b/i.test(String(tag ?? '')) ? 'ko' : 'en');
 
 export const hostLang = () => langOf(globalThis.navigator?.language);
-export const DEFAULT_SETTINGS = Object.freeze({ iron: false, sound: false, sendFormat: 'key', theme: DEFAULT_THEME, orientation: 'portrait', lang: null, autoSend: false, commands: false, aux: false, auxRecent: 8, oocTrial: false, difficulty: 'normal',
+export const DEFAULT_SETTINGS = Object.freeze({ battleStyle: 'set', iron: false, sound: false, sendFormat: 'key', theme: DEFAULT_THEME, orientation: 'portrait', lang: null, autoSend: false, commands: false, aux: false, auxRecent: 8, oocTrial: false, difficulty: 'normal',
   rule: DEFAULT_RULE, battleRule: null, eraGimmicks: GEN_OPTIONS.eraGimmicks.none, expShare: GEN_OPTIONS.expShare.none, learnMoves: GEN_OPTIONS.learnMoves.none,
   gameShop: GEN_OPTIONS.gameShop.none, expRate: DEFAULT_EXP_RATE, friendshipRate: DEFAULT_EXP_RATE, hatchRate: DEFAULT_EXP_RATE, tradeEvolution: DEFAULT_TRADE_EVOLUTION_SETTING, speed: DEFAULT_SPEED, typeHints: false, effectItems: false, foeGimmicks: DEFAULT_FOE_GIMMICKS, moveAnims: true, spriteStyle: DEFAULT_SPRITE_STYLE, quality: 'high', panelPicture: DEFAULT_PICTURE_ROUTE, outsideScreens: DEFAULT_SCREEN_PLACE, panelShift: PANEL_SIZE.shift.default, panelOpen: DEFAULT_PANEL_OPEN, panelStay: false, panelDrag: false, aboveOthers: true, importRecent: IMPORT_AI_RECENT,
   volume: 0, volumeBgm: VOLUME_MAX, volumeSfx: VOLUME_MAX, volumeCry: VOLUME_MAX, volumeUi: VOLUME_MAX,
@@ -198,6 +199,7 @@ export const SETTING_TABS = perLang((t, lang) => {
       row('friendshipRate', RATE_CHOICES(lang), { ...ease, ...ordered, typed: EXP_RATE_TYPED(lang) }), row('hatchRate', RATE_CHOICES(lang), { ...ease, ...ordered, typed: EXP_RATE_TYPED(lang) }),
       row('iron', onOff, ease),
       row('effectItems', onOff, ease),
+      row('battleStyle', BATTLE_STYLES.map(value => [value, t(`settings.battleStyle.${value}`)]), ownRow),
       row('speed', SPEEDS(lang), ordered), row('typeHints', onOff)] },
     { id: 'screen', rows: [
       ...(LANG_OPEN ? [row('lang', LANGS, { help: LANG_HELP })] : []),
@@ -267,6 +269,7 @@ export function normalizeSettings(raw) {
     tradeEvolution: pick(s.tradeEvolution, TRADE_EVOLUTION_IDS, DEFAULT_SETTINGS.tradeEvolution),
     speed: pick(s.speed, GAME_SPEEDS, DEFAULT_SETTINGS.speed),
     typeHints: s.typeHints === true, // default off
+    battleStyle: pick(s.battleStyle, BATTLE_STYLES, DEFAULT_SETTINGS.battleStyle),
     effectItems: s.effectItems === true,
     foeGimmicks: pick(s.foeGimmicks, FOE_GIMMICK_VALUES, DEFAULT_SETTINGS.foeGimmicks),
     moveAnims: s.moveAnims !== false, // default on
