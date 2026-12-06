@@ -18,13 +18,15 @@ export async function loadPokerogueStill(assets, mon, back, key, reference) {
   const url = assets.url(pokerogueSheetPath(mon, back, reference));
   const img = await assets.loadImage(url);
   assets.life.check();
-  const [width, height, left, top, boxW, boxH] = reference.values;
+  const [width, height] = reference.values;
   const canvas = pokerogueStillCanvas(img, mon, back, reference);
+  // Measure the displayed frame. Airborne stills retain their animation phase
+  // via the reference bounds in spriteHover; grounded stills use their feet.
+  const bounds = canvasBounds(canvas);
+  if (!bounds) throw new Error('PokeRogue still has no opaque pixels');
   assets.scene.textures.addCanvas(key, canvas).add(0, 0, 0, 0, width, height);
   assets.scene.anims.create({ key, frames: [{ key, frame: 0 }], repeat: -1 });
-
-  const bounds = { left, top, right: Math.min(width, left + boxW), bottom: Math.min(height, top + boxH) };
-  const result = { key, frame: 0, width, height, bounds, url, source: 'pokerogue' };
+  const result = { key, frame: 0, width, height, bounds, url, source: 'pokerogue', still: true, spriteId: mon.spriteId, pokerogue: reference };
   assets.diagnostics.push({ sprite: mon.spriteId, back, url, still: true, width, height, bounds });
   return result;
 }

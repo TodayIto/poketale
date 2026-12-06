@@ -28,7 +28,7 @@ export function dataUrl(bytes) {
   return `data:${type};base64,${btoa(text)}`;
 }
 
-export function createPanelPictures({ route, probe, fetchBytes, still, clean = null }) {
+export function createPanelPictures({ route, probe, fetchBytes, still, clean = null, boxZoom = null }) {
   const STEPS = {
     probe: (slot, url) => probe(url).then(() => url),
     host: (slot, url) => fetchBytes(url).then(dataUrl),
@@ -39,6 +39,7 @@ export function createPanelPictures({ route, probe, fetchBytes, still, clean = n
   const listeners = new Set();
   const cleaned = new Map(); // badge address -> cleaned data: URL (any route - it is the same file)
   const cleaning = new Set(), unclean = new Set();
+  const zooms = new Map(), zooming = new Set();
   const changed = () => { for (const listener of listeners) listener(); };
 
   function startClean(id, url, drawn) {
@@ -87,9 +88,33 @@ export function createPanelPictures({ route, probe, fetchBytes, still, clean = n
     return before;
   }
 
+  // Only box cells request this work. Cache by the image actually displayed,
+  // including shiny artwork and route fallbacks, rather than by species.
+  // undefined = the cell's default (the old 1.5x zoom): while measuring, and for unreadable pictures.
+  function boxScale(slot, drawn = src(slot)) {
+    if (!boxZoom || drawn === null) return undefined;
+    const key = `${route()} ${drawn}`;
+    if (zooms.has(key)) {
+      const scale = zooms.get(key);
+      zooms.delete(key); zooms.set(key, scale);
+      return scale ?? undefined;
+    }
+    if (!zooming.has(key)) {
+      zooming.add(key);
+      timeLimit(Promise.resolve().then(() => boxZoom(drawn)), STEP_TIMEOUT_MS, 'box sprite fit').catch(() => null).then(value => {
+        const scale = Number.isFinite(value) && value > 0 && value < 1.5 ? value : null;
+        zooms.set(key, scale);
+        if (zooms.size > KEEP) zooms.delete(zooms.keys().next().value);
+        if (scale !== null) changed(); // only sprites too large for the old zoom redraw
+      }).finally(() => zooming.delete(key));
+    }
+    return undefined;
+  }
+
   return {
     route,
     src,
+    boxScale,
     onChange(listener) { listeners.add(listener); return () => listeners.delete(listener); },
   };
 }

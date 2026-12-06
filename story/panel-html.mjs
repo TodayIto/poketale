@@ -21,7 +21,8 @@ export const panelSpriteUrl = (id, shiny) => (id === EGG_SPRITE ? `${POKEAPI_BAS
 
 const directPicture = slot => slot.url ?? panelSpriteUrl(slot.spriteId, slot.shiny);
 
-const monImg = src => `<img${src === null ? '' : ` src="${esc(src)}"`} alt="" loading="lazy">`;
+const monImg = (src, scale) => `<img${src === null ? '' : ` src="${esc(src)}"`} alt="" loading="lazy"`
+  + (Number.isFinite(scale) && scale > 0 && scale < 1.5 ? ` style="--pkbp-box-scale:${scale}"` : '') + '>';
 
 export const PR_BASE = 'https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/37789817134f881da0a038af21991ccc93a66372/';
 export const PR_ITEMS = `${PR_BASE}images/items.png`;
@@ -337,7 +338,7 @@ const CSS = [
   `${C}-boxat{flex:none;font-size:${z(11)};color:#5d7486;}`,
   `${C}-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:6px;border:2px solid #789db7;border-radius:9px;background:linear-gradient(160deg,#eef5fa,#dbe8f2);}`,
   `${C}-bc{display:block;aspect-ratio:1;width:100%;padding:0;border:1.5px solid #a9c2d4;border-radius:7px;background:#fff;overflow:hidden;cursor:pointer;}`,
-  `${C}-bc img{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;transform:scale(1.5);transform-origin:50% 62%;}`,
+  `${C}-bc img{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;transform:scale(var(--pkbp-box-scale,1.5));transform-origin:50% 62%;}`,
   `${C}-bce{background:rgba(255,255,255,.45);border-style:dashed;cursor:default;}`,
   `${C}-bc${C}-fnt img{filter:grayscale(1);opacity:.55;}`,
 
@@ -534,7 +535,7 @@ export const sheetArt = css => (css ? `<div><style>${css}</style></div>` : '');
 
 export const panelShell = () => shell('', '', [PANEL_STATES.gone]);
 
-export function renderPanel(model, { aux = null, picture = directPicture, shift = SIZE.shift.default, below = null, room = null, rested = null, drag = false, tale = null } = {}) {
+export function renderPanel(model, { aux = null, picture = directPicture, boxScale = null, shift = SIZE.shift.default, below = null, room = null, rested = null, drag = false, tale = null } = {}) {
   const { lang } = model;
   const t = key => esc(say(lang, key));
   const hits = [];
@@ -610,7 +611,7 @@ export function renderPanel(model, { aux = null, picture = directPicture, shift 
       out.push(`<div class="${cls('x-risu-pkbp-bd', sub === 'badge' && !model.badges.open && 'x-risu-pkbp-bdg')}">`);
 
       if (model.tab === 'party') out.push(partyHtml(model, hit, picture, rested), `<div class="x-risu-pkbp-tail">${debugRow(model, hit)}${goRow(model, hit)}</div>`);
-      else if (model.tab === 'box') out.push(model.lab?.open ? labHtml(model, hit, picture) : boxHtml(model, hit, picture, hover));
+      else if (model.tab === 'box') out.push(model.lab?.open ? labHtml(model, hit, picture) : boxHtml(model, hit, picture, hover, boxScale));
       else if (model.tab === 'settings') out.push(model.setSub === 'bot' ? botSettingsHtml(model, hit) : taleHtml(model, hit, tale));
       else if (sub === 'trip') out.push(travelHtml(model, hit));
       else if (sub === 'badge') out.push(badgeCaseHtml(model.badges, lang, hit, { img: url => monImg(picture({ url })), icon: icon => iconHtml(icon, picture) }, { icon: ICON, swipe }));
@@ -858,7 +859,7 @@ function labHtml(model, hit, picture = directPicture) {
   return `<div class="x-risu-pkbp-lbm">${LAB_MACHINE}${place}${slot}</div>${list.join('')}`;
 }
 
-function boxHtml(model, hit, picture, hover) {
+function boxHtml(model, hit, picture, hover, boxScale) {
   const { box, lang } = model;
   const t = key => esc(say(lang, key));
   const nav = d => `<button type="button" class="x-risu-pkbp-nav ${hit({ t: 'boxnav', d })}" aria-label="${t(d < 0 ? 'panel.boxPrev' : 'panel.boxNext')}">${d < 0 ? ICON.prev : ICON.next}</button>`;
@@ -867,9 +868,13 @@ function boxHtml(model, hit, picture, hover) {
     + `<span class="x-risu-pkbp-boxat">(${box.index + 1}/${box.count})</span></button>`;
   const head = `<div class="x-risu-pkbp-boxhd">${nav(-1)}${name()}${nav(1)}</div>`;
 
+  const image = slot => {
+    const src = picture(slot), scale = boxScale?.(slot, src);
+    return monImg(src, scale);
+  };
   const cells = box.cells.map(slot => (slot
     ? `<button type="button" class="x-risu-pkbp-bc${slot.fainted ? ' x-risu-pkbp-fnt' : ''}${model.picked === slot.uid ? ' x-risu-pkbp-picked' : ''} ${hit({ t: 'slot', where: 'box', uid: slot.uid })}${slot.fresh ? ` ${hover({ t: 'seen', uid: slot.uid })}` : ''}" title="${esc(slot.egg ? slot.name : `${slot.name} Lv${slot.level}`)}">`
-      + `${monImg(picture(slot))}${slot.fresh ? '<span class="x-risu-pkbp-bcn">!</span>' : ''}</button>`
+      + `${image(slot)}${slot.fresh ? '<span class="x-risu-pkbp-bcn">!</span>' : ''}</button>`
     : '<span class="x-risu-pkbp-bc x-risu-pkbp-bce"></span>'));
   return `${head}<div class="x-risu-pkbp-grid">${cells.join('')}</div>`;
 }

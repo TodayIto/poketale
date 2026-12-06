@@ -52,7 +52,8 @@ function bodyLocal(pokemon) {
 function mapPlacement(home, t) {
   if (t.zoom === 1 && !t.move[0] && !t.move[1]) return home;
   const [x, y] = mapPoint(t, [home.x, home.y]), [left, top] = mapPoint(t, [home.box.left, home.box.top]), [right, bottom] = mapPoint(t, [home.box.right, home.box.bottom]);
-  return { ...home, x, y, box: { left, top, right, bottom }, anchor: home.anchor && [home.anchor[0] * t.zoom, home.anchor[1] * t.zoom] };
+  return { ...home, x, y, box: { left, top, right, bottom }, ground: home.ground && mapPoint(t, home.ground), hover: (home.hover ?? 0) * t.zoom,
+    anchor: home.anchor && [home.anchor[0] * t.zoom, home.anchor[1] * t.zoom] };
 }
 
 function cloudTrim(px, stride, x, y) {
@@ -235,7 +236,7 @@ class FieldLayout {
     const s = this.scene;
     this.finish();
     const mons = this.field(extra), quad = s.double === QUAD;
-    const given = Object.fromEntries(Object.entries(mons).map(([position, p]) => [position, { box: this.homeOf(p).box, giant: !!p.mon?.dynamax }]));
+    const given = Object.fromEntries(Object.entries(mons).map(([position, p]) => [position, { box: this.homeOf(p).box, ground: this.homeOf(p).ground, giant: !!p.mon?.dynamax }]));
     const layout = quad ? quadLayout(given) : fieldLayout(s.double, given);
     this.who = layout.who;
     const moves = [];
@@ -308,7 +309,8 @@ class FieldLayout {
   shadow(pokemon) {
     if (pokemon.dmaxShadow || !this.scene.add?.graphics) return pokemon.dmaxShadow;
     const b = bodyLocal(pokemon), w = (b.right - b.left) * SHADOW.width, h = w * SHADOW.height, g = this.scene.add.graphics().setAlpha(0);
-    for (const [k, a] of SHADOW.rings) g.fillStyle(SHADOW.color, a).fillEllipse((b.left + b.right) / 2, b.bottom + h * 0.1, w * k, h * k);
+    const home = this.homeOf(pokemon), groundY = home.ground ? (home.ground[1] - home.y) / home.scale : b.bottom;
+    for (const [k, a] of SHADOW.rings) g.fillStyle(SHADOW.color, a).fillEllipse((b.left + b.right) / 2, groundY + h * 0.1, w * k, h * k);
     pokemon.container.addAt(g, 0);
     pokemon.dmaxShadow = g;
     return g;
