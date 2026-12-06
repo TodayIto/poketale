@@ -3,7 +3,7 @@ import { BALLS } from '../engine/capture.mjs';
 import catchRates from '../data/catch-rates.json' with { type: 'json' };
 import ko from './text-bag-ko.json' with { type: 'json' };
 import en from './text-bag-en.json' with { type: 'json' };
-import { phrase, text as baseText } from './text.js'; // own text (own.*) first, then the bag table
+import { phrase, ownText, text as baseText } from './text.js'; // own text (own.*) first, then the bag table
 import { displayName } from '../engine/mon.mjs';
 import { DEFAULT_LANG } from './lang.js';
 import { cheerOwns } from '../story/tools.mjs';
@@ -53,6 +53,7 @@ export function createBag({ sim, battle, names, spec, wild, lang = DEFAULT_LANG 
     if (check.ok) return {};
     switch (check.reason) {
     case 'notfainted': return { blocked: bagText('party-ui-handler.hasEnergy', { pokemonName: pokemonName(names, pokemon) }, lang) };
+    case 'terastallized': return { blocked: ownText('own.ballTera', {}, lang) };
     case 'semiinvulnerable': return { blocked: bagText('own.ballNoTarget', {}, lang) };
     case 'norate': case 'nofoe': return { blocked: bagText('battle.noPokeballForce', {}, lang) };
 

@@ -13,7 +13,9 @@ import { installUsedMoves } from './used-moves.mjs';
 import { guardTrainerGimmicks, allowRayquazaMega, blockRayquazaMega, blockZMoves, blockUltraBurst, blockMegaEvo, blockTerastallize, allowTerastallize, allowDynamax, blockDynamax, oldGenMoveForms, crownMoves, keepFormTypes, keepFormOnSwitch, startedGimmicks, sayQuietFailures } from './showdown-compat.mjs';
 import { installEraGimmicks, keepStoryGenders } from './era-gimmicks.mjs';
 import { runLaterMoves } from './later-moves.mjs';
+import { installWildTera } from './wild-tera.mjs';
 import { installRaid, raidResult } from './raid.mjs';
+import { installTitan } from './titan.mjs';
 import { installIllusions, illusionResult } from './illusions.mjs';
 import { formItems, teraForm, toID } from './mon.mjs';
 import { ruleGen, generationOf, battleHas } from './generation.mjs';
@@ -60,6 +62,9 @@ export const EXTENSIONS = [
 
 	{ name: 'raid', at: 'create', install: (sim, battle, { raid }) => installRaid(battle, raid), keys: ['storyRaid'], copy: 'reapply',
 		fields: ['raid'], result: raidResult },
+	{ name: 'titan', at: 'create', install: (sim, battle, { titan }) => installTitan(battle, titan), keys: ['storyTitan'], copy: 'reapply' },
+
+	{ name: 'wild-tera', at: 'create', install: (sim, battle, { spec }) => installWildTera(sim, battle, spec), keys: ['storyWildTera'], copy: 'reapply' },
 
 	{ name: 'quiet-failures', at: 'create', install: (sim, battle) => sayQuietFailures(battle), keys: [], copy: 'reapply' },
 

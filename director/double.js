@@ -73,6 +73,7 @@ async function commands(ctx, request) {
 
     const used = { gimmick: picks.some(pick => pick?.gimmick), z: picks.some(pick => pick?.z) };
     const options = commandOptions(ctx, request, i, chosen, taken, { back: asked, used });
+    if (battle.storyRaid?.kind === 'tera') options.cheers = { remaining: battle.storyRaid.cheersLeft - picks.filter(p => p?.cheer).length };
     const choice = await view.chooseAction(options);
     if (choice?.kind === 'back') {
       if (!asked) throw new Error('Invalid player choice');
@@ -85,6 +86,9 @@ async function commands(ctx, request) {
       if (pick.bag.item in BALLS) return pick; // a ball takes the whole side's turn
       picks[i++] = pick;
       continue;
+    }
+    if (choice?.kind === 'cheer' && options.cheers?.remaining > 0 && ['attack', 'defend', 'heal'].includes(choice.cheer)) {
+      picks[i++] = { text: `cheer ${choice.cheer}`, cheer: true }; continue;
     }
     picks[i] = pickOf(ctx, request, i, choice, chosen, used);
     i++;

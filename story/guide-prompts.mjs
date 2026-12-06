@@ -36,7 +36,7 @@ export const GUIDE_SHOWS = Object.freeze({
   burst: 'When Necrozma Ultra Bursts, show it erupting in blinding light and reshaping into its radiant golden form.',
   dynamax: 'When a Pokémon Dynamaxes or Gigantamaxes, show it swelling to a towering size, wreathed in red energy, and any changed Gigantamax form; when it ends, show it shrinking back.',
   tera: 'When a Pokémon Terastallizes, show it encased in gleaming, faceted crystal like a gem, with a jewel crown shaped after its Tera Type on its head.',
-  raid: "This was a Max Raid: show it as a dramatic clash, with the den's beam of light, the towering Dynamax boss and the Trainers taking it on together.",
+  raid: "Follow the raid kind in the result. For a Max Raid, describe the den and Dynamax boss. For a turn-based Tera Raid, describe its crystal shield, Terastallized boss and the team's cheers; do not invent a real-time countdown.",
 });
 
 /** Sent while the battle is still going on */

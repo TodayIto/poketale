@@ -327,8 +327,8 @@ const raidStars = spec => (Number.isInteger(spec?.raid) ? spec.raid : 0);
 
 function header(lang, spec, left, right = '', discardKey = null) {
   // a raid from the block: its stars in the chip (its partners make no double)
-  const chip = raidStars(spec) ? `<span class="x-risu-pkb-dbl x-risu-pkb-raid" aria-label="${esc(say(lang, 'card.raidStars', { n: raidStars(spec) }))}">${'★'.repeat(raidStars(spec))}</span>`
-    : spec?.double ? `<span class="x-risu-pkb-dbl">${esc(say(lang, 'card.double'))}</span>` : '';
+  const chip = raidStars(spec) ? `<span class="x-risu-pkb-dbl x-risu-pkb-raid" aria-label="${esc(say(lang, spec.raidKind === 'tera' ? 'card.teraRaidStars' : 'card.raidStars', { n: raidStars(spec) }))}">${'★'.repeat(raidStars(spec))}</span>`
+    : spec?.double ? `<span class="x-risu-pkb-dbl">${esc(say(lang, spec.titan ? 'card.titan' : 'card.double'))}</span>` : '';
   return `<div class="x-risu-pkb-hd"><span class="x-risu-pkb-pb"></span><span class="x-risu-pkb-hdt">${esc(left)}</span>${chip}`
     + (right ? `<span class="x-risu-pkb-hdr">${esc(right)}</span>` : '')
     + (discardKey != null ? btn(discardKey, 'discard', ICON_X, { cls: 'x-risu-pkb-x', label: say(lang, 'card.discardLabel') }) : '') + '</div>';
@@ -428,7 +428,8 @@ export function renderCardTail(view, lang) {
         + `<div class="x-risu-pkb-duo">${btn(key, 'retryno', t('card.cancel'), { cls: 'x-risu-pkb-sec' })}${btn(key, 'retryok', t('card.retry'))}</div></div></div>`
       : '';
 
-  const raidOff = view.raidOff && status !== 'done' ? { text: say(lang, 'card.raidOff'), kind: 'info' } : null;
+  const raidOff = (view.raidOff || view.teraOff) && status !== 'done'
+    ? { text: say(lang, view.teraOff ? 'card.wildTeraOff' : view.spec.raidKind === 'tera' ? 'card.teraRaidOff' : 'card.raidOff'), kind: 'info' } : null;
   return (act ? `<div class="x-risu-pkb-act">${act}</div>` : '') + note(view.notice ?? (buttons && view.buttonsOff ? { text: buttonsOff(lang), kind: 'error' } : lockedWhy ?? raidOff)) + ask;
 }
 
@@ -471,7 +472,7 @@ export function renderBattleCard(view, lang) {
     info = titleRow(spec, lang) + subRow(spec, lang) + teamBalls(spec);
   } else {
     look = spec.wild ? 'wild' : 'trainer';
-    head = header(lang, spec, band(raidStars(spec) ? 'raid' : look, lang), '', discard);
+    head = header(lang, spec, band(raidStars(spec) ? (spec.raidKind === 'tera' ? 'teraRaid' : 'raid') : look, lang), '', discard);
     face = opponentFace(view, lang);
     info = titleRow(spec, lang) + subRow(spec, lang) + teamBalls(spec);
   }

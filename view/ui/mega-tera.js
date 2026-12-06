@@ -117,6 +117,7 @@ class GimmickButtons {
   draw(container, fight) {
     const m = this.menu, s = this.scene;
     this.stop();
+    if (m.mode === 'cheer') return;
     if (this.buttons.some(button => PAINTED.has(button.kind))) zTextures(s); // our pictures, painted once (z-art.js)
     if (fight) {
       const lit = this.lit;

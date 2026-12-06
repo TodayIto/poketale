@@ -45,7 +45,7 @@ const asksTarget = target => !!target && (target.choose || target.spread) && tar
 export class ActionMenu {
   constructor(scene) { this.scene = scene; this.memos = {}; this.position = 'player'; }
 
-  choose({ moves, canSwitch = false, party, partner = null, mega = false, tera = '', ultra = false, z = null, dynamax = null, max = null, bag, run, position = 'player', back = false }) {
+  choose({ moves, canSwitch = false, party, partner = null, mega = false, tera = '', ultra = false, z = null, dynamax = null, max = null, bag, run, cheers = null, position = 'player', back = false }) {
     if (this.finish) throw new Error('Action menu already open');
     if (!Array.isArray(moves) || !moves.length || moves.length > 4) throw new Error('Expected 1–4 move options');
     if (z != null && (!Array.isArray(z) || z.length !== moves.length)) throw new Error('Expected one Z option (or null) per move');
@@ -71,6 +71,7 @@ export class ActionMenu {
     this.gimmick = GimmickButton.create(this, { mega, tera, ultra, z, dynamax: max ? null : dynamax }); // only when the request marks it available (view/ui/mega-tera.js)
     this.bag = bag ?? null; // if given, the "Ball" slot becomes "Bag" -> view/ui/bag.js
     this.run = run ?? null;
+    this.cheers = cheers;
     const scene = this.scene;
     scene.messages.container.setVisible(false);
     this.container = scene.add.container(0, 0); scene.ui.add(this.container);
@@ -88,6 +89,7 @@ export class ActionMenu {
   input(action) {
     if (this.mode === 'party') return;
     const { mode, cursor } = this;
+    if (mode === 'cheer') return this.cheerInput(action);
     if (this.gimmick?.input(action)) {
       if (this.mode !== mode || this.cursor !== cursor) playSelect(this.scene);
       return;
@@ -98,10 +100,11 @@ export class ActionMenu {
     else if (action === 'ok') {
       if (this.mode === 'command') {
         this.lastCommand = this.cursor; // cursor memory
-        const open = this.cursor === 0 || (this.cursor === 2 && this.party) || (this.cursor === 1 && this.bag) || (this.cursor === 3 && this.run);
+        const open = this.cursor === 0 || (this.cursor === 2 && this.party) || (this.cursor === 1 && (this.bag || this.cheers)) || (this.cursor === 3 && this.run);
         if (open) playSelect(this.scene); else playError(this.scene);
         if (this.cursor === 0) { this.mode = 'fight'; this.cursor = this.rememberedMove(); this.notice = ''; }
         else if (this.cursor === 2 && this.party) return this.openParty();
+        else if (this.cursor === 1 && this.cheers) { this.mode = 'cheer'; this.cursor = 0; this.notice = ''; }
         else if (this.cursor === 1 && this.bag) return openBag(this); // bag (view/ui/bag.js)
         else if (this.cursor === 3 && this.run) return chooseRun(this);
 
@@ -123,6 +126,23 @@ export class ActionMenu {
       if (action === 'left' && this.cursor % 2) this.cursor--;
       if (action === 'right' && !(this.cursor % 2)) this.cursor++;
       if (this.cursor !== cursor) playSelect(this.scene);
+      this.notice = '';
+    }
+    this.draw();
+  }
+
+  cheerInput(action) {
+    if (action === 'back' || (action === 'ok' && this.cursor === 3)) {
+      playSelect(this.scene); this.mode = 'command'; this.cursor = 1; this.notice = ''; return this.draw();
+    }
+    if (action === 'ok') {
+      if (this.cheers?.remaining > 0) { playSelect(this.scene); return this.finish({ kind: 'cheer', cheer: ['attack', 'defend', 'heal'][this.cursor] }); }
+      playError(this.scene); this.notice = this.scene.words('own.noCheers');
+    } else {
+      if (action === 'up' && this.cursor >= 2) this.cursor -= 2;
+      if (action === 'down' && this.cursor < 2) this.cursor += 2;
+      if (action === 'left' && this.cursor % 2) this.cursor--;
+      if (action === 'right' && !(this.cursor % 2)) this.cursor++;
       this.notice = '';
     }
     this.draw();
@@ -335,8 +355,8 @@ export class ActionMenu {
       this.laidOutPromptWrap = null;
       this.promptText = this.text(12,-39,'',96,4,5,{wordWrap:{width:PROMPT_WRAP},maxLines:PROMPT_LINES},'message');
     }
-    const labels = fight ? this.moves.map(m=>m.name)
-      : ['command-ui-handler.fight', this.bag ? 'own.bag' : 'command-ui-handler.ball', 'command-ui-handler.pokemon', 'command-ui-handler.run'].map(key => s.words(key));
+    const labels = this.mode === 'cheer' ? ['own.cheerAttack', 'own.cheerDefend', 'own.cheerHeal', 'own.back'].map(key => s.words(key)) : fight ? this.moves.map(m=>m.name)
+      : ['command-ui-handler.fight', this.cheers ? 'own.cheer' : this.bag ? 'own.bag' : 'command-ui-handler.ball', 'command-ui-handler.pokemon', 'command-ui-handler.run'].map(key => s.words(key));
     this.labels = [];
     for (let i=0;i<4;i++) {
       const col = i%2, row = Math.floor(i/2), step = fight ? 114 : 56;
@@ -352,7 +372,7 @@ export class ActionMenu {
       if (fight && (this.moves[i]?.zOff || this.moves[i]?.maxOff)) label.setAlpha(OFF_ALPHA);
 
       const full = label.scaleY;
-      if (fight && label.displayWidth > step - 10) label.setScale(label.scaleX * (step - 10) / label.displayWidth);
+      if ((fight || this.mode === 'cheer') && label.displayWidth > step - 10) label.setScale(label.scaleX * (step - 10) / label.displayWidth);
       this.labels.push({ y: label.y, k: full ? label.scaleY / full : 1 });
     }
     this.cursorObj = s.add.image(0,0,'cursor'); c.add(this.cursorObj);
@@ -399,7 +419,7 @@ export class ActionMenu {
 
       const words = this.scene.words;
       const pokemonName = this.scene.pokemon[this.position]?.mon.name ?? words('command-ui-handler.pokemon');
-      this.setPrompt(this.notice || words('command-ui-handler.actionMessage', { pokemonName }));
+      this.setPrompt(this.notice || (this.mode === 'cheer' ? words(['own.cheerAttackHelp', 'own.cheerDefendHelp', 'own.cheerHealHelp', 'own.cheerHelp'][this.cursor], { n: this.cheers.remaining }) : words('command-ui-handler.actionMessage', { pokemonName })));
     }
     this.gimmick?.update(); // on the button slot: hide the cursor and light the button
   }

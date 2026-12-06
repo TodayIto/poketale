@@ -2047,11 +2047,13 @@ export function toEngineSpec(state, battle, ctx, { seed, formatid, picture, play
   const bgm = bossBgm({ wild: battle.wild, boss: battle.boss, sprite, name: battle.name, trainerClass: battle.trainerClass });
 
   const format = formatid || stateFormat(state), champions = formatRules(sim, format).champions;
+  // A written wild Tera needs Generation 9 mechanics, as a Tera raid does; otherwise it is an ordinary wild battle
+  const wildTera = !!battle.wildTera && formatRules(sim, format).dex.gen >= 9;
   const p1 = playerTeam(state, ctx, champions);
 
   const rules = ruleValues(ctx);
   const rows = !!rules.gimmickRows011 && myGimmicks != null, bossDynamax = !!rules.dmaxBoss011;
-  const written = rows && rules.writtenGimmick012 && !battle.wild && !battle.raid;
+  const written = rows && rules.writtenGimmick012 && (!battle.wild || rules.wildGimmicks013) && !battle.raid;
   const readTeam = team => written ? team.map(set => writtenMegaSet(sim.Dex, set)) : team;
   const foeSets = readTeam(battle.team);
   const past = pairPast(sim, foeSets, trainersOf(state)[trainerKey(battle)]?.team ?? []);
@@ -2092,12 +2094,12 @@ export function toEngineSpec(state, battle, ctx, { seed, formatid, picture, play
   const here = dynamaxHere(battle, region, { bossOnly: bossDynamax });
   const mine = rows ? gimmicksFor(myGimmicks, { rule: rowRule, region, dynamax: here }) : null;
   if (written) {
-    const mark = (team, sets, trainer, boss, dynamax) => trainerGimmicks(sim.Dex, team, sets, foeGimmicks, {
-      trainer: { ...battle, ...trainer }, strong: boss, region, rule: rowRule, dynamax, seed, levelUp: ctx.levelUp,
+    const mark = (team, sets, trainer, boss, dynamax, automatic = true) => trainerGimmicks(sim.Dex, team, sets, foeGimmicks, {
+      trainer: { ...battle, ...trainer }, strong: boss, region, rule: rowRule, dynamax, seed, levelUp: ctx.levelUp, automatic,
     });
     const boss = !!battle.boss;
     const dynamax = dynamaxHere(battle, region, { bossOnly: true });
-    p2.splice(0, p2.length, ...mark(p2, foeSets, battle, boss, dynamax));
+    p2.splice(0, p2.length, ...mark(p2, foeSets, battle, boss, dynamax, !battle.wild));
     if (foePartner) foePartner.team = mark(foePartner.team, foePartnerSets, battle.foePartner, boss, dynamax);
     if (partner) partner.team = mark(partner.team, allySets, battle.partner, false, false);
   }
@@ -2117,6 +2119,10 @@ export function toEngineSpec(state, battle, ctx, { seed, formatid, picture, play
       if (foePartner) foePartner.team = marked(foePartner.team);
     }
     if (partner) partner.team = marked(partner.team);
+  }
+  if (wildTera || battle.raidKind === 'tera') {
+    for (const member of p2) { member.noTera = false; member.trainerGimmicks = ['tera']; }
+    if (open && !open.includes('tera')) open.push('tera');
   }
   const pointsRule = champions && !!ruleValues(ctx).champPoints011;
   if (pointsRule) {
@@ -2148,6 +2154,8 @@ export function toEngineSpec(state, battle, ctx, { seed, formatid, picture, play
       env: { night: time === 'night', cave: CAVE_BIOMES.has(place), water: WATER_BIOMES.has(place), ...(safariZone ? { safari: true } : {}) },
     },
     wild: !!battle.wild,
+    ...(battle.titan ? { titan: true } : {}),
+    ...(wildTera ? { wildTera: true } : {}),
     boss: !battle.wild && !!battle.boss,
 
     ...(genOption('expShare', ctx.battleRule, expShare, apart) === 'gen' ? { expShare: 'gen', ...(ownsExpShare(state) ? { expShareOwned: true } : {}) } : {}),
@@ -2186,9 +2194,12 @@ export function toEngineSpec(state, battle, ctx, { seed, formatid, picture, play
 }
 
 export function blockShape(battle, { formatid = null, mine = 2 } = {}) {
+  // Cards describe the encounter even before a usable party/ruleset is selected.
+  // Engine creation still validates the actual participants and generation.
+  if (battle?.titan) return 'titan';
   const members = team => (team ?? []).map(({ hpPercent }) => (hpPercent === undefined ? {} : { hpPercent }));
   const side = group => ({ name: group.name, team: members(group.team) });
-  return battleShape({ formatid, double: !!battle?.double, p1: { team: Array.from({ length: mine }, () => ({})) }, p2: { team: members(battle?.team) },
+  return battleShape({ formatid, wild: !!battle?.wild, titan: !!battle?.titan, double: !!battle?.double, p1: { team: Array.from({ length: mine }, () => ({})) }, p2: { team: members(battle?.team) },
     ...(battle?.partner ? { partner: side(battle.partner) } : {}), ...(battle?.foePartner ? { foePartner: side(battle.foePartner) } : {}) }).kind;
 }
 

@@ -30,6 +30,7 @@ const steps = [
   "tools/build-leader-names.mjs",
   "tools/build-dex-lists.mjs",
   "tools/build-shop.mjs",
+  "tools/build-wild-tera.mjs",
   "tools/build-font.mjs",
   "plugin/build-battle.mjs"
 ];

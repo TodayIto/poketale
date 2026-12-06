@@ -18,7 +18,7 @@ export function opponentText(battle, namer) {
   return trainersText(battle, ' & ');
 }
 
-export const partnerField = (battle, kind) => (kind === 'tag' && battle?.partner?.name ? [`Partner: ${battle.partner.name}`] : []);
+export const partnerField = (battle, kind) => (['tag', 'titan'].includes(kind) && battle?.partner?.name ? [`Partner: ${battle.partner.name}`] : []);
 
 export const BACK_TO_BACK = {
 
@@ -31,7 +31,7 @@ export const BACK_TO_BACK = {
 
 // -- Result line -----------------------------------------
 
-export const RAID_FIELD = ({ stars, gigantamax }) => `Max Raid: ${stars}★${gigantamax ? ' (Gigantamax)' : ''}`;
+export const RAID_FIELD = ({ kind, stars, gigantamax }) => `${kind === 'tera' ? 'Turn-based Tera Raid' : 'Max Raid'}: ${stars}★${gigantamax ? ' (Gigantamax)' : ''}`;
 export const raidOpponent = (battle, namer) => (battle?.team ?? []).slice(0, 1).map(mon => `${namer.species(mon.species)}${mon.level ? ` Lv${mon.level}` : ''}`).join('');
 export const RAID_PARTNERS_FIELD = battle => {
   const names = (battle?.partners?.length > 1 ? battle.partners : battle?.partner ? [battle.partner] : []).filter(p => p?.team?.length).map(p => p.name).filter(Boolean);
@@ -172,7 +172,7 @@ export function zoneLogLine({ terrain = '', tries, surf = false, results = [], t
   const L = ZONE_LOG, word = terrainWord(terrain);
   const out = new Set(told);
   const left = results.filter(r => !out.has(r));
-  const mon = r => `${namer.species(r.species)} Lv${r.level}`;
+  const mon = r => `${namer.species(r.species)} Lv${r.level}${r.teraType ? ` (${r.teraType} Tera)` : ''}`;
   const battles = left.filter(r => r.got === 'battle' && r.outcome && r.outcome !== 'cancelled');
   const count = test => battles.filter(test).length;
   const caught = battles.filter(r => r.outcome === 'capture');

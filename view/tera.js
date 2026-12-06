@@ -6,6 +6,7 @@
 // from pokerogue src/data/type.ts @ 7d7da4a8 (AGPL-3.0-only)
 
 import Phaser from 'phaser';
+import { tween } from './lifetime.js';
 
 export const MEGA_TERA_IMAGES = {
   button_tera: 'images/ui/button_tera.png', cursor_tera: 'images/ui/cursor_tera.png', icon_tera: 'images/ui/icon_tera.png',
@@ -239,6 +240,24 @@ export class TeraView {
     }
     const [r, g, b] = typeRgb(type);
     info.teraIcon.setVisible(true).setTintFill(Phaser.Display.Color.GetColor(r, g, b)); // placed by the info box with its name row (layoutName)
+  }
+
+  async break(side) {
+    const scene = this.scene, pokemon = scene.requireMon(side);
+    const [r, g, b] = typeRgb(pokemon.mon.tera);
+    pokemon.mon.tera = '';
+    this.glow(pokemon.getSprite(), '');
+    const info = scene.info[side];
+    if (info) { info.mon.tera = ''; this.applyInfo(info, ''); info.layoutName(); }
+    const x = pokemon.container.x, y = pokemon.container.y - 20;
+    const shards = Array.from({ length: 10 }, (_, i) => {
+      const shard = scene.add.rectangle(x, y, 3, 6, Phaser.Display.Color.GetColor(r, g, b)).setAngle(i * 36 + 45);
+      scene.field.add(shard); return shard;
+    });
+    try {
+      await Promise.all(shards.map((shard, i) => tween(scene, { targets: shard, x: x + Math.cos(i * Math.PI / 5) * 38,
+        y: y + Math.sin(i * Math.PI / 5) * 30, alpha: 0, angle: shard.angle + 90, duration: 600, ease: 'Cubic.easeOut' })));
+    } finally { shards.forEach(shard => shard.destroy()); }
   }
 
   async terastallize(side, type) {

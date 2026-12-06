@@ -1,6 +1,22 @@
 import { checkLang, DEFAULT_LANG } from './lang.js';
 
 const KO = {
+  "own.teraBreak": "{{pokemonNameWithAffix}}의\n테라스탈이 깨졌다!",
+  "own.ballTera": "테라스탈을 깨뜨린 뒤 몬스터볼을 던져야 합니다!",
+  "own.teraShield": "{{pokemonNameWithAffix}}[[는]]\n결정 실드를 펼쳤다!",
+  "own.teraShieldBreak": "{{pokemonNameWithAffix}}의\n결정 실드가 깨졌다!",
+  "own.teraCheerattack": "힘내라!\n아군의 데미지가 강해졌다!",
+  "own.teraCheerdefend": "단단해져라!\n아군이 받는 데미지가 줄었다!",
+  "own.teraCheerheal": "치유의 응원!\n아군의 HP와 상태가 회복됐다!",
+  "own.teraTurns": "남은 턴은 {{n}}턴!",
+  "own.teraFaints": "기절 허용 4회 중 {{n}}회 소모!",
+  "own.teraRaidLost": "테라 레이드에서 패배했다…",
+  "own.teraCheckpoint": "{{pokemonNameWithAffix}}[[는]] HP {{n}}%에서\n공격을 버티고 반격할 준비를 했다!",
+  "own.teraBossreset": "{{pokemonNameWithAffix}}[[는]]\n아군의 능력 변화를 모두 없앴다!",
+  "own.teraBosscleanse": "{{pokemonNameWithAffix}}[[는]]\n자신의 능력 저하와 상태 이상을 없앴다!",
+  "own.teraBosssteal": "{{pokemonNameWithAffix}}[[는]]\n테라오브의 충전을 1 빼앗았다!",
+  "own.teraExtraMove": "{{pokemonNameWithAffix}}[[는]]\n추가로 기술을 썼다!",
+
 
   'own.itemObtained': '{{pokemonNameWithAffix}}[[는]]\n{{itemName}}[[를]] 손에 넣었다!',
 
@@ -147,6 +163,22 @@ const KO = {
 };
 
 const EN = {
+  "own.teraBreak": "{{pokemonNameWithAffix}}'s\nTerastallization shattered!",
+  "own.ballTera": "Break its Terastallization before throwing a Poké Ball!",
+  "own.teraShield": "{{pokemonNameWithAffix}} raised\na crystal shield!",
+  "own.teraShieldBreak": "{{pokemonNameWithAffix}}'s\ncrystal shield shattered!",
+  "own.teraCheerattack": "Go all out!\nThe team deals more damage!",
+  "own.teraCheerdefend": "Hang tough!\nThe team takes less damage!",
+  "own.teraCheerheal": "Heal up!\nThe team recovers HP and status!",
+  "own.teraTurns": "{{n}} turns remain!",
+  "own.teraFaints": "{{n}} of 4 allowed faints used.",
+  "own.teraRaidLost": "The Tera raid ended in defeat…",
+  "own.teraCheckpoint": "{{pokemonNameWithAffix}} held on at {{n}}% HP\nand prepared a response!",
+  "own.teraBossreset": "{{pokemonNameWithAffix}} reset\nthe allied team's stat changes!",
+  "own.teraBosscleanse": "{{pokemonNameWithAffix}} cleared\nits lowered stats and status condition!",
+  "own.teraBosssteal": "{{pokemonNameWithAffix}} stole\none charge from your Tera Orb!",
+  "own.teraExtraMove": "{{pokemonNameWithAffix}}\nunleashed another move!",
+
   'own.itemObtained': '{{pokemonNameWithAffix}} obtained\n{{itemName}}.', // default addItem
   'own.airBalloon': '{{pokemonNameWithAffix}} floats in the air\nwith its Air Balloon!', // items airballoon.start
   'own.airBalloonPopped': '{{pokemonNameWithAffix}}\'s\nAir Balloon popped!', // items airballoon.end

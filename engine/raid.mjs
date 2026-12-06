@@ -1,7 +1,10 @@
+import { teraRaidNumbers, startTeraRaid, teraShieldDamage, checkpointDamage, chargeTeraOrb,
+	teraChargeReady, spendTeraCharge, finishTeraCheckpoint, chooseCheer, doCheer, cheerDamage } from './tera-raid.mjs';
 import { doublesFormat } from './rules.mjs';
 import { allowDynamax } from './showdown-compat.mjs';
 import { winnerSide } from './winner.mjs';
 import { genHas, ruleGen, formatGenOf } from './generation.mjs';
+import { OWNED_SIDE, missingReviveTarget } from './owned-slots.mjs';
 
 const deepFreeze = value => {
 	if (value && typeof value === 'object') { for (const inner of Object.values(value)) deepFreeze(inner); Object.freeze(value); }
@@ -94,6 +97,10 @@ export const ownerSlots = partners => [...RAID.partnerSlots.value[Math.max(0, Ma
 const RAID_GEN_FROM = 8;
 export function raidRule(spec) {
 	const rule = ruleGen(spec);
+	if (spec?.raid?.kind === 'tera') {
+		const open = formatGenOf(spec.formatid) >= 9 && (Array.isArray(spec.myGimmicks) ? spec.myGimmicks.includes('tera') : genHas(rule, 'tera'));
+		return open ? { ok: true } : { ok: false, reason: 'no-tera', rule };
+	}
 	const open = Array.isArray(spec?.myGimmicks) && rule !== 'champions' ? spec.myGimmicks.includes('dynamax') && formatGenOf(spec.formatid) >= RAID_GEN_FROM
 		: genHas(rule, 'dynamax');
 	return open ? { ok: true } : { ok: false, reason: 'no-dynamax', rule };
@@ -102,8 +109,10 @@ export function raidRule(spec) {
 /** Checks spec.raid (and what a raid cannot have yet) */
 export function checkRaid(spec) {
 	const { stars, slots } = spec.raid;
-	raidNumbers(stars);
+	if (spec.raid.kind && !['max', 'tera'].includes(spec.raid.kind)) throw new Error('Unknown raid kind');
+	(spec.raid.kind === 'tera' ? teraRaidNumbers : raidNumbers)(stars);
 	const rule = raidRule(spec);
+	if (!rule.ok && spec.raid.kind === 'tera') throw new Error('Tera raids require Tera-enabled Generation 9 mechanics.');
 	if (!rule.ok) throw Object.assign(new Error(`레이드는 다이맥스가 있는 배틀 규칙(전체·8세대)에서만 열립니다 (${rule.rule})`), { why: 'raid-rule', rule: rule.rule });
 	if (slots !== undefined && !(Number.isInteger(slots) && slots >= 1 && slots <= RAID.maxSlots.value)) {
 		throw new Error(`raid.slots: 1~${RAID.maxSlots.value} 정수여야 합니다 (${JSON.stringify(slots)})`);
@@ -250,7 +259,7 @@ function aura(battle, boss) {
 }
 
 /** An effect from our side on the boss while its barrier stands */
-const underBarrier = (battle, target, source) => isBoss(battle, target) && !!battle.storyRaid.barrier && !!source && source.side !== target.side;
+const underBarrier = (battle, target, source) => isBoss(battle, target) && !!(battle.storyRaid.barrier || battle.storyRaid.shield) && !!source && source.side !== target.side;
 
 /** The raid format's rules (this = the battle) */
 const RAID_RULES = {
@@ -264,16 +273,23 @@ const RAID_RULES = {
 		boss.slotConditions = [{}];
 	},
 	onSwitchIn(pokemon) {
+		if (isBoss(this, pokemon) && this.storyRaid.kind === 'tera') return startTeraRaid(this, pokemon);
 		if (isBoss(this, pokemon) && !pokemon.volatiles.dynamax) bossStart(this, pokemon);
 	},
 	onUpdate(pokemon) {
+		if (isBoss(this, pokemon) && this.storyRaid.kind === 'tera') return; // Tera shields rise at HP checkpoints
 		if (isBoss(this, pokemon)) updateBarrier(this, pokemon);
 	},
 	onBeforeTurn(pokemon) {
 		if (isBoss(this, pokemon)) turnStart(this, pokemon);
 	},
+	onStoryCheerattack(pokemon) { doCheer(this, pokemon, 'attack'); },
+	onStoryCheerdefend(pokemon) { doCheer(this, pokemon, 'defend'); },
+	onStoryCheerheal(pokemon) { doCheer(this, pokemon, 'heal'); },
+	onModifyDamage(damage, source, target) { return cheerDamage(this, damage, source, target); },
+	onDamagingHit(damage, target, source, move) { chargeTeraOrb(this, damage, target, source, move); },
 	onTryMove(source, target, move) {
-		if (!blocked(move.id)) return;
+		if (!blocked(move.id) && !(move.id === 'revivalblessing' && missingReviveTarget(source))) return;
 		this.add('-fail', source);
 		this.attrLastMove('[still]');
 		return null;
@@ -292,6 +308,9 @@ const RAID_RULES = {
 	},
 	onTryHit(target, source, move) {
 		const raid = this.storyRaid;
+		if (isBoss(this, target) && raid.kind === 'tera' && (move.ohko || (raid.shield && move.category === 'Status')) && source.side !== target.side) {
+			this.add('-story-raid', 'block', target); return null;
+		}
 		if (!isBoss(this, target) || !raid.barrier || source.side === target.side) return;
 		if (move.ohko) takeBars(raid, RAID.barsPerHit.value.ohko, source);
 		else if (move.category !== 'Status') return;
@@ -300,7 +319,7 @@ const RAID_RULES = {
 	},
 
 	onModifySecondaries(secondaries, target, source, move) {
-		if (isBoss(this, target) && source && source.side !== target.side && (this.storyRaid.barrier || move?.storyRaidBar)) {
+		if (isBoss(this, target) && source && source.side !== target.side && (this.storyRaid.barrier || this.storyRaid.shield || move?.storyRaidBar)) {
 			return secondaries.filter(effect => !!effect.self);
 		}
 	},
@@ -320,6 +339,7 @@ const RAID_RULES = {
 	onDamage(damage, target, source, effect) {
 		const raid = this.storyRaid;
 		if (!isBoss(this, target) || typeof damage !== 'number' || damage <= 0) return;
+		if (raid.kind === 'tera') return teraShieldDamage(this, damage, target, source, effect);
 		const ours = effect?.effectType === 'Move' && source && source.side !== target.side;
 
 		if (ours && raid.deferred && !raid.barrier) {
@@ -407,6 +427,11 @@ const RAID_BATTLE = {
 		try {
 			return base(this, this.dex.data.Scripts, 'runAction').call(this, action);
 		} finally {
+			if (raid?.kind === 'tera') {
+				if (action.choice === 'terastallize') spendTeraCharge(this, action.pokemon);
+				const boss = this.sides[1]?.active[0];
+				if (raid.checkpointPending) finishTeraCheckpoint(this, boss?.moveSlots.filter(slot => extraMove(this, slot)) ?? []);
+			}
 			if (raid) delete raid.residual;
 		}
 	},
@@ -420,44 +445,12 @@ function statusChoice(side, moveText) {
 	return !!slot && side.battle.dex.moves.get(slot.id).category === 'Status';
 }
 
-const ownerAt = (side, index) => side.battle.storyRaid.owners?.[index] ?? null;
-const ownerOf = pokemon => pokemon?.m?.partner ?? null;
-const benchOf = (side, owner) => side.pokemon.filter((p, i) => i >= side.active.length && !p.fainted && ownerOf(p) === owner && !side.choice.switchIns.has(i));
-const hasOwners = side => side.n === 0 && !!side.battle.storyRaid?.owners;
-
 const RAID_SIDE = {
-
-	clearChoice() {
-		base(this, this.battle.dex.data.Scripts.side, 'clearChoice').call(this);
-		if (!hasOwners(this) || this.battle.requestState !== 'switch') return;
-		const out = new Map();
-		this.active.forEach((pokemon, i) => { if (pokemon?.switchFlag) out.set(ownerAt(this, i), (out.get(ownerAt(this, i)) ?? 0) + 1); });
-		let switches = 0;
-		for (const [owner, n] of out) switches += Math.min(n, benchOf(this, owner).length);
-		this.choice.forcedSwitchesLeft = switches;
-		this.choice.forcedPassesLeft = [...out.values()].reduce((sum, n) => sum + n, 0) - switches;
-	},
-
-	chooseSwitch(slotText) {
-		if (hasOwners(this) && (this.requestState === 'switch' || this.requestState === 'move')) {
-			const index = this.getChoiceIndex();
-			if (index < this.active.length) {
-				const owner = ownerAt(this, index);
-				if (!slotText) {
-					const next = benchOf(this, owner)[0];
-					if (!next) return this.requestState === 'switch' ? this.choosePass() : this.emitChoiceError(`Can't switch: no Pokémon of this slot's trainer`);
-					slotText = String(this.pokemon.indexOf(next) + 1);
-				} else {
-					const chosen = this.pokemon[parseInt(slotText) - 1];
-					if (chosen && ownerOf(chosen) !== owner) return this.emitChoiceError(`Can't switch: ${chosen.name} belongs to another trainer`);
-				}
-			}
-		}
-		return base(this, this.battle.dex.data.Scripts.side, 'chooseSwitch').call(this, slotText);
-	},
+	...OWNED_SIDE,
 
 	choose(input) {
 		const raid = this.battle.storyRaid;
+		if (raid?.kind === 'tera' && this.n === 0 && typeof input === 'string') input = input.split(',').map(part => part.trim().replace(/^cheer (attack|defend|heal)$/, 'move cheer$1')).join(', ');
 		if (!raid || this.n !== 1 || typeof input !== 'string') return base(this, this.battle.dex.data.Scripts.side, 'choose').call(this, input);
 		const [first, ...extras] = input.split(',').map(part => part.trim());
 		const ok = base(this, this.battle.dex.data.Scripts.side, 'choose').call(this, first);
@@ -466,9 +459,13 @@ const RAID_SIDE = {
 	},
 
 	chooseMove(moveText, targetLoc, event) {
+		if (typeof moveText === 'string' && /^cheer(attack|defend|heal)$/.test(moveText)) return !targetLoc && !event ? chooseCheer(this, moveText.slice(5)) : this.emitChoiceError('Invalid cheer modifiers.');
 		const found = typeof moveText === 'string' && !targetLoc && /\s([-+]?[4-9])$/.exec(moveText);
 		if (found) { targetLoc = parseInt(found[1]); moveText = moveText.slice(0, found.index).trim(); }
 		const raid = this.battle.storyRaid;
+		if (event === 'terastallize' && !teraChargeReady(this.battle, this.active[this.getChoiceIndex()])) {
+			return this.emitChoiceError("Can't Terastallize: your Tera Orb needs 3 charges and can only be used once.");
+		}
 		if (raid && this.n === 1 && event === 'dynamax' && statusChoice(this, moveText)) event = '';
 		const plain = !!raid && this.n === 1 && event !== 'dynamax';
 		if (plain) raid.plain = true;
@@ -481,6 +478,15 @@ const RAID_SIDE = {
 };
 
 const RAID_POKEMON = {
+	getMoveRequestData() {
+		const data = base(this, this.battle.dex.data.Scripts.pokemon, 'getMoveRequestData').call(this);
+		if (!teraChargeReady(this.battle, this)) delete data.canTerastallize;
+		return data;
+	},
+	damage(damage, source, effect) {
+		if (isBoss(this.battle, this)) damage = checkpointDamage(this.battle, damage, this);
+		return base(this, this.battle.dex.data.Scripts.pokemon, 'damage').call(this, damage, source, effect);
+	},
 	/** The boss ignores PP (its moves never run out) */
 	deductPP(move, amount, target) {
 		if (isBoss(this.battle, this)) {
@@ -534,11 +540,11 @@ export function raidFormat(sim, format) {
 
 export function installRaid(battle, raid) {
 	if (raid) {
-		battle.storyRaid = { stars: raid.stars, slots: raid.slots, ...raidNumbers(raid.stars),
+		battle.storyRaid = { stars: raid.stars, slots: raid.slots, ...(raid.kind === 'tera' ? teraRaidNumbers(raid.stars) : raidNumbers(raid.stars)),
 			nextBarrier: 0, barrier: 0, shown: 0, broken: false, heavy: false, deferred: false, auraPending: false, end: null, actor: null, written: [],
 			...(raid.owners ? { owners: [...raid.owners] } : {}) };
 	}
-	if (battle.storyRaid) allowDynamax(battle);
+	if (battle.storyRaid && battle.storyRaid.kind !== 'tera') allowDynamax(battle);
 }
 
 export function raidResult(battle) {
@@ -548,6 +554,6 @@ export function raidResult(battle) {
 	const won = battle.ended && winnerSide(battle) === 'p1';
 	const reason = !battle.ended ? null : won ? 'boss' : raid.end ?? (battle.storyRun?.ran ? 'run' : us.pokemonLeft ? 'other' : 'faints');
 	const boss = them.pokemon[0];
-	return { raid: { stars: raid.stars, won, reason, turns: battle.turn, faints: us.totalFainted, faintLimit: raid.faintLimit, turnLimit: raid.turnLimit,
+	return { raid: { ...(raid.kind === 'tera' ? { kind: 'tera', cheersLeft: raid.cheersLeft } : {}), stars: raid.stars, won, reason, turns: battle.turn, faints: us.totalFainted, faintLimit: raid.faintLimit, turnLimit: raid.turnLimit,
 		denStays: battle.ended ? !won : null, catch: won && boss ? { uid: boss.m.uid, species: boss.m.start.species, level: boss.level } : null } };
 }

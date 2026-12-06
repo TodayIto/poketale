@@ -45,7 +45,7 @@ export function createEnemyAI(sim, options = {}) {
   const partnerOpts = settle({ ...opts, trainer: true, boss: false, bossTrainer: false, bossPokemon: false, healItems: false,
     tera: undefined, dynamax: false, difficulty: policy.partner.difficulty });
 
-  const optsOf = (sideId, battle) => (sideId === 'p3' || (sideId === 'p1' && battle?.storyRaid) ? partnerOpts : opts);
+  const optsOf = (sideId, battle) => (sideId === 'p3' || (sideId === 'p1' && (battle?.storyRaid || battle?.storyTitan)) ? partnerOpts : opts);
 
   const states = new WeakMap();
   const fresh = () => ({ switchCounter: 0, itemsLeft: null });
@@ -340,13 +340,13 @@ function seatOf(ctx, i, turn) {
     if (ctx.raid && seat.max) { seat.raid = true; seat.max = raidMaxRoll(ctx, seat); }
 
     const z = marked ? marked.includes('z') : ctx.opts.z || pokemon?.m.heldGimmick === 'z';
-    if (!seat.gimmick && !turn.zUsed && active?.canZMove && z && ctx.opts.trainer && !twinSeat(ctx.liveSide)?.zMoveUsed) seat.zMoves = active.canZMove;
+    if (!seat.gimmick && !turn.zUsed && active?.canZMove && z && (ctx.opts.trainer || marked?.includes('z')) && !twinSeat(ctx.liveSide)?.zMoveUsed) seat.zMoves = active.canZMove;
     seats[i] = seat;
   }
   return seats[i];
 }
 
-const mayDynamax = (opts, active, livePokemon) => !!((livePokemon?.m.trainerGimmicks?.includes('dynamax') ?? opts.dynamax) && opts.trainer && active?.canDynamax && livePokemon?.m.dynamaxAce);
+const mayDynamax = (opts, active, livePokemon) => !!((livePokemon?.m.trainerGimmicks?.includes('dynamax') ?? (opts.dynamax && opts.trainer)) && active?.canDynamax && livePokemon?.m.dynamaxAce);
 
 function dynamaxHold(ctx, seat) {
   const { user } = seat;
@@ -463,7 +463,7 @@ function rollMoves(ctx, seat, pool) {
 function candidates(ctx, seat, pool, opts) {
   const plain = rollMoves(ctx, seat, pool);
   const rows = plain.map(e => ({ e })), spared = [];
-  const zPool = opts.tier === 'wild' || !seat.zMoves ? [] : pool.filter(option => seat.zMoves[option.slot - 1]);
+  const zPool = !seat.zMoves ? [] : pool.filter(option => seat.zMoves[option.slot - 1]);
   if (!zPool.length) return { rows, spared };
   const sparing = opts.policy.zMove.spare.includes(opts.tier);
   const plainKO = sparing ? new Set(plain.flatMap(e => knockedOut(e, seat.user).map(t => t.pokemon.getSlot()))) : null;
@@ -680,7 +680,7 @@ function chooseGimmick(active, livePokemon, liveSide, opts, blocked) {
   const held = livePokemon?.m.heldGimmick;
   const marked = livePokemon?.m.trainerGimmicks;
   if (!blocked('mega') && active.canMegaEvo && (marked?.includes('mega') ?? (opts.mega || held === 'mega')) && !twin?.pokemon.some(p => p.species.isMega)) return 'mega';
-  if (!blocked('ultra') && active.canUltraBurst && (marked?.includes('ultra') ?? (opts.z || held === 'z')) && opts.trainer && !twin?.pokemon.some(p => p.species.name === 'Necrozma-Ultra')) return 'ultra';
+  if (!blocked('ultra') && active.canUltraBurst && (marked?.includes('ultra') ?? ((opts.z || held === 'z') && opts.trainer)) && !twin?.pokemon.some(p => p.species.name === 'Necrozma-Ultra')) return 'ultra';
   if (blocked('terastallize') || !active.canTerastallize || !opts.trainer || twin?.pokemon.some(p => p.terastallized)) return '';
   if (marked) return marked.includes('tera') ? 'terastallize' : '';
   if (opts.tera === 'never') return '';

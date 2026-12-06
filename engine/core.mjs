@@ -9,6 +9,7 @@ import { checkSpec } from './input.mjs';
 import { startsFainted } from './initial-state.mjs';
 import { countsResult } from './counts.mjs';
 import { RAID, raidFormat, checkRaid, raidPartners, ownerSlots } from './raid.mjs';
+import { titanFormat, titanShape } from './titan.mjs';
 
 // Format defaults and HP, PP and EV rules live in engine/rules.mjs
 export { DEFAULT_FORMAT, MAINLINE_FORMAT, CHAMPIONS_FORMAT, doublesFormat, multiFormat, hasDoubles } from './rules.mjs';
@@ -26,12 +27,13 @@ export function createStoryBattle(sim, given, options = {}) {
 
 	const { gen } = formatRules(sim, format).dex;
 	const battle = new sim.Battle({
-		formatid: shape.kind === 'raid' ? raidFormat(sim, format) : shape.kind === 'multi' ? multiFormat(sim, format) : shape.kind === 'double' ? doublesFormat(format) : format,
+		formatid: shape.kind === 'titan' ? titanFormat(sim, format) : shape.kind === 'raid' ? raidFormat(sim, format) : shape.kind === 'multi' ? multiFormat(sim, format) : shape.kind === 'double' ? doublesFormat(format) : format,
 		seed: given.seed,
 		send: given.send,
 	});
 
-	const context = { spec: given, options, seats: shape.seats, sets: {}, whole: {}, raid: shape.kind === 'raid' ? { stars: given.raid.stars, slots: shape.slots, ...(shape.owners ? { owners: shape.owners } : {}) } : null };
+	const context = { spec: given, options, seats: shape.seats, sets: {}, whole: {}, raid: shape.kind === 'raid' ? { kind: given.raid.kind, stars: given.raid.stars, slots: shape.slots, ...(shape.owners ? { owners: shape.owners } : {}) } : null };
+	if (shape.kind === 'titan') context.titan = { owners: shape.owners };
 	installExtensions(sim, battle, 'create', context);
 
 	const rng = new sim.PRNG(given.seed);
@@ -73,6 +75,7 @@ export function createStoryBattle(sim, given, options = {}) {
 const able = team => team.filter(member => !startsFainted(member)).length;
 
 export function battleShape(spec) {
+	if (spec.titan) return titanShape(spec);
 
 	if (spec.raid) {
 		checkRaid(spec);
@@ -148,8 +151,8 @@ function resultMon(sim, p) {
 		name: p.name,
 		level: p.level,
 
-		hp: p.volatiles.dynamax ? p.getUndynamaxedHP() : p.hp,
-		maxhp: p.volatiles.dynamax ? p.baseMaxhp : p.maxhp,
+		hp: Math.ceil((p.volatiles.dynamax ? p.getUndynamaxedHP() : p.hp) / (p.m.titanHpScale ?? 1)),
+		maxhp: (p.volatiles.dynamax ? p.baseMaxhp : p.maxhp) / (p.m.titanHpScale ?? 1),
 		fainted: p.fainted,
 
 		status: p.fainted ? 'fnt' : outsideStatus(p.battle.gen, p.status) || '',

@@ -234,6 +234,7 @@ function checkBall(battle, state, id) {
 	const foe = foes[0];
 	if (!state.options.wild) return { ok: true };
 
+	if (foe.m.wildTeraStarted && foe.terastallized) return fail('terastallized');
 	if (foe.isSemiInvulnerable()) return fail('semiinvulnerable');
 	if (!BALLS[id].master && !catchRateOf(state, realSpecies(foe))) return fail('norate', realSpecies(foe).name);
 	return { ok: true };

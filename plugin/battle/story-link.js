@@ -548,13 +548,14 @@ function cardView(pass, key, body) {
   const status = active?.key === key && active.origin.phase === 'starting' && pass?.id === idOf(active.origin)
     ? battlePhase(pass.survey, pass.save?.attempt ?? null).card(key) : battle.card(key);
 
-  const zoneRaid = !!pass && !!zoneBattlesOf(pass).get(key)?.raid, raidOff = !zoneRaid && !!spec?.raid && !raidsOpenIn(pass?.chat);
+  const zoneRaid = !!pass && !!zoneBattlesOf(pass).get(key)?.raid, raidOff = !zoneRaid && !!spec?.raid && !raidsOpenIn(pass?.chat, spec.raidKind);
+  const teraOff = wildTeraOff(pass?.chat, spec);
 
   const kind = spec?.double && !zoneRaid && (!spec.raid || raidOff) ? openedKind(pass, key, spec) : null;
   const shown = spec && asOpened({ ...spec, place: battleScene(spec, info ? sceneIn(pass.chat, info.index) : null).place,
     ...(zoneRaid ? { raid: true } : {}), ...(raidOff ? { raid: undefined } : {}) }, kind);
 
-  return { lang, key, spec: shown ?? { wild: false, team: [], place: 'plains', time: null, boss: false }, errors: spec ? [] : errors, ...(raidOff ? { raidOff } : {}),
+  return { lang, key, spec: shown ?? { wild: false, team: [], place: 'plains', time: null, boss: false }, errors: spec ? [] : errors, ...(raidOff ? { raidOff } : {}), ...(teraOff ? { teraOff } : {}),
     warnings: spec ? errors : [], latest: pass?.lastBattleKey === key, status, result: cardResult(info),
 
     leave: status === 'locked' && battle.phase === 'parked' && !chatValuesOf(pass?.chat).iron && !zoneBattlesOf(pass).has(battle.key),
@@ -652,7 +653,7 @@ const withSheet = (out, drew = true) => (sheetReady || !drew ? out : `${out.repl
 function chipOpponent(pass, info, lang) {
   if (!info.battle) return info.vs;
   const spec = blockSpec(pass, info.battle);
-  return spec ? battleTitle(spec, lang, { level: false, raid: !!zoneBattlesOf(pass).get(info.battle)?.raid || (!!spec.raid && raidsOpenIn(pass.chat)) }) : '';
+  return spec ? battleTitle(spec, lang, { level: false, raid: !!zoneBattlesOf(pass).get(info.battle)?.raid || (!!spec.raid && raidsOpenIn(pass.chat, spec.raidKind)) }) : '';
 }
 
 function battleBlock(where, key) {
@@ -1537,7 +1538,8 @@ async function prepareBattle(press, mode, retryOf, owner, leave = false) {
 
     const rule = battleRuleNow(pass.chat, settings);
     const own = chatValuesOf(pass.chat);
-    const fought = blockRaid ? raidBlockBattle(battle, blockRaid, { dex: sim.Dex, learnset: id => levelUpMoves(ctx, id) }) : battle;
+    const fought = blockRaid ? raidBlockBattle(battle, blockRaid, { dex: sim.Dex, learnset: id => levelUpMoves(ctx, id) })
+      : wildTeraOff(pass.chat, battle) ? ordinaryWild(battle) : battle;
 
     const then = foldCtxAt(pass.chat, ctx)(at), mine = rowsApart(rule.value, then) ? own.myGimmicks : null;
     spec = start ? restartSpec(start, freshSeed()) : toEngineSpec(state, fought, { ...chatNowCtx(pass.chat, ctx), ...ruleValues(then), playerName, lang: currentLang(pass.chat) },
@@ -1821,7 +1823,7 @@ function resultChange(chat, origin, { outcome, result, apply }, ctx) {
   const stages = backToBack(origin.stage) ? [...battlesBefore(origin.stage).map(b => outcomeOf(b.result)), outcome] : null;
 
   const prize = prizeItem([...battlesBefore(origin.stage).map(b => b.result), result]);
-  const raid = origin.stage?.raid ? { stars: origin.stage.raid.stars, gigantamax: !!origin.battle.team?.[0]?.gigantamax } : null;
+  const raid = origin.stage?.raid ? { kind: origin.stage.raid.kind, stars: origin.stage.raid.stars, gigantamax: !!origin.battle.team?.[0]?.gigantamax } : null;
 
   const wallet = battleWallet(chat, blockAt, { battle: { ...origin.battle, raid: !!raid }, outcome, stages, results: [...battlesBefore(origin.stage).map(b => b.result), result],
     state: after, settings });
@@ -1839,7 +1841,7 @@ function resultChange(chat, origin, { outcome, result, apply }, ctx) {
     time, abilities: abilityRecord(base), formGen: Number.isInteger(origin.stage?.formGen) ? origin.stage.formGen : null,
     ...(origin.stage?.battleRule != null ? { battleRule: origin.stage.battleRule } : {}),
     ...(imported.length ? { imports: imported } : {}),
-    ...(raid ? { raid: { stars: raid.stars, rewards: result.raidRewards ?? [] } } : {}),
+    ...(raid ? { raid: { ...(raid.kind ? { kind: raid.kind } : {}), stars: raid.stars, rewards: result.raidRewards ?? [] } } : {}),
     ...(added.length ? { held: added.map(action => action.id) } : {}) } };
   writeTable(chat, table);
 
@@ -1913,7 +1915,7 @@ function battleForVars(where) {
 
   const gimmicks = result ? battleGimmicks(engineSpec ?? ruleSpecNow(chat)) : null;
 
-  const raid = !pending && engineSpec?.raid ? { stars: engineSpec.raid.stars, gigantamax: !!battle.team?.[0]?.gigantamax } : null;
+  const raid = !pending && engineSpec?.raid ? { kind: engineSpec.raid.kind, stars: engineSpec.raid.stars, gigantamax: !!battle.team?.[0]?.gigantamax } : null;
   return { spec: battle, turn: result?.turn ?? turn, pending, ...(stage > 1 ? { stage } : {}), ...(result ? { now: result } : {}), ...(commandsOn(settings) ? { commands: true } : {}),
     ...(tools ? {} : { tools: false }), ...(gimmicks ? { gimmicks } : {}), ...(raid ? { raid } : {}) };
 }
@@ -1983,7 +1985,11 @@ function denFor(state, where) {
 
 const bagMoneyFor = (state, chat) => (otherBotChat(chat) && ownMoneyShown(state) ? state.money : null);
 
-const raidGuideFor = (chat, den) => !den && !battlesOff(chat) && raidsOpenIn(chat);
+const raidGuideFor = (chat, den) => {
+  if (den || battlesOff(chat)) return false;
+  const max = raidsOpenIn(chat), tera = raidsOpenIn(chat, 'tera');
+  return max || tera ? { max, tera } : false;
+};
 const varsOf = (state, where) => {
   const battle = battleForVars(where), den = denFor(state, where);
   return varTexts(state, { sim, battle, ...naming(currentLang(where.chat)), effectItems: bagTools(battle, where.chat), badges: badgesFor(where.chat),
@@ -1996,7 +2002,7 @@ const writeStoryVars = (into, state, where) => [writeVars(into, varsOf(state, wh
 
 const varsKey = where => JSON.stringify([where.id, where.text ?? textKey(where.chat), stateVars().map(name => where.chat?.scriptstate?.[name] ?? null),
   battleForVars(where), currentLang(where.chat), chatValuesOf(where.chat).effectItems, battlesOff(where.chat), otherBotChat(where.chat), badgesFor(where.chat),
-  keyItemsFor(where.chat), raidsOpenIn(where.chat), abilitiesNow(where.chat)]);
+  keyItemsFor(where.chat), raidsOpenIn(where.chat), raidsOpenIn(where.chat, 'tera'), abilitiesNow(where.chat)]);
 
 async function setVars(where) {
   const { state, table, changed } = acts.pendingState(where.chat, await storyCtx());
@@ -2899,7 +2905,10 @@ async function queueZone(target, run, { after, open = null }) {
 const zoneTellRow = (target, key, n, on) => queueZone(target, (chat, ctx) => zoneTell(chat, { actions: acts.zoneActions(chat), key, n, on, ctx }),
   { after: () => true });
 
-const raidsOpenIn = chat => !!chat && raidRule(ruleSpecNow(chat, 'galar')).ok;
+const raidsOpenIn = (chat, kind) => !!chat && raidRule({ ...ruleSpecNow(chat, kind === 'tera' ? 'paldea' : 'galar'), raid: { kind } }).ok;
+// A written wild Tera opens only where a Tera raid would; otherwise it is an ordinary wild battle (its card says so)
+const wildTeraOff = (chat, spec) => !!spec?.wildTera && !raidsOpenIn(chat, 'tera');
+const ordinaryWild = spec => ({ ...spec, wildTera: undefined, team: spec.team.map(({ teraType, ...member }) => member) });
 
 function zoneDenChallenge(target, key) {
   return queueZone(target, (chat, ctx) => zoneDen(chat, { state: acts.pendingState(chat, ctx).state, actions: acts.zoneActions(chat), key, dex: sim.Dex,

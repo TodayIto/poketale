@@ -1,4 +1,5 @@
 import DENS_TABLE from '../data/dens.json' with { type: 'json' };
+import { TERA_STARS } from '../engine/tera-raid.mjs';
 import { RAID, STARS, raidRule } from '../engine/raid.mjs';
 import { STATS } from '../engine/mon.mjs';
 import { hashKey, messageId } from './blocks.mjs';
@@ -12,6 +13,7 @@ import { eggMovesOf } from '../engine/breeding.mjs';
 import { badgeCountIn } from './badges.mjs';
 import { OUTSIDE_ITEMS, isTr } from './items.mjs';
 import { rulesAt } from './setting-changes.mjs';
+import { teraRewards } from './tera-rewards.mjs';
 
 export const DENS = Object.freeze({
   glow: Object.freeze({ one: 20, from: 5, most: 50 }),
@@ -185,7 +187,7 @@ export function denAt(chat, i, { place, region, state = null, actions = [], top 
 }
 
 /** The den's content kept in its challenge record */
-const CONTENT_KEYS = ['place', 'day', 'stars', 'rare', 'species', 'gigantamax', 'level', 'ivs', 'hidden', 'ability', 'shiny', 'eggMove', 'dlc'];
+const CONTENT_KEYS = ['kind', 'teraType', 'place', 'day', 'stars', 'rare', 'species', 'gigantamax', 'level', 'ivs', 'hidden', 'ability', 'shiny', 'eggMove', 'dlc'];
 export const contentOf = record => Object.fromEntries(CONTENT_KEYS.filter(k => record?.[k] !== undefined).map(k => [k, record[k]]));
 
 function denMoves(den, { dex = null, learnset = null } = {}) {
@@ -215,8 +217,10 @@ export function denBlock(den, { name, terrain, dex = null, learnset = null }) {
 
 export function blockDen(battle, key, { dex = null, dlc = null } = {}) {
   const stars = battle?.raid, mon = battle?.team?.[0];
-  if (!STARS.includes(stars) || battle.wild !== true || battle.team.length !== 1 || !mon?.species) return null;
+  if (!(battle.raidKind === 'tera' ? TERA_STARS : STARS).includes(stars) || battle.wild !== true || battle.team.length !== 1 || !mon?.species) return null;
   const seed = `raidblock|${key}`, rare = !!battle.raidRare, species = String(mon.species).toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (battle.raidKind === 'tera') return { kind: 'tera', place: null, day: null, seed, stars, rare: false, species, level: mon.level,
+    teraType: mon.teraType ?? dex?.species.get(species)?.types?.[0] ?? 'Normal', ivs: denIvs(Math.min(stars, 5), seed), hidden: false, shiny: false };
   const { ivs, hidden, ability, shiny, eggMove } = denBoss(seed, { stars, rare, dlc, species, dex });
   return { place: null, day: null, seed, stars, rare, species, gigantamax: !!mon.gigantamax, level: mon.level, ivs, hidden, ...(ability ? { ability } : {}), shiny,
     ...(eggMove ? { eggMove: true } : {}), ...(rare && dlc ? { dlc } : {}) };
@@ -237,13 +241,15 @@ export const denRecord = ({ at, key, den, block }) => ({ at, key, n: 0, got: 'de
 export const denWishRecord = ({ at, key, place }) => ({ at, key, n: 0, got: 'denwish', place });
 
 export function raidSpec(spec, den, { myRows = null, rule = null } = {}) {
-  const mine = myRows ? gimmicksFor(myRows, { rule, region: 'galar', dynamax: true }) : null;
+  const tera = den.kind === 'tera', gimmick = tera ? 'tera' : 'dynamax';
+  const mine = myRows ? gimmicksFor(myRows, { rule, region: tera ? 'paldea' : 'galar', dynamax: !tera }) : null;
 
   const partners = (spec.partners?.length > 1 ? spec.partners : spec.partner ? [spec.partner] : []).filter(p => p?.team?.length).slice(0, RAID.partnerSlots.value.length - 1)
     .map(p => ({ ...p, team: p.team.map(({ heldGimmick: _, ...member }) => member) })); // a raid's partners use no gimmick of their own (director/index.js)
   const { partners: _, partner: __, double: ___, ...rest } = spec;
-  return { ...rest, raid: { stars: den.stars, slots: RAID.slots.value }, wild: true, dynamaxHere: true, ...(partners.length ? { partner: partners } : {}),
-    ...(mine ? { myGimmicks: mine, gimmicksOpen: [...new Set([...(spec.gimmicksOpen ?? []), ...mine, 'dynamax'])] } : {}) };
+  return { ...rest, raid: { ...(tera ? { kind: 'tera' } : {}), stars: den.stars, slots: RAID.slots.value }, wild: true, dynamaxHere: !tera,
+    ...(tera ? { p2: { ...spec.p2, team: spec.p2.team.map(member => ({ ...member, noTera: false, trainerGimmicks: ['tera'], set: { ...member.set, teraType: den.teraType } })) } } : {}), ...(partners.length ? { partner: partners } : {}),
+    ...(mine ? { myGimmicks: mine, gimmicksOpen: [...new Set([...(spec.gimmicksOpen ?? []), ...mine, gimmick])] } : {}) };
 }
 
 export function blockRaidSpec(spec, den, options) {
@@ -257,6 +263,7 @@ export function denRewards(den, { seed, dex, bossTypes = [], known = bagKnows(de
   const out = new Map();
   const add = (id, n = 1) => { if (id && n > 0 && known(id)) out.set(id, (out.get(id) ?? 0) + n); };
   const s = den.stars, rare = !!den.rare, chance = p => p;
+  if (den.kind === 'tera') return teraRewards(den, { seed, known });
   for (const [id, n] of (rare ? DEN_REWARDS.rareCandies : DEN_REWARDS.candies)[s]) add(id, n);
   add('dynamaxcandy', (rare ? DEN_REWARDS.rareDynamaxCandy : DEN_REWARDS.dynamaxCandy)[s]);
 
