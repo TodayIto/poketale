@@ -210,12 +210,26 @@ export function animPackFiles() {
 	}
 	return out;
 }
+
+function animPackModule() {
+	const files = Object.entries(animPackFiles()).map(([path, file]) => ({ path, data: readFileSync(file).toString('base64'), audio: path.startsWith('audio/') }));
+	const counts = new Map();
+	for (const { data, audio } of files) if (audio) counts.set(data, (counts.get(data) ?? 0) + 1);
+
+	// Only hoist audio that would otherwise be emitted more than once.
+	const shared = new Map();
+	for (const [data, count] of counts) if (count > 1) shared.set(data, `audio${shared.size}`);
+	const declarations = Array.from(shared, ([data, name]) => `const ${name} = ${JSON.stringify(data)};`);
+	const entries = files.map(({ path, data, audio }) => `${JSON.stringify(path)}:${(audio && shared.get(data)) || JSON.stringify(data)}`);
+	return `${declarations.join('\n')}\nexport const ANIM_PACK_FILES = {${entries.join(',')}};`;
+}
+
 export const embeddedAnimPack = {
 	name: 'embedded-anim-pack',
 	setup(b) {
 		b.onResolve({ filter: /^embedded:anim-pack$/ }, () => ({ path: 'anim-pack', namespace: 'embedded-anim-pack' }));
 		b.onLoad({ filter: /.*/, namespace: 'embedded-anim-pack' }, () => {
-			animPackCache ??= `export const ANIM_PACK_FILES = ${JSON.stringify(Object.fromEntries(Object.entries(animPackFiles()).map(([path, file]) => [path, readFileSync(file).toString('base64')])))};`;
+			animPackCache ??= animPackModule();
 			return { contents: animPackCache, loader: 'js' };
 		});
 	},
