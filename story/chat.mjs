@@ -531,10 +531,12 @@ export function storyEndFixes(chat, table = readTable(chat), survey = surveyBatt
   const messages = chat?.message ?? [];
   const attempt = readSave(chat)?.attempt ?? null;
   const ends = [];
+  let readAt;
   for (const info of survey.battles.values()) {
     if (info.committed !== 'story') continue;
-    const block = battlesIn(messages[info.index], info.index, rulesAt(chat)(info.index)).find(b => b.key === info.key);
-    const battle = block ? readBattleAt(chat, info.index, block.body).spec : null;
+    const reading = (readAt ??= rulesAt(chat))(info.index);
+    const block = battlesIn(messages[info.index], info.index, reading).find(b => b.key === info.key);
+    const battle = block ? parseBattle(block.body, reading).spec : null;
     const autosave = info.ended.attempt && attempt?.blockKey === info.key ? attempt.auto ?? null : null;
     if (battle) ends.push({ key: info.key, index: info.ended.index, source: info.ended.source, outcome: info.ended.outcome, battle, autosave });
   }
