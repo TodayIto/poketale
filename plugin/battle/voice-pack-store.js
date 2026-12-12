@@ -54,6 +54,11 @@ export function voicePackStore({ open = async () => null } = {}) {
   let reading = null, combined = null, queue = Promise.resolve(), lastAdded = 0, edits = 0; // edits: this page's own changes (a read begun before one is not used)
 
   const changed = () => { combined = null; };
+  const dropOpened = id => {
+    const pending = opened.get(id);
+    opened.delete(id);
+    if (pending) void pending.then(pack => pack?.retire());
+  };
   const enqueue = work => { const run = queue.then(work); queue = run.then(() => {}, () => {}); return run; };
   const view = () => [...local, ...(saved ? [...saved.values()].filter(entry => !hidden.has(entry.info.id)) : [])].sort(newestFirst);
   const openPack = ({ info, zip }) => {
@@ -70,10 +75,13 @@ export function voicePackStore({ open = async () => null } = {}) {
     const at = edits;
     const s = await store();
     const records = s ? await readDevice(s) : [];
-    if (edits !== at) return s;
     const next = new Map();
-    for (const record of records) next.set(record.info.id, { info: record.info, pack: await openPack(record), saved: true });
-    for (const id of [...opened.keys()]) if (!next.has(id)) opened.delete(id);
+    for (const record of records) {
+      if (edits !== at) return s;
+      next.set(record.info.id, { info: record.info, pack: await openPack(record), saved: true });
+    }
+    if (edits !== at) return s;
+    for (const id of opened.keys()) if (!next.has(id)) dropOpened(id);
     for (const id of [...hidden]) if (!next.has(id)) hidden.delete(id);
     const before = saved ? [...saved.keys()].join() : null;
     saved = next;
@@ -97,7 +105,10 @@ export function voicePackStore({ open = async () => null } = {}) {
     const older = view().filter(other => same(other.info, info));
     const pageOnly = why => {
 
-      if (!older.some(other => other.saved)) local = [entry, ...local.filter(other => !older.includes(other))];
+      if (!older.some(other => other.saved)) {
+        for (const old of older) old.pack?.retire();
+        local = [entry, ...local.filter(other => !older.includes(other))];
+      }
       changed();
       return { name, saved: false, why };
     };
@@ -113,12 +124,19 @@ export function voicePackStore({ open = async () => null } = {}) {
     saved.set(info.id, entry);
     opened.set(info.id, Promise.resolve(pack));
     local = local.filter(other => !older.includes(other));
-    // only now that the new one is saved: the older copies of the same file
-    for (const old of older.filter(other => other.saved)) {
-      saved.delete(old.info.id);
-      await Promise.resolve().then(() => s.removeItem(packKey(old.info.id))).catch(error => console.warn('[poke-battle] 옛 사본을 지우지 못함', name, error));
-    }
     changed();
+    // only now that the new one is saved: the older copies of the same file
+    for (const old of older) {
+      old.pack?.retire();
+      if (!old.saved) continue;
+      const id = old.info.id;
+      saved.delete(id);
+      dropOpened(id);
+      try { await s.removeItem(packKey(id)); } catch (error) {
+        hidden.add(id);
+        console.warn('[poke-battle] 옛 사본을 지우지 못함', name, error);
+      }
+    }
     return { name, saved: true };
   }
 
@@ -140,6 +158,7 @@ export function voicePackStore({ open = async () => null } = {}) {
       if (!saved) await refresh();
       const target = view().find(entry => entry.info.id === id);
       if (!target) return { packs: view().map(shown), removed: true };
+      target.pack?.retire();
       changed();
       if (!target.saved) {
         local = local.filter(entry => entry !== target);
@@ -151,7 +170,8 @@ export function voicePackStore({ open = async () => null } = {}) {
         const s = await store();
         if (!s) throw new Error('No device store');
         await s.removeItem(packKey(id)); // that pack's key only
-        saved.delete(id); hidden.delete(id); opened.delete(id);
+        edits++;
+        saved.delete(id); hidden.delete(id); dropOpened(id);
         return { packs: view().map(shown), removed: true };
       } catch (error) {
         console.warn('[poke-battle] 목소리 팩을 지우지 못함', target.info.name, error);

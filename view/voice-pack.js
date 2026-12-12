@@ -206,24 +206,52 @@ export async function openVoicePack(blob) {
   const entries = await readZip(blob), urls = new Map();
   const voices = indexVoices([...entries].filter(([, entry]) => entry.method === 0 || entry.method === 8).map(([name]) => name));
   const moments = momentLines(voices);
+  let retired = false;
+  const clipOf = src => {
+    let players = 0, revoked = false;
+    const revoke = () => {
+      if (!retired || players || revoked) return;
+      revoked = true;
+      URL.revokeObjectURL(src);
+    };
+    return {
+      src,
+      hold() {
+        if (retired) return null;
+        players++;
+        return () => { players--; revoke(); };
+      },
+      revoke,
+    };
+  };
+  const clip = (key, line = 0) => {
+    const names = !retired && voices.get(cryDex(key));
+    if (!names) return Promise.resolve(null);
+    const n = Number.isFinite(line) ? Math.trunc(line) : 0;
+    const name = names[((n % names.length) + names.length) % names.length];
+    if (!urls.has(name)) {
+      const type = TYPES[name.split('.').at(-1).toLowerCase()] ?? '';
+      urls.set(name, entryBytes(blob, entries.get(name)).then(data =>
+        retired ? null : clipOf(URL.createObjectURL(new Blob([data], { type }))),
+      error => { urls.delete(name); throw error; }));
+    }
+    return urls.get(name);
+  };
   return {
     count: voices.size,
     species: () => voices.keys(),
-    has: key => voices.has(cryDex(key)),
+    has: key => !retired && voices.has(cryDex(key)),
     variants: key => voices.get(cryDex(key))?.length ?? 0,
     lines: (key, moment) => moments.get(cryDex(key))?.get(moment) ?? [],
 
-    url(key, line = 0) {
-      const names = voices.get(cryDex(key));
-      if (!names) return Promise.resolve(null);
-      const n = Number.isFinite(line) ? Math.trunc(line) : 0;
-      const name = names[((n % names.length) + names.length) % names.length];
-      if (!urls.has(name)) {
-        const type = TYPES[name.split('.').at(-1).toLowerCase()] ?? '';
-        urls.set(name, entryBytes(blob, entries.get(name)).then(data => URL.createObjectURL(new Blob([data], { type })),
-          error => { urls.delete(name); throw error; }));
-      }
-      return urls.get(name);
+    clip,
+    async url(key, line) { return (await clip(key, line))?.src ?? null; },
+    retire() {
+      if (retired) return;
+      retired = true;
+      blob = null;
+      for (const pending of urls.values()) void pending.then(clip => clip?.revoke(), () => {});
+      urls.clear();
     },
   };
 }
@@ -233,22 +261,24 @@ export function combineVoicePacks(packs) {
   if (!list.length) return null;
   const owners = key => list.filter(pack => pack.has(key));
   const all = () => new Set(list.flatMap(pack => [...pack.species()]));
+  const clip = async (key, line = 0) => {
+    let failure = null;
+    for (const pack of owners(key)) {
+      try {
+        const clip = await pack.clip(key, line);
+        if (clip) return clip;
+      } catch (error) { failure ??= error; }
+    }
+    if (failure) throw failure;
+    return null;
+  };
   return {
     count: all().size,
     species: () => all().values(),
     has: key => owners(key).length > 0,
     variants: key => owners(key)[0]?.variants(key) ?? 0,
     lines: (key, moment) => owners(key)[0]?.lines?.(key, moment) ?? [],
-    async url(key, line = 0) {
-      let failure = null;
-      for (const pack of owners(key)) {
-        try {
-          const url = await pack.url(key, line);
-          if (url) return url;
-        } catch (error) { failure ??= error; }
-      }
-      if (failure) throw failure;
-      return null;
-    },
+    clip,
+    async url(key, line) { return (await clip(key, line))?.src ?? null; },
   };
 }
