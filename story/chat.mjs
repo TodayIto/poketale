@@ -538,9 +538,11 @@ export function storyEndFixes(chat, table = readTable(chat), survey = surveyBatt
     const autosave = info.ended.attempt && attempt?.blockKey === info.key ? attempt.auto ?? null : null;
     if (battle) ends.push({ key: info.key, index: info.ended.index, source: info.ended.source, outcome: info.ended.outcome, battle, autosave });
   }
+  const bySource = new Map();
+  for (const end of ends) if (!bySource.has(end.source)) bySource.set(end.source, end);
   const linked = new Set();
   const drop = endTags(chat, table).filter(({ meta }) => {
-    const end = ends.find(e => e.source === meta.end);
+    const end = bySource.get(meta.end);
     if (linked.has(meta.end) || !end) return true;
     if (!meta.storyEnd?.engine && end.autosave && canPlay(end.autosave)) return true; // recorded without its engine state, and a replay may work now
     linked.add(meta.end);
