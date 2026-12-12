@@ -607,11 +607,11 @@ export function sellCheckout(state, cart, list, { compatMoney = false } = {}) {
   return { ops, total };
 }
 
-export function tradeList(stock, state, game = null) {
+export function tradeList(stock, state, game = null, sales = sellList(state, game)) {
   const bag = state?.bag ?? {};
   const shelf = (stock ?? []).map(entry => ({ ...entry, sell: sellPrice(entry.id, game), owned: bag[entry.id] > 0 ? bag[entry.id] : 0 }));
   const onShelf = new Set(shelf.map(entry => entry.id));
-  return [...shelf, ...sellList(state, game).filter(entry => !onShelf.has(entry.id)).map(({ id, price, owned }) => ({ id, price: null, sell: price, owned }))];
+  return [...shelf, ...sales.filter(entry => !onShelf.has(entry.id)).map(({ id, price, owned }) => ({ id, price: null, sell: price, owned }))];
 }
 
 export function tradeCheckout(state, cart, stock, list, { compatMoney = false, budget = null, premier = {} } = {}) {

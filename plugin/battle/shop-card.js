@@ -42,7 +42,7 @@ export function createShopCards(host) {
   const picture = slot => { const pictures = host.pictures?.(); return pictures ? pictures.src(slot) : slot.url; };
   const inside = (view, pass) => renderShopInside(view, host.lang(pass.chat), { picture });
 
-  async function counter(pass, { at, shop, scene = null }, mem) {
+  async function counter(pass, { at, shop, scene = null }) {
     const state = await pass.state();
 
     const ctxAt = foldCtxAt(pass.chat, host.settings?.());
@@ -51,26 +51,28 @@ export function createShopCards(host) {
     const gameAt = (chat, i, region) => { const at = ctxAt(i); return at.gameShopOn ? shopGameAt(chat, i, region, at.formGen ?? null, at.battleRule) : null; };
     const ctx = shopContext(state, pass.chat, at, { compat: host.compat(pass), balance: shopBalance(pass.chat, { survey: pass.survey }), machinesAt, genAt, gameAt,
       rulesAt: ctxAt, name: shop.name ?? null, town: shop.town ?? null, own: scene });
-    const options = { compatMoney: ctx.money === null, budget: ctx.budget };
-    const cart = cartOf(mem);
-
     const here = ctxAt(at), mine = here.myGimmicks ?? null;
     const rows = mine ? { myGimmicks: mine, rule: rowRuleOf(here) } : {};
     const stock = shopStock({ kind: shop.kind, region: ctx.region, townId: ctx.townId ?? null, period: ctx.period, badges: ctx.badges, town: ctx.town, bought: limitedBought(pass.chat, { survey: pass.survey }),
       foeGimmicks: host.foeGimmicks?.(), ...rows, bag: state?.bag, owned: state ? oneOfsOwned(state) : [], held: state ? heldItems(state) : [], machines: ctx.machines, gen: ctx.gen, game: ctx.game });
-    const list = tradeList(stock, state, ctx.game);
-    fitCart(cart, list);
-    return { state, ctx, list, paid: tradeCheckout(state, cart, stock, sellList(state, ctx.game), { ...options, premier: premierRule(ctx) }) };
+    const sales = sellList(state, ctx.game);
+    return { state, ctx, stock, sales, list: tradeList(stock, state, ctx.game, sales) };
   }
-  async function viewOf(pass, found, { grow = false } = {}) {
+  function cartCheckout({ state, ctx, stock, sales, list }, cart) {
+    fitCart(cart, list);
+    return tradeCheckout(state, cart, stock, sales, { compatMoney: ctx.money === null, budget: ctx.budget, premier: premierRule(ctx) });
+  }
+  async function viewOf(pass, found, { grow = false, prepared } = {}) {
     const { at, key, shop } = found;
     const base = { key, kind: shop.kind, ...(shop.name ? { name: shop.name } : {}), buttonsOff: host.doc() === null };
     if (!shopUsable(pass.chat, at, key)) { open.delete(nameOf(pass, key)); return { ...base, phase: 'past' }; }
     const mem = open.get(nameOf(pass, key));
-    const { state, ctx, list, paid } = await counter(pass, found, mem);
+    const current = prepared ?? await counter(pass, found);
+    const { state, ctx, list } = current;
     const placed = { ...base, region: ctx.region };
     if (!mem) return { ...placed, phase: 'closed' };
     const cart = cartOf(mem);
+    const paid = cartCheckout(current, cart);
     const names = namesFor(host.lang(pass.chat), host.sim);
 
     const all = list.map(s => ({ ...s, name: `${itemLabel(state, s.id, names, { bag: true })}${s.pack > 1 ? ` ×${s.pack}` : ''}`, icon: itemIcon(s.id, host.sim), count: cart[s.id] ?? 0,
@@ -115,11 +117,13 @@ export function createShopCards(host) {
   }
 
   async function pay(pass, shop, key, mem) {
-    const { list, paid } = await counter(pass, shop, mem);
+    const current = await counter(pass, shop);
+    const cart = cartOf(mem);
+    const paid = cartCheckout(current, cart);
     if (paid.error) { sound('error'); return swap(pass, shop); }
 
     const doc = host.doc();
-    if (!(doc && await doc.querySelector(shownSelector(key, shownOf(list, cartOf(mem), paid))))) return swap(pass, shop);
+    if (!(doc && await doc.querySelector(shownSelector(key, shownOf(current.list, cart, paid))))) return swap(pass, shop);
     try {
       await host.queue(shopAction(paid, key), pass.target);
     } catch (error) {
@@ -170,12 +174,14 @@ export function createShopCards(host) {
       case 'shoptab': sound('select'); mem.tab = item; break;
       case 'shopadd': case 'shopsub': {
         const cart = cartOf(mem);
-        const row = (await counter(pass, shop, mem)).list.find(s => s.id === item); // the one list (sell prices: this shop's)
+        const prepared = await counter(pass, shop);
+        fitCart(cart, prepared.list);
+        const row = prepared.list.find(s => s.id === item); // the one list (sell prices: this shop's)
         const { least, most } = cartRange(row);
         const next = Math.min(most, Math.max(least, (cart[item] ?? 0) + (action === 'shopadd' ? 1 : -1)));
         sound(next === (cart[item] ?? 0) ? 'error' : 'select'); // at its end (none left to sell, the most to buy)
         if (next) cart[item] = next; else delete cart[item];
-        break;
+        return await swap(pass, shop, { prepared });
       }
       default: return;
       }
