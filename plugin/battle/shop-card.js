@@ -15,14 +15,36 @@ function shopUsable(chat, at, key) {
   return shopsIn(messages[at], at, rulesAt(chat)(at)).at(-1)?.key === key && !messages.slice(at + 1).some(m => m?.role === 'char');
 }
 
+const shopAt = (block, at, reading) => ({ at, key: block.key, shop: block.shop, scene: blockScene('shop', block.body, reading) });
+
 function findShop(chat, key) {
   const messages = chat?.message ?? [];
   const readAt = rulesAt(chat);
   for (let at = messages.length - 1; at >= 0; at--) {
-    const found = shopsIn(messages[at], at, readAt(at)).find(s => s.key === key);
-    if (found) return { at, key, shop: found.shop, scene: blockScene('shop', found.body, readAt(at)) };
+    const reading = readAt(at);
+    const found = shopsIn(messages[at], at, reading).find(s => s.key === key);
+    if (found) return shopAt(found, at, reading);
   }
   return null;
+}
+
+function findDrawnShops(pass, drawn) {
+  const shops = new Map();
+  for (const card of drawn.values()) if (card.id === pass.id) shops.set(card.key, null);
+  let remaining = shops.size;
+  if (!remaining) return shops;
+
+  const messages = pass.chat?.message ?? [];
+  const readAt = rulesAt(pass.chat);
+  for (let at = messages.length - 1; at >= 0 && remaining; at--) {
+    const reading = readAt(at);
+    for (const block of shopsIn(messages[at], at, reading)) {
+      if (shops.get(block.key) !== null) continue;
+      shops.set(block.key, shopAt(block, at, reading));
+      if (--remaining === 0) break;
+    }
+  }
+  return shops;
 }
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -187,9 +209,12 @@ export function createShopCards(host) {
   }
 
   async function refresh(pass) {
+    const shops = drawn.size > 1 ? findDrawnShops(pass, drawn) : null;
     let swapped = false;
     for (const [name, card] of drawn) {
-      const shop = card.id === pass.id ? findShop(pass.chat, card.key) : null;
+      let shop = null;
+      // A draw can add a key while refresh is awaiting a card update.
+      if (card.id === pass.id) shop = shops?.has(card.key) ? shops.get(card.key) : findShop(pass.chat, card.key);
       if (!shop) { drawn.delete(name); open.delete(name); continue; }
       if (open.get(name)?.busy) continue;
       const view = await viewOf(pass, shop);
