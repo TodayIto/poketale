@@ -163,15 +163,15 @@ export class AnimationPlayer {
       }
     }
     if (anim.frameTimedEvents) {
-      let previousSound;
+      const sounds = new Set();
       for (const events of Object.values(anim.frameTimedEvents)) {
         for (const event of events) {
           if (event.eventType === 'AnimTimedAddBgEvent' && event.resourceName) {
             textures.push(`anim-bg:${event.resourceName}`);
             work.push(assets.image(`anim-bg:${event.resourceName}`, `images/battle_anims/${encodeURIComponent(event.resourceName)}.png`, null));
           }
-          if (event.eventType === 'AnimTimedSoundEvent' && event.resourceName && event.resourceName !== previousSound) {
-            previousSound = event.resourceName;
+          if (event.eventType === 'AnimTimedSoundEvent' && event.resourceName && !sounds.has(event.resourceName)) {
+            sounds.add(event.resourceName);
             const path = `battle_anims/${event.resourceName}`;
 
             work.push(early ? audio.prefetch(path).then(loaded => { if (!loaded) soundMissing = true; }) : audio.load(path).ready);
