@@ -774,7 +774,9 @@ function validate(ctx, i, info, turn) {
       tries.push(`move ${firstUsable.slot}${e.aims.named ? ` ${e.aims.targets[0].loc}` : ''}`);
     }
   }
-  const choice = tries.find(choice => accepts(ctx, [...turn.parts, choice], 'validate')) ?? 'default';
+  // commandSlot verified voluntary switches with these same preceding parts.
+  // Keep the fallback preparation above: moveOf can consume the decision RNG.
+  const choice = info.kind === 'switch' ? info.choice : tries.find(choice => accepts(ctx, [...turn.parts, choice], 'validate')) ?? 'default';
   if (choice !== info.choice) {
     info.rejected = info.choice;
     ctx.problems.push({ type: 'rejected', choice: info.choice, fallback: choice });
