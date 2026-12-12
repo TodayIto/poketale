@@ -628,7 +628,9 @@ export const messageId = (message, index) => message?.chatId ?? `#${index}`;
 
 export const battleKey = (id, n, body) => hashKey(`${id}\n${n}\n${hashKey(String(body ?? '').trim())}`);
 
-export const battlesInText = (text, id, reading) => findBlocks(text, reading).filter(b => b.kind === 'battle').map((b, n) => ({ ...b, hash: b.key, key: battleKey(id, n, b.body) }));
+export const battlesFromBlocks = (blocks, id) => blocks.filter(b => b.kind === 'battle').map((b, n) => ({ ...b, hash: b.key, key: battleKey(id, n, b.body) }));
+
+export const battlesInText = (text, id, reading) => battlesFromBlocks(findBlocks(text, reading), id);
 
 export const battlesIn = (message, index, reading) => battlesInText(message?.data ?? '', messageId(message, index), reading);
 

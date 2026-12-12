@@ -1,4 +1,4 @@
-import { findBlocks, findTags, findMarks, markText, parseEnd, parseBattle, battlesIn, battlesInText, blockAnchorIn, actsIn, messageId, hashKey, MARK } from './blocks.mjs';
+import { findBlocks, findTags, findMarks, markText, parseEnd, parseBattle, battlesIn, battlesInText, battlesFromBlocks, blockAnchorIn, actsIn, messageId, hashKey, MARK } from './blocks.mjs';
 import { readTable, writeTable, storyEndTrainer, rosterMon, changeAt } from './state.mjs';
 import { readSave, writeSave } from './save.mjs';
 import { escapeRe } from './norm.mjs';
@@ -88,11 +88,10 @@ export function surveyBattles(chat, table = readTable(chat)) {
   messages.forEach((message, index) => {
     const text = message?.data ?? '';
     const opened = start => openings.get(spot(index, start));
-    const reading = readAt(index);
-    const blocks = findBlocks(text, reading);
+    const blocks = findBlocks(text, readAt(index));
     const anchored = opened(text.length);
     const events = [
-      ...battlesIn(message, index, reading).map(b => ({ ...b, type: 'battle' })),
+      ...battlesFromBlocks(blocks, messageId(message, index)).map(b => ({ ...b, type: 'battle' })),
       ...blocks.filter(b => b.kind === 'end').map((b, n) => ({ ...b, type: 'end', n })),
       ...blocks.filter(b => b.kind === 'change').map((b, n) => ({ ...b, type: 'change', n })),
       ...findTags(text).map(t => ({ ...t, type: 'tag' })),
