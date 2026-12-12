@@ -143,7 +143,11 @@ export function settingsBehind(chat, settings) {
   return values !== null && (Object.keys(behindOf(values, settings)).length > 0 || RULE_NAMES.some(name => !Object.hasOwn(rules, name)));
 }
 
-export const rulesAt = chat => rulesIn(chat?.message ?? [], readSettingChanges(chat).rules);
+export function rulesAt(chat) {
+  const at = rulesIn(chat?.message ?? [], readSettingChanges(chat).rules);
+  return (i, time) => ({ ...at(i, time) });
+}
+
 function rulesIn(messages, rules) {
 
   const starts = Object.fromEntries(RULE_NAMES.map(name => {
@@ -152,7 +156,17 @@ function rulesIn(messages, rules) {
   }));
 
   const after = (name, i, time) => i > starts[name] || (i === starts[name] && typeof time === 'number' && typeof rules?.[name]?.time === 'number' && time >= rules[name].time);
-  return (i, time) => Object.fromEntries(RULE_NAMES.map(name => [name, after(name, i, time) ? RULES[name].now : RULES[name].old]));
+  const read = (i, time) => Object.fromEntries(RULE_NAMES.map(name => [name, after(name, i, time) ? RULES[name].now : RULES[name].old]));
+  const boundaries = [...new Set(Object.values(starts))].sort((a, b) => a - b);
+  const byRange = [];
+
+  return (i, time) => {
+    if (time !== undefined || !Number.isInteger(i)) return read(i, time);
+    // Without a time, the boundary message itself still uses the old rule.
+    const boundary = boundaries.findIndex(start => i <= start);
+    const range = boundary < 0 ? boundaries.length : boundary;
+    return byRange[range] ??= read(i);
+  };
 }
 
 export function settingsAt(chat, ctx) {
