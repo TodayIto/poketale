@@ -1,4 +1,4 @@
-import { zoneView, zoneAt } from '../../story/zone.mjs';
+import { zoneView, zoneAt, zonePositions } from '../../story/zone.mjs';
 import { zoneCardView, renderZoneCard, renderZoneInside, ZONE_MS } from '../../story/zone-card.mjs';
 import { zonesIn } from '../../story/blocks.mjs';
 import { zoneActions } from '../../story/acts.mjs';
@@ -215,12 +215,16 @@ export function createZoneCards(host) {
   }
 
   async function refresh(pass) {
+    const keys = [...drawn.values()].filter(card => card.id === pass.id).map(card => card.key);
+    const positions = keys.length > 1 ? zonePositions(pass.chat, keys) : null;
     let swapped = false;
     for (const [name, card] of drawn) {
-      const found = card.id === pass.id ? findZone(pass.chat, card.key) : null;
-      if (!found) { if (card.id === pass.id) { drawn.delete(name); mems.delete(name); } continue; }
+      if (card.id !== pass.id) continue;
+      // A draw can add a key while refresh is awaiting a card update.
+      const at = positions?.get(card.key) ?? zoneAt(pass.chat, card.key);
+      if (at < 0) { drawn.delete(name); mems.delete(name); continue; }
       if (mems.get(name)?.busy) continue;
-      const view = await viewOf(pass, found.at);
+      const view = await viewOf(pass, at);
       if (!view) continue;
       const lang = host.lang(pass.chat), html = renderZoneInside(view, lang, options(lang));
       if (html === card.html) continue;
@@ -228,7 +232,7 @@ export function createZoneCards(host) {
         const doc = host.doc();
         const element = doc && await doc.querySelector(`.x-risu-pkbzn-${card.key}`);
         if (!element || mems.get(name)?.busy || drawn.get(name) !== card) continue;
-        await element.setInnerHTML(withIndex(html, found.at));
+        await element.setInnerHTML(withIndex(html, at));
         swapped = true;
         drawn.set(name, { ...card, html });
       } catch (error) { console.warn('[poke-battle] 구역 카드를 바꿔 끼우지 못함', error); }

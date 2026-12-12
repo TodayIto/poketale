@@ -471,6 +471,23 @@ export function zoneAt(chat, key) {
   return -1;
 }
 
+export function zonePositions(chat, keys) {
+  const positions = new Map(keys.map(key => [key, -1]));
+  let remaining = positions.size;
+  if (!remaining) return positions;
+
+  const messages = chat?.message ?? [];
+  const readAt = rulesAt(chat);
+  for (let at = messages.length - 1; at >= 0 && remaining; at--) {
+    if (messages[at]?.role !== 'char') continue;
+    const key = zonesIn(messages[at], at, readAt(at)).at(-1)?.key;
+    if (positions.get(key) !== -1) continue;
+    positions.set(key, at);
+    remaining--;
+  }
+  return positions;
+}
+
 function openZone(chat, { key = null, quiet = true, latest = false, ...options }) {
   if (!quiet) return { why: 'replying' };
   if (battlesOff(chat)) return { why: 'battlesOff' };
