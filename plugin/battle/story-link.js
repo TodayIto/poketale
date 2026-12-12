@@ -1,5 +1,5 @@
 import * as sim from '../../engine/browser-engine.mjs';
-import { findBlocks, findTags, findMarks, markText, parseBattle, parseAct, actBlock, actsIn, hashKey, messageId, battlesIn, battlesInText, blockAnchorIn, stripForPrompt, blockCuts, hasBlocks, zonesInText, blockScene } from '../../story/blocks.mjs';
+import { findBlocks, findTags, findMarks, markText, parseBattle, parseAct, actBlock, actsIn, hashKey, messageId, battlesIn, battlesFromBlocks, blockAnchorIn, stripForPrompt, blockCutsFromBlocks, hasBlocks, shopsFromBlocks, zonesFromBlocks, blockScene } from '../../story/blocks.mjs';
 import { readTable, writeTable, tableStatus, createFolds, applyBattles, toEngineSpec, pruneTable, stateVars, computeState, nextStageSpec, battlesBefore, stageOf, backToBack, battleRecord, hatchedParty, toolsIn, ownsExpShare, levelUpMoves, blockShape, crossEra, abilityRecord, inRule, formatNumbers } from '../../story/state.mjs';
 import { progressDue, rebuildProgress, stateHistory, syncProgress } from '../../story/state.mjs';
 import { PROGRESS_VAR, canRebuildProgress, progressAfterWrite, progressMessage, readProgress, recordProgress } from '../../story/progress.mjs';
@@ -82,7 +82,6 @@ import { battleNamesIn } from './names.js';
 import { say } from '../../story/screen-text.mjs';
 import { createShopCards, SHOP_ACTIONS } from './shop-card.js'; // shop cards (<pkb-shop> blocks) and their buttons
 import { createZoneCards, ZONE_ACTIONS } from './zone-card.js'; // wild zone cards (<pkb-zone> blocks) and their buttons
-import { shopsInText } from '../../story/shop.mjs';
 import { safariZoneAt } from '../../story/safari-zone.mjs';
 
 const SPRITE = id => `https://play.pokemonshowdown.com/sprites/gen5/${id}.png`;
@@ -607,22 +606,23 @@ async function onDisplay(text) {
   const shown = takenOut(pass, marked);
 
   const at = pass.at(text), reading = pass.readAt(at);
+  const id = messageId(pass.chat.message?.[at], at);
   const found = findBlocks(shown, reading), tags = findTags(shown), marks = findMarks(shown), stories = findOocs(shown);
-  const blocks = [...battlesInText(shown, messageId(pass.chat.message?.[at], at), reading), ...found.filter(b => b.kind !== 'battle' && b.kind !== 'shop' && b.kind !== 'zone')];
+  const blocks = [...battlesFromBlocks(found, id), ...found.filter(b => b.kind !== 'battle' && b.kind !== 'shop' && b.kind !== 'zone')];
   changed();
   checkEnded(pass);
 
   const lang = currentLang(pass.chat);
   const chip = stories.length ? renderStoryChip(stories.map(s => ({ ...s.info, vs: chipOpponent(pass, s.info, lang) })), lang) : '';
 
-  const cuts = blockCuts(shown, reading), cutAt = new Map(cuts.filter(c => c.block).map(c => [c.block.start, c]));
+  const cuts = blockCutsFromBlocks(shown, found, reading), cutAt = new Map(cuts.filter(c => c.block).map(c => [c.block.start, c]));
   const cut = piece => ({ ...piece, start: cutAt.get(piece.start)?.start ?? piece.start, end: cutAt.get(piece.start)?.end ?? piece.end });
   const pieces = [...blocks.map(b => cut({ ...b, what: 'block' })), ...tags.map(t => ({ ...t, what: 'tag' })), ...marks.map(m => ({ ...m, what: 'mark' })),
 
     ...stories.map((s, i) => ({ ...s, what: 'story', html: i ? '' : chip, end: s.end + /^\s*/.exec(shown.slice(s.end))[0].length })),
-    ...shopsInText(shown, messageId(pass.chat.message?.[at], at), reading).map(s => cut({ ...s, what: 'shop' })),
+    ...shopsFromBlocks(found, id).map(s => cut({ ...s, what: 'shop' })),
 
-    ...zonesInText(shown, messageId(pass.chat.message?.[at], at), reading).map((z, n, all) => cut({ ...z, what: n === all.length - 1 ? 'zone' : 'block' })),
+    ...zonesFromBlocks(found, id).map((z, n, all) => cut({ ...z, what: n === all.length - 1 ? 'zone' : 'block' })),
     ...cuts.filter(c => !c.block).map(c => ({ ...c, what: 'loose' }))]
     .sort((a, b) => b.start - a.start);
   let out = shown, drew = false;

@@ -582,8 +582,14 @@ function cutStart(text, block, edges) {
 }
 
 export function blockCuts(text, reading) {
+  const s = String(text ?? '');
+  return blockCutsFromBlocks(s, findBlocks(s, reading), reading);
+}
+
+/** Cut ranges for blocks found in this text with the same reading. */
+export function blockCutsFromBlocks(text, blocks, reading) {
   const s = String(text ?? ''), edges = readsBlockEdges(reading);
-  const cuts = findBlocks(s, reading).map(block => ({ start: cutStart(s, block, edges), end: block.end, block }));
+  const cuts = blocks.map(block => ({ start: cutStart(s, block, edges), end: block.end, block }));
   if (edges) spanCuts(s, cuts);
 
   const narrow = narrowFor(reading);
@@ -653,12 +659,14 @@ export function actBlock(body, id) {
   return { text: `<pkb-act>\nid: ${id}\n${String(body ?? '').trim()}\n</pkb-act>`, key: hashKey(`act-id\n${id}`) };
 }
 
-export const shopsInText = (text, id, reading) => findBlocks(text, reading).filter(b => b.kind === 'shop')
+export const shopsFromBlocks = (blocks, id) => blocks.filter(b => b.kind === 'shop')
   .map((b, n) => ({ ...b, hash: b.key, key: battleKey(`shop:${id}`, n, b.body), shop: parseShop(b.body) }));
+export const shopsInText = (text, id, reading) => shopsFromBlocks(findBlocks(text, reading), id);
 export const shopsIn = (message, index, reading) => shopsInText(message?.data ?? '', messageId(message, index), reading);
 
-export const zonesInText = (text, id, reading) => findBlocks(text, reading).filter(b => b.kind === 'zone')
+export const zonesFromBlocks = (blocks, id) => blocks.filter(b => b.kind === 'zone')
   .map((b, n) => ({ ...b, hash: b.key, key: battleKey(`zone:${id}`, n, b.body), zone: parseZone(b.body) }));
+export const zonesInText = (text, id, reading) => zonesFromBlocks(findBlocks(text, reading), id);
 export const zonesIn = (message, index, reading) => zonesInText(message?.data ?? '', messageId(message, index), reading);
 
 export function findTags(text) {
