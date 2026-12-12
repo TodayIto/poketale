@@ -694,13 +694,26 @@ function followedCard(pass, key, blocksHere) {
   return view.status === 'progress' ? renderBattleCard(view, view.lang) : '';
 }
 
-const passingAt = async (pass, at) => (Number.isInteger(at) && at >= 0 && pass?.chat ? acts.passingIn(pass.chat, await storyCtx(), at) : []);
+async function passingAt(pass, at, before) {
+  if (!Number.isInteger(at) || at < 0 || !pass?.chat) return [];
+  const ctx = await storyCtx();
+  if (pass.chat.message?.[at]?.role !== 'char') return [];
+  return acts.passingIn(pass.chat, ctx, at, { survey: pass.survey, before });
+}
 
 async function diaryHtml(text, pass, at) {
   try {
     const own = acts.actsIn(text, pass?.table);
     const lang = currentLang(pass?.chat);
-    const changes = hasBlocks(text) ? acts.changesIn(text, pass?.chat, await storyCtx(), lang) : null;
+    let prior;
+    const before = (ctx, index) => {
+      const ours = otherBotChat(pass.chat);
+      if (prior?.index === index && prior.ctx === ctx && prior.settings === settings && prior.ours === ours) return prior.value;
+      const value = computeState(pass.chat, ctx, { uptoIndex: index - 1, open: true, survey: pass.survey });
+      prior = { index, ctx, settings, ours, value };
+      return value;
+    };
+    const changes = hasBlocks(text) ? acts.changesIn(text, pass?.chat, await storyCtx(), lang, { get survey() { return pass?.survey; }, before }) : null;
 
     const onZone = meta => { const z = pass && zoneBattlesOf(pass).get(meta.blockKey); return !!z && z.index === at && !z.raid; };
     const counts = t => { const meta = pass?.table?.meta?.[t.key]; return !meta?.blockKey || (pass.survey.battles.get(meta.blockKey)?.committed !== 'discarded' && !onZone(meta)); };
@@ -712,7 +725,7 @@ async function diaryHtml(text, pass, at) {
       const { turns, errors } = readActAt(pass?.chat, at, block.body);
       return commandLines(turns, rows.get(block.key)?.turns ?? null, lang, names, answersCommands(pass?.chat, at) ? [] : errors); // a reply's blocks are not commands
     });
-    const passing = await passingAt(pass, at); // eggs hatching, a new egg
+    const passing = await passingAt(pass, at, before); // eggs hatching, a new egg
     const log = { events: [...results, ...passing, ...(changes?.events ?? []), ...commands.flatMap(c => c.plain.map(line => ({ kind: 'line', text: line }))), ...(own?.events ?? [])],
       errors: [...(changes?.errors ?? []), ...commands.flatMap(c => c.errors), ...(own?.errors ?? [])] };
     return renderDiary({ ...log, forge: forgeSlot(pass, at, text) }, lang, names);

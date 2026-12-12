@@ -722,7 +722,7 @@ export function machineStandardNow(chat, ctx) {
   return discReading(chat, foldCtxAt(chat, ctx)(place), rulesAt(chat)(place), sceneAt(chat).latest()?.region ?? null, place).machineStd;
 }
 
-export function changesIn(text, chat, ctx, lang) {
+export function changesIn(text, chat, ctx, lang, display = null) {
   if (!hasBlocks(text)) return null;
   const messages = chat?.message ?? [];
   const readAt = rulesAt(chat);
@@ -738,8 +738,14 @@ export function changesIn(text, chat, ctx, lang) {
   });
   const blocks = findBlocks(text, index >= 0 ? readAt(index) : undefined).filter(b => b.kind === 'change');
   if (!blocks.length) return null;
+  const survey = index >= 0 ? display?.survey : undefined;
   let state = null, table = null, status = null;
-  if (index >= 0 && ctx) ({ state, table, status } = computeState(chat, ctx, { uptoIndex: index - 1, open: true }));
+  if (index >= 0 && ctx) {
+    const prior = display?.before?.(ctx, index);
+    ({ state, table, status } = prior ?? computeState(chat, ctx, { uptoIndex: index - 1, open: true, survey }));
+    // Preview operations can write generated sets into the table.
+    if (prior) table = { ...table, fills: { ...table.fills } };
+  }
 
   const scene = sceneAt(chat);
   const own = index >= 0 ? null : sceneOfText(chat, text);
@@ -755,7 +761,7 @@ export function changesIn(text, chat, ctx, lang) {
   const chatId = index >= 0 ? messageId(messages[index], index) : null;
 
   if (state && messages[index]?.role === 'char') state = ownTime(state, text, chatId, ctxAt(index), at.status);
-  const held = index >= 0 ? heldChanges(chat, table ?? readTable(chat)) : new Set();
+  const held = index >= 0 ? (survey?.held ?? heldChanges(chat, table ?? readTable(chat))) : new Set();
   const events = [], errors = [];
   for (const [n, block] of blocks.entries()) {
     if (held.has(changeAt(index, n))) { errors.push(heldLine(lang)); continue; }
@@ -777,10 +783,10 @@ export function changesIn(text, chat, ctx, lang) {
   return { events, errors };
 }
 
-export function passingIn(chat, ctx, index) {
+export function passingIn(chat, ctx, index, { survey, before } = {}) {
   const message = chat?.message?.[index];
   if (!ctx || message?.role !== 'char') return [];
-  const { state } = computeState(chat, ctx, { uptoIndex: index - 1, open: true });
+  const { state } = before?.(ctx, index) ?? computeState(chat, ctx, { uptoIndex: index - 1, open: true, survey });
   return storyTick(state, messageId(message, index), foldCtxAt(chat, ctx)(index)).events;
 }
 
