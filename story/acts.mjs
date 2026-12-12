@@ -411,11 +411,24 @@ const shopNet = action => {
 function toldElsewhere(chat) {
   const messages = chat?.message ?? [], { acts } = readTable(chat), out = new Map();
   if (!Object.values(acts ?? {}).some(acted => acted?.told || Number.isFinite(acted?.time))) return out;
+  const positions = new Map();
+  let scanned = 0;
+  const firstAt = chatId => {
+    if (positions.has(chatId)) return positions.get(chatId);
+    // Continue from the last lookup, keeping the first occurrence of each ID.
+    while (scanned < messages.length) {
+      const at = scanned++;
+      const id = messages[at]?.chatId;
+      if (!positions.has(id)) positions.set(id, at);
+      if (id === chatId) return at;
+    }
+    return -1;
+  };
   messages.forEach((m, index) => {
     for (const { key } of findTags(m?.data ?? '')) {
       const acted = acts[key];
       for (const [id, chatId] of Object.entries(acted?.told ?? {})) {
-        const at = messages.findIndex(one => one?.chatId === chatId);
+        const at = firstAt(chatId);
         if (at >= 0) out.set(id, at);
       }
       if (!unheard(chat, index, acted)) continue;
