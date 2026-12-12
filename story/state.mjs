@@ -1188,8 +1188,9 @@ export const isReflected = (action, reflected, counted) => reflected.has(action.
 
 // -- Operations --------------------------------------------------
 
-export function applyOps(state, ops, ctx, fillKeyPrefix, table, { trace = false } = {}) {
-  let next = clone(state);
+export function applyOps(state, ops, ctx, fillKeyPrefix, table, { trace = false, readOnlyBefore = false } = {}) {
+  // Action logs can read the original snapshot; writes still go to an isolated attempt.
+  let next = readOnlyBefore ? state : clone(state);
   const errors = [], notes = [];
   const steps = [];
   const taught = taughtIn(ops, ctx);
@@ -1217,7 +1218,8 @@ export function applyOps(state, ops, ctx, fillKeyPrefix, table, { trace = false 
     if (!error) notes.push(...fill.notes);
     if (trace) steps.push({ op, before, after: next, error, notes: error ? errorNotes : fill.notes });
   });
-  return trace ? { state: next, errors, notes, steps } : { state: next, errors, notes };
+  const result = readOnlyBefore && next === state ? clone(state) : next;
+  return trace ? { state: result, errors, notes, steps } : { state: result, errors, notes };
 }
 
 const taughtIn = (ops, ctx) => (ruleValues(ctx).discTeach010 ? new Set((ops ?? []).filter(op => op?.op === 'teach').map(op => toID(op.move))) : null);

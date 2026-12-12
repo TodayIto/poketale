@@ -155,7 +155,7 @@ export function runAction(state, action, ctx, { normalize = false } = {}) {
   (action.ops ?? []).forEach((raw, i) => {
     const key = `act:${action.id ?? 'x'}:${i}`;
     const op = normalize ? withUids(cur, raw, ctx, key) : raw;
-    const result = applyOps(cur, [op], ctx, key, null, { trace: true });
+    const result = applyOps(cur, [op], ctx, key, null, { trace: true, readOnlyBefore: true });
     cur = result.state;
     ops.push(op);
     steps.push(...result.steps);
