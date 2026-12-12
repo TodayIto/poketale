@@ -532,6 +532,11 @@ export function eventOf({ op, before, after }, ctx) {
   const sim = ctx?.sim;
   const all = state => (state ? [...state.party, ...state.box] : []);
   const byUid = (state, uid) => all(state).find(m => m.uid === uid) ?? null;
+  const isNewMon = () => {
+    const existing = new Set(all(before).map(mon => mon.uid));
+    existing.delete(NaN); // NaN never matched under the previous strict comparison.
+    return mon => !existing.has(mon.uid);
+  };
   // An egg is just an egg: what hatches from it is not told
   const who = mon => (mon ? (isEgg(mon) ? { uid: mon.uid, egg: true, species: '', name: '' } : { uid: mon.uid, species: mon.set.species, name: mon.set.name || '' }) : null);
   const refWho = (ref, opts) => {
@@ -549,7 +554,7 @@ export function eventOf({ op, before, after }, ctx) {
   const hp = (mon, state) => (mon && sim ? hpPercentOf(sim, mon, stateFormat(state), state) : null);
   switch (op?.op) {
     case 'add': {
-      const added = all(after).find(m => !byUid(before, m.uid));
+      const added = all(after).find(isNewMon());
 
       const at = added ? after.box.indexOf(added) : -1;
       return { kind: 'add', who: added ? who(added) : { species: op.set?.species, name: op.set?.name ?? '' }, level: added?.set.level ?? op.set?.level,
@@ -606,7 +611,7 @@ export function eventOf({ op, before, after }, ctx) {
     case 'evolve': {
 
       const w = refWho(op.ref); const [, a] = pair(w);
-      const joined = before && after ? all(after).filter(m => !byUid(before, m.uid)).map(m => ({ uid: m.uid, species: m.set.species })) : [];
+      const joined = before && after ? all(after).filter(isNewMon()).map(m => ({ uid: m.uid, species: m.set.species })) : [];
       return { kind: 'evolve', who: w, species: a?.set.species ?? op.species, ...(joined.length ? { joined } : {}) };
     }
     case 'teach': {
@@ -688,7 +693,7 @@ export function eventOf({ op, before, after }, ctx) {
     case 'amieRecord': return { kind: 'amieRecord' };
 
     case 'egg': {
-      const added = all(after).find(m => !byUid(before, m.uid));
+      const added = all(after).find(isNewMon());
       const at = added ? after.box.indexOf(added) : -1;
       return { kind: 'gotEgg', box: added ? (at >= 0 ? boxOf(after, at) : false) : op.to === 'box' };
     }
