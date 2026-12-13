@@ -23,6 +23,12 @@ const OWN = {
     'own.partnerMon': '{{trainerName}}의 포켓몬',
     'own.partner': '동료', // party screen button (tag battle) -> the partner's Pokemon
     'own.dynamaxLevel': '다이맥스 레벨', // summary stats page line
+
+    'own.cheer': '응원',
+    'own.cheerAttack': '힘내라 힘',
+    'own.cheerDefend': '철통 방어',
+    'own.cheerHeal': '치유의 함성',
+    'own.noCheers': '응원을 더 할 수 없다!',
   },
   en: {
     'own.onlyFightParty': 'Only Fight and Pokémon\ncan be used now.',
@@ -43,6 +49,11 @@ const OWN = {
     'own.partnerMon': '{{trainerName}}’s Pokémon',
     'own.partner': 'Partner',
     'own.dynamaxLevel': 'Dynamax Level',
+    'own.cheer': 'Cheer',
+    'own.cheerAttack': 'Go all out!',
+    'own.cheerDefend': 'Hang tough!',
+    'own.cheerHeal': 'Heal up!',
+    'own.noCheers': 'No more cheers!',
   },
 };
 export const VIEW_TEXT = Object.freeze({ ko: { ...ko, ...OWN.ko }, en: { ...en, ...OWN.en } });

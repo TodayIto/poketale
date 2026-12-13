@@ -508,8 +508,8 @@ export function handBack(chat, state, ctx, { lang = 'ko', now = Date.now() } = {
 
 export const SLOT_LOAD_KIND = 'slot';
 
-export function commitSlotLoad(chat, slot, { now = Date.now(), held = [] } = {}) {
-  return appendImport(chat, now, `${SLOT_LOAD_KIND}:${slot.savedAt}`, held, () => ({ mons: [], bag: {}, kind: SLOT_LOAD_KIND, state: clone(slot.state),
+export function commitSlotLoad(chat, slot, { now = Date.now(), held = [], anchored = false } = {}) {
+  return appendImport(chat, now, `${SLOT_LOAD_KIND}:${slot.savedAt}`, held, () => ({ mons: [], bag: {}, kind: SLOT_LOAD_KIND, ...(anchored ? { anchored: true } : {}), state: clone(slot.state),
     slot: { savedAt: slot.savedAt, char: slot.char, chat: slot.chat } }));
 }
 

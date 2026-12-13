@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { csv, toID, englishID } from './sources.mjs';
 import { readSources as readFishingSources, koreanNames, rows as fishingRows } from './build-fishing.mjs';
 import { laterPrice, roundStep } from './shop-price.mjs';
-import { OUTSIDE_ITEMS, MACHINE_IDS, Z_CRYSTALS, isTm, isTr } from '../story/items.mjs';
+import { HERBA_MYSTICA, OUTSIDE_ITEMS, MACHINE_IDS, Z_CRYSTALS, isTm, isTr } from '../story/items.mjs';
 import { tmMove, machinesOf } from '../story/item-info.mjs';
 import { STANDARD_IDS, machineUsedUp, isMachineId, machineOrder } from '../story/machine-standards.mjs';
 import { inGen } from '../engine/mon.mjs';
@@ -215,7 +215,9 @@ const UNSOLD = new Set([
 	...named(/fossil(ized\w+)?$|^fossilized/), 'oldamber',
 	...words('nugget bignugget pearl bigpearl pearlstring stardust starpiece cometshard rarebone tinymushroom bigmushroom balmmushroom relicgold gimmighoulcoin prettyfeather'),
 	'wishingpiece', ...GEN2_BERRIES, ...words('pinkbow polkadotbow berserkgene mail stick'), ...words('crucibellite vilevial'), 'cherishball', 'strangeball',
-	'moomoomilk', 'shaloursable',
+	'moomoomilk', 'shaloursable', ...Object.keys(HERBA_MYSTICA),
+
+	...Object.keys(OUTSIDE_ITEMS).filter(id => OUTSIDE_ITEMS[id].story),
 ]);
 
 const MART_BADGES = [

@@ -1,5 +1,7 @@
 import DENS_TABLE from '../data/dens.json' with { type: 'json' };
-import { RAID, STARS, raidRule } from '../engine/raid.mjs';
+import CRYSTAL_TABLE from '../data/tera-crystals.json' with { type: 'json' };
+import { RAID, STARS, TERA_RAID, TERA_STARS, raidRule, raidOpen } from '../engine/raid.mjs';
+import { ruleGen } from '../engine/generation.mjs';
 import { STATS } from '../engine/mon.mjs';
 import { hashKey, messageId } from './blocks.mjs';
 import { isDen } from './zone-ledger.mjs';
@@ -9,8 +11,9 @@ import { machinesOf } from './item-info.mjs';
 import { TR_STANDARD } from './machine-standards.mjs';
 import { gimmicksFor } from './gimmicks.mjs';
 import { eggMovesOf } from '../engine/breeding.mjs';
-import { badgeCountIn } from './badges.mjs';
-import { OUTSIDE_ITEMS, isTr } from './items.mjs';
+import { badgeCountIn, earnedBadges } from './badges.mjs';
+import { HERBA_MYSTICA, OUTSIDE_ITEMS, isTr } from './items.mjs';
+import { rulesAt } from './setting-changes.mjs';
 
 export const DENS = Object.freeze({
   glow: Object.freeze({ one: 20, from: 5, most: 50 }),
@@ -40,6 +43,29 @@ export const DEN_REWARDS = Object.freeze({
   berries: Object.freeze({ count: 2, percent: 80, from: Object.freeze(['oranberry', 'sitrusberry', 'lumberry', 'leppaberry', 'cheriberry', 'chestoberry', 'pechaberry',
     'rawstberry', 'aspearberry', 'persimberry']) }),
   treasures: Object.freeze({ percent: Object.freeze({ 1: 20, 2: 25, 3: 30, 4: 35, 5: 50 }), from: Object.freeze(['nugget', 'pearl', 'bigpearl', 'starpiece', 'bignugget', 'cometshard']) }),
+});
+
+const marked = (source, value) => Object.freeze({ source, value: Object.freeze(value) });
+export const TERA_REWARDS = Object.freeze({
+  shards: marked('original', { 1: Object.freeze([0, 0]), 2: Object.freeze([0, 0]), 3: Object.freeze([1, 2]), 4: Object.freeze([1, 3]), 5: Object.freeze([2, 4]),
+    6: Object.freeze([3, 6]) }),
+  shards7: marked('ours', Object.freeze([14, 14])),
+  candies: marked('draft', [['expcandyxs', 5, 'expcandys', 1], ['expcandys', 5, 'expcandym', 1], ['expcandym', 5, 'expcandyl', 1], ['expcandym', 2, 'expcandyl', 3],
+    ['expcandyl', 2, 'expcandyxl', 1], ['expcandyl', 4, 'expcandyxl', 2], ['expcandyl', 6, 'expcandyxl', 3]].map(row => Object.freeze(row))),
+  rates: marked('draft', Object.fromEntries(Object.entries({
+    candy: [50, 55, 60, 65, 70, 75, 80], shards: [20, 25, 30, 35, 40, 45, 50], berry: [60, 60, 60, 50, 40, 30, 25], treasure: [20, 25, 30, 40, 50, 60, 70],
+    training: [30, 35, 40, 45, 50, 60, 70], ppup: [0, 0, 5, 10, 15, 20, 25], rarecandy: [0, 0, 10, 15, 20, 25, 30], bottlecap: [0, 0, 0, 0, 5, 10, 15],
+    abilitycapsule: [0, 0, 0, 0, 5, 8, 10], abilitypatch: [0, 0, 0, 0, 0, 2, 3],
+  }).map(([key, rates]) => [key, Object.freeze(rates)]))),
+  herba: marked('ours', { rate: Object.freeze([0, 0, 0, 0, 10, 14, 14]), from: Object.freeze(Object.keys(HERBA_MYSTICA)) }),
+  shardBonus: marked('draft', [1, 1, 2, 2, 3, 4, 5]),
+  candyBonus: marked('draft', [1, 1, 1, 2, 2, 2, 3]),
+  pools: marked('draft', {
+    berries: Object.freeze(['oranberry', 'sitrusberry', 'cheriberry', 'chestoberry', 'pechaberry', 'rawstberry', 'aspearberry', 'persimberry']),
+    treasures: Object.freeze([Object.freeze(['tinymushroom', 'pearl', 'stardust']), Object.freeze(['bigmushroom', 'bigpearl', 'nugget', 'starpiece']),
+      Object.freeze(['nugget', 'bignugget', 'balmmushroom', 'pearlstring', 'cometshard'])]),
+    vitamins: Object.freeze(['hpup', 'protein', 'iron', 'calcium', 'zinc', 'carbos']),
+  }),
 });
 
 const roll = seed => parseInt(hashKey(seed), 36) / 36 ** 6 % 1;
@@ -144,7 +170,78 @@ function denBoss(seed, { stars, rare, dlc = null, species, dex = null }) {
   return { ivs, hidden, ability, shiny, eggMove };
 }
 
-export const denGlows = (place, day) => { const zone = denZone(place); return !!zone && roll(`den|${place}|${day}:glow`) * 100 < glowPercent(zone.dens); };
+export function denGlows(place, day, usePlaceOdds = true) {
+  const zone = denZone(place);
+  if (!zone) return false;
+  const percent = (usePlaceOdds ? zone.glow : undefined) ?? glowPercent(zone.dens);
+  return roll(`den|${place}|${day}:glow`) * 100 < percent;
+}
+
+export const TERA_CRYSTALS = Object.freeze({
+  glow: 50,
+  stars: Object.freeze([[0, { 1: 80, 2: 20 }], [3, { 1: 30, 2: 40, 3: 30 }], [6, { 1: 20, 2: 20, 3: 30, 4: 30 }], [8, { 3: 40, 4: 35, 5: 25 }]]
+    .map(([from, odds]) => Object.freeze([from, Object.freeze(odds)]))),
+  unlocked: Object.freeze({ badges: 8, champion: 'paldea-champion', odds: Object.freeze({ 3: 30, 4: 40, 5: 30 }) }),
+  types: Object.freeze(['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost',
+    'Dragon', 'Dark', 'Steel', 'Fairy']),
+});
+
+const BLUEBERRY = new Set(CRYSTAL_TABLE.places.blueberry);
+
+export const crystalRegion = (region, place) => (region === 'kitakami' ? 'kitakami' : region === 'paldea' ? (BLUEBERRY.has(place) ? 'blueberry' : 'paldea') : null);
+
+const crystalPlace = (crystal, place) => place ?? crystal;
+
+export const crystalsUnlocked = state => badgeCountIn(state, 'paldea') >= TERA_CRYSTALS.unlocked.badges && earnedBadges(state).includes(TERA_CRYSTALS.unlocked.champion);
+
+export function crystalStars(badges, unlocked, seed) {
+  const odds = Object.entries(unlocked ? TERA_CRYSTALS.unlocked.odds : [...TERA_CRYSTALS.stars].reverse().find(([from]) => badges >= from)[1]);
+  return Number(drawSpecies(odds, `${seed}:stars`));
+}
+
+// Preserve the old list and its order for messages before raidPlaceOdds013.
+const BLACK_PLACES = Object.fromEntries(Object.entries(CRYSTAL_TABLE.places).map(([region, ids]) =>
+  [region, ids.filter(id => CRYSTAL_TABLE.glow[region][id] > 0)]));
+export const blackPlace = (crystal, day, usePlaceOdds = true) => pickOf((usePlaceOdds ? BLACK_PLACES : CRYSTAL_TABLE.places)[crystal], `crystal|${crystal}|${day}:black`);
+
+export function crystalGlows(crystal, place, day, unlocked = false, usePlaceOdds = true) {
+  if (unlocked && place === blackPlace(crystal, day, usePlaceOdds)) return true;
+  const odds = usePlaceOdds && Object.hasOwn(CRYSTAL_TABLE.glow[crystal] ?? {}, place) ? CRYSTAL_TABLE.glow[crystal][place] : null;
+  if (odds === 0) return false;
+  let percent = odds ?? TERA_CRYSTALS.glow;
+  if (unlocked && odds !== null) {
+
+    const places = BLACK_PLACES[crystal].length;
+    percent = (odds * places - 100) / (places - 1);
+  }
+  return roll(`crystal|${crystal}|${place}|${day}:glow`) * 100 < percent;
+}
+
+const crystalRows = (crystal, stars) => (CRYSTAL_TABLE.regions[crystal]?.[stars] ?? []).map((row, k) => [k, row[5] === 'sv' ? 2 : 1]);
+
+function crystalAbility(species, allowed, seed, dex) {
+  const abilities = dex?.species.get(species)?.abilities ?? {};
+  const keys = { 0: ['0', '1'], 1: ['0', '1', 'H'], 2: ['0'], 3: ['1'], 4: ['H'] }[allowed] ?? ['0', '1'];
+  const names = [...new Set(keys.map(k => abilities[k]).filter(Boolean))];
+  if (!names.length) return { ability: null, hidden: false };
+  const ability = pickOf(names, `${seed}:ability`);
+  return { ability, hidden: ability === abilities.H && abilities.H !== abilities[0] && abilities.H !== abilities[1] };
+}
+
+export function crystalContent(crystal, place, day, { badges = 0, unlocked = false, usePlaceOdds = true, dex = null } = {}) {
+  if (!CRYSTAL_TABLE.regions[crystal]) return null;
+  const key = crystalPlace(crystal, place), seed = `crystal|${crystal}|${key}|${day}`;
+  const black = unlocked && key === blackPlace(crystal, day, usePlaceOdds);
+  const stars = black ? 6 : crystalStars(badges, unlocked, seed);
+  const at = drawSpecies(crystalRows(crystal, stars), `${seed}:species`);
+  if (at === null) return null;
+  const [species, caught, perfect, allowed, gender, , moves] = CRYSTAL_TABLE.regions[crystal][stars][at];
+  const level = TERA_RAID.levels.value[stars];
+  const { ability, hidden } = crystalAbility(species, allowed, seed, dex);
+  const shiny = Math.floor(roll(`${seed}:shiny`) * DENS.shiny[1]) < DENS.shiny[0];
+  return { kind: 'tera', crystal, place: key, day, stars, species, level, ...(caught !== level ? { catchLevel: caught } : {}), teraType: pickOf(TERA_CRYSTALS.types, `${seed}:tera`),
+    ivs: denIvs(perfect, seed), hidden, ...(ability ? { ability } : {}), ...(gender ? { gender } : {}), moves: [...moves], shiny, ...(black ? { black: true } : {}) };
+}
 
 function denRecords(chat, actions, place) {
   const index = new Map((chat?.message ?? []).map((m, i) => [messageId(m, i), i]));
@@ -152,29 +249,39 @@ function denRecords(chat, actions, place) {
   for (const action of actions ?? []) {
     const record = action?.type === 'zone' ? action.ops?.[0]?.zone : null;
     if (!isDen(record) || record.place !== place || !index.has(record.at)) continue;
-    (record.got === 'den' ? out.challenges : out.wishes).push({ record, index: index.get(record.at) });
+    (record.got === 'den' ? out.challenges : out.wishes).push({ record, index: index.get(record.at), time: action.at });
   }
   return out;
 }
 
 export function denAt(chat, i, { place, region, state = null, actions = [], top = null, dex = null, battleOf = () => null, spec = null } = {}) {
-  if (region !== 'galar' || !denZone(place)) return null;
-  if (spec && !raidRule(spec).ok) return null;
+  const crystal = crystalRegion(region, place);
+  if (!crystal && (region !== 'galar' || !denZone(place))) return null;
+  if (spec && !raidOpen(spec, crystal ? 'tera' : 'max').ok) return null;
+  const key = crystal ? crystalPlace(crystal, place) : place;
   const day = denDay(chat, i);
-  const { challenges, wishes } = denRecords(chat, actions, place);
+  const { challenges, wishes } = denRecords(chat, actions, key);
   const today = challenges.filter(c => denDay(chat, c.index).key === day.key);
   const last = challenges.at(-1) ?? null;
-  const caught = c => battleOf(c.record)?.outcome === 'capture';
-  if (today.some(caught)) return null;
+  const readAt = rulesAt(chat);
+  const cleared = challenge => {
+    const outcome = battleOf(challenge.record)?.outcome;
+    return outcome === 'capture' || (outcome === 'win' && readAt(challenge.index, challenge.time).denWins013);
+  };
+  if (today.some(cleared)) return null;
 
-  const lostStays = last && !caught(last) && battleOf(last.record)?.phase !== 'discarded'
+  const lostStays = last && !cleared(last) && battleOf(last.record)?.phase !== 'discarded'
     && (day.dated ? denDay(chat, last.index).key === day.key : day.ai - denDay(chat, last.index).ai < DENS.lostMessages);
-  const wished = wishes.some(w => denDay(chat, w.index).key === day.key);
-  const lit = lostStays ? 'lost' : wished ? 'wish' : denGlows(place, day.key) ? 'day' : null;
+  const wished = !crystal && wishes.some(w => denDay(chat, w.index).key === day.key);
+  const unlocked = !!crystal && !!state && crystalsUnlocked(state);
+  const placeOdds = readAt(i).raidPlaceOdds013;
+  const glows = crystal ? crystalGlows(crystal, key, day.key, unlocked, placeOdds) : denGlows(place, day.key, placeOdds);
+  const lit = lostStays ? 'lost' : wished ? 'wish' : glows ? 'day' : null;
   if (!lit) return null;
 
-  const badges = state ? badgeCountIn(state, 'galar') : 0;
-  const content = lostStays ? contentOf(last.record) : denContent(place, day.key, { badges, top, dex });
+  const badges = state ? badgeCountIn(state, crystal ? 'paldea' : 'galar') : 0;
+  const content = lostStays ? contentOf(last.record)
+    : crystal ? crystalContent(crystal, place, day.key, { badges, unlocked, usePlaceOdds: placeOdds, dex }) : denContent(place, day.key, { badges, top, dex });
   if (!content) return null;
   const challenge = lostStays || today.length ? (lostStays ? last : today.at(-1)) : null;
   const battle = challenge ? battleOf(challenge.record) : null;
@@ -182,7 +289,8 @@ export function denAt(chat, i, { place, region, state = null, actions = [], top 
 }
 
 /** The den's content kept in its challenge record */
-const CONTENT_KEYS = ['place', 'day', 'stars', 'rare', 'species', 'gigantamax', 'level', 'ivs', 'hidden', 'ability', 'shiny', 'eggMove', 'dlc'];
+const CONTENT_KEYS = ['kind', 'teraType', 'place', 'day', 'stars', 'rare', 'species', 'gigantamax', 'level', 'ivs', 'hidden', 'ability', 'shiny', 'eggMove', 'dlc',
+  'crystal', 'catchLevel', 'gender', 'moves', 'black'];
 export const contentOf = record => Object.fromEntries(CONTENT_KEYS.filter(k => record?.[k] !== undefined).map(k => [k, record[k]]));
 
 function denMoves(den, { dex = null, learnset = null } = {}) {
@@ -202,8 +310,10 @@ function denMoves(den, { dex = null, learnset = null } = {}) {
 }
 
 export function denBlock(den, { name, terrain, dex = null, learnset = null }) {
-  const moves = denMoves(den, { dex, learnset });
-  const fields = [den.ability && `ability ${den.ability}`, moves && `moves ${moves.join(', ')}`, `ivs ${den.ivs.join('/')}`, den.shiny && 'shiny'].filter(Boolean);
+
+  const moves = den.kind === 'tera' && den.moves?.length ? den.moves.map(m => dex?.moves.get(m).name ?? m) : denMoves(den, { dex, learnset });
+  const fields = [den.ability && `ability ${den.ability}`, moves && `moves ${moves.join(', ')}`, `ivs ${den.ivs.join('/')}`, den.shiny && 'shiny',
+    den.kind === 'tera' && den.gender && `gender ${den.gender}`].filter(Boolean);
   const who = den.gigantamax ? `gigantamax ${name}` : name;
   return `<pkb-battle>\nopponent: wild\nplace: ${terrain}\npokemon: ${who} Lv${den.level}${fields.map(f => ` | ${f}`).join('')}\n</pkb-battle>`;
 }
@@ -211,9 +321,12 @@ export function denBlock(den, { name, terrain, dex = null, learnset = null }) {
 // -- A raid from the AI's battle block ---------------------
 
 export function blockDen(battle, key, { dex = null, dlc = null } = {}) {
-  const stars = battle?.raid, mon = battle?.team?.[0];
-  if (!STARS.includes(stars) || battle.wild !== true || battle.team.length !== 1 || !mon?.species) return null;
+  const stars = battle?.raid, mon = battle?.team?.[0], tera = battle?.raidKind === 'tera';
+  if (!(tera ? TERA_STARS : STARS).includes(stars) || battle.wild !== true || battle.team.length !== 1 || !mon?.species) return null;
   const seed = `raidblock|${key}`, rare = !!battle.raidRare, species = String(mon.species).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+  if (tera) return { kind: 'tera', place: null, day: null, seed, stars, rare: false, species, level: mon.level,
+    teraType: mon.teraType ?? dex?.species.get(species)?.types?.[0] ?? 'Normal', ivs: denIvs(TERA_RAID.perfectIvs.value[stars], seed), hidden: false, shiny: false };
   const { ivs, hidden, ability, shiny, eggMove } = denBoss(seed, { stars, rare, dlc, species, dex });
   return { place: null, day: null, seed, stars, rare, species, gigantamax: !!mon.gigantamax, level: mon.level, ivs, hidden, ...(ability ? { ability } : {}), shiny,
     ...(eggMove ? { eggMove: true } : {}), ...(rare && dlc ? { dlc } : {}) };
@@ -234,25 +347,37 @@ export const denRecord = ({ at, key, den, block }) => ({ at, key, n: 0, got: 'de
 export const denWishRecord = ({ at, key, place }) => ({ at, key, n: 0, got: 'denwish', place });
 
 export function raidSpec(spec, den, { myRows = null, rule = null } = {}) {
-  const mine = myRows ? gimmicksFor(myRows, { rule, region: 'galar', dynamax: true }) : null;
+
+  const tera = den.kind === 'tera', gimmick = tera ? 'tera' : 'dynamax';
+  const mine = myRows ? gimmicksFor(myRows, { rule, region: tera ? 'paldea' : 'galar', dynamax: !tera }).filter(g => !tera || g !== 'dynamax') : null;
 
   const partners = (spec.partners?.length > 1 ? spec.partners : spec.partner ? [spec.partner] : []).filter(p => p?.team?.length).slice(0, RAID.partnerSlots.value.length - 1)
     .map(p => ({ ...p, team: p.team.map(({ heldGimmick: _, ...member }) => member) })); // a raid's partners use no gimmick of their own (director/index.js)
   const { partners: _, partner: __, double: ___, ...rest } = spec;
-  return { ...rest, raid: { stars: den.stars, slots: RAID.slots.value }, wild: true, dynamaxHere: true, ...(partners.length ? { partner: partners } : {}),
-    ...(mine ? { myGimmicks: mine, gimmicksOpen: [...new Set([...(spec.gimmicksOpen ?? []), ...mine, 'dynamax'])] } : {}) };
+
+  const open = tera ? (spec.gimmicksOpen ?? []).filter(g => g !== 'dynamax') : spec.gimmicksOpen ?? [];
+  return { ...rest, raid: { ...(tera ? { kind: 'tera' } : {}), stars: den.stars, slots: RAID.slots.value, revive013: true }, wild: true, dynamaxHere: !tera,
+    ...(tera ? { p2: { ...spec.p2, team: spec.p2.team.map(member => ({ ...member, noTera: false, trainerGimmicks: ['tera'], set: { ...member.set, teraType: den.teraType } })) } } : {}),
+    ...(partners.length ? { partner: partners } : {}),
+    ...(mine ? { myGimmicks: mine, gimmicksOpen: [...new Set([...open, ...mine, gimmick])] } : {}) };
 }
 
-export function blockRaidSpec(spec, den, options) {
+export const raidsOpenAt = (spec, reading = null, kind = 'max') => (kind === 'tera'
+
+  ? raidOpen(spec, 'tera').ok && reading?.teraRaids013 !== false
+  : raidRule(spec).ok && (ruleGen(spec) !== 'champions' || reading?.champRaid013 !== false));
+
+export function blockRaidSpec(spec, den, { reading = null, ...options } = {}) {
   const raid = raidSpec(spec, den, options);
-  return raidRule(raid).ok ? raid : null;
+  return raidsOpenAt(raid, reading, den.kind === 'tera' ? 'tera' : 'max') ? raid : null;
 }
 
 const bagKnows = dex => id => Object.hasOwn(OUTSIDE_ITEMS, id) || isTr(id) || id === 'rarecandy' || !!dex?.items.get(id)?.exists;
 
-export function denRewards(den, { seed, dex, bossTypes = [], known = bagKnows(dex) }) {
+export function denRewards(den, { seed, dex, bossTypes = [], known = bagKnows(dex), herba = true }) {
   const out = new Map();
   const add = (id, n = 1) => { if (id && n > 0 && known(id)) out.set(id, (out.get(id) ?? 0) + n); };
+  if (den.kind === 'tera') return teraRewards(den, { seed, known, herba });
   const s = den.stars, rare = !!den.rare, chance = p => p;
   for (const [id, n] of (rare ? DEN_REWARDS.rareCandies : DEN_REWARDS.candies)[s]) add(id, n);
   add('dynamaxcandy', (rare ? DEN_REWARDS.rareDynamaxCandy : DEN_REWARDS.dynamaxCandy)[s]);
@@ -271,11 +396,48 @@ export function denRewards(den, { seed, dex, bossTypes = [], known = bagKnows(de
   return [...out];
 }
 
+export function teraShards(stars, seed) {
+  const [least, most] = stars === 7 ? TERA_REWARDS.shards7.value : TERA_REWARDS.shards.value[stars];
+  return least + Math.floor(roll(`${seed}:tera:shardcount`) * (most - least + 1));
+}
+
+export function teraRewards(den, { seed, known, herba = true }) {
+  const s = den.stars, i = s - 1, T = TERA_REWARDS;
+  if (!TERA_STARS.includes(s)) throw new RangeError('Tera raid stars must be 1-7.');
+  const out = new Map();
+  const add = (id, n) => { if (n > 0 && known(id)) out.set(id, (out.get(id) ?? 0) + n); };
+  const bonus = (category, pool, n = 1, suffix = '') => {
+    if (roll(`${seed}:tera:${category}${suffix}`) * 100 >= T.rates.value[category][i]) return;
+    const valid = pool.filter(known);
+    if (valid.length) add(valid[Math.floor(roll(`${seed}:tera:${category}${suffix}:item`) * valid.length)], n);
+  };
+  const shard = `${String(den.teraType).toLowerCase()}terashard`;
+  const [small, smallCount, large, largeCount] = T.candies.value[i];
+  const feathers = Object.keys(OUTSIDE_ITEMS).filter(id => id.endsWith('feather') && OUTSIDE_ITEMS[id].kind === 'train');
+  const mints = Object.keys(OUTSIDE_ITEMS).filter(id => OUTSIDE_ITEMS[id].mint), evBerries = Object.keys(OUTSIDE_ITEMS).filter(id => OUTSIDE_ITEMS[id].evBerry);
+  const { berries, treasures, vitamins } = T.pools.value;
+  add(shard, teraShards(s, seed));
+  add(small, smallCount); add(large, largeCount);
+  bonus('candy', [small, large], T.candyBonus.value[i]);
+  bonus('shards', [shard], T.shardBonus.value[i]);
+  for (let k = 0; k < 2; k++) bonus('berry', s < 3 ? berries : [...berries, ...evBerries], 1, k);
+  bonus('treasure', treasures[s < 3 ? 0 : s < 5 ? 1 : 2]);
+  bonus('training', s < 3 ? feathers : s < 5 ? vitamins : [...vitamins, ...mints], s < 3 ? 2 : 1);
+  for (const id of ['ppup', 'rarecandy', 'bottlecap', 'abilitycapsule', 'abilitypatch']) bonus(id, [id]);
+  if (herba && roll(`${seed}:tera:herba`) * 100 < T.herba.value.rate[i]) {
+    const herbs = T.herba.value.from.filter(known);
+    if (herbs.length) add(herbs[Math.floor(roll(`${seed}:tera:herba:item`) * herbs.length)], 1);
+  }
+  return [...out];
+}
+
 export const denBalls = (bag, isBall) => Object.entries(bag ?? {}).filter(([id, n]) => n > 0 && isBall(id));
 
-export function raidCatch(result, ball, rewards = []) {
-  const won = result?.raid?.won && result.raid.catch;
-  if (!won || !ball) return result;
+export function raidCatch(result, ball, rewards = [], { level = null } = {}) {
+  if (!result?.raid?.won) return result;
+  const rewarded = { ...result, raidRewards: rewards.map(([id, n]) => [id, n]) };
+  if (!ball || !result.raid.catch) return rewarded;
   const { uid, species } = result.raid.catch;
-  return { ...result, captured: { uid, species, ball, raid: true }, itemsUsed: [...(result.itemsUsed ?? []), { item: ball, raid: true }], raidRewards: rewards.map(([id, n]) => [id, n]) };
+  return { ...rewarded, captured: { uid, species, ball, raid: true, ...(Number.isInteger(level) ? { level } : {}) },
+    itemsUsed: [...(result.itemsUsed ?? []), { item: ball, raid: true }] };
 }

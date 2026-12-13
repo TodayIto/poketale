@@ -41,6 +41,8 @@ const ITEM_ALIASES = Object.freeze({
   zring: Z_RING_NAMES.filter(name => !['Z링', 'Z-Ring'].includes(name)),
 
   dynamaxband: DYNAMAX_BAND_NAMES.filter(name => !['다이맥스 밴드', 'Dynamax Band'].includes(name)),
+
+  bicycle: ['Bike'], dowsingmachine: ['Itemfinder', 'Dowsing MCHN'],
 });
 
 const ITEM_RULE = new Map(Object.entries(ITEM_NAMES_SINCE).flatMap(([rule, ids]) => ids.map(id => [id, rule])));
@@ -101,6 +103,12 @@ export const readsBattleRegion = reading => reading?.battleRegion !== false;
 
 export const readsRaidBlock = reading => reading?.raidBlock011 !== false;
 
+export const readsWrittenAll = reading => reading?.writtenAll013 !== false;
+
+const readsWildTera = reading => reading?.wildTera013 !== false;
+const readsTeraRaids = reading => reading?.teraRaids013 !== false;
+const readsTitans = reading => reading?.titanBattles013 !== false;
+
 export const readsBattleShape = reading => reading?.battleShape011 !== false;
 
 const readsSceneFields = reading => reading?.sceneFields011 !== false;
@@ -124,6 +132,11 @@ const battleGround = (terrain, place) => {
 };
 
 export function readRaid(value) {
+  const tera = /^(?:tera|테라)\s+/iu.exec(String(value ?? '').trim());
+  if (tera) {
+    const stars = /^([1-7])\s*(?:stars?|★|성|개)?$/iu.exec(String(value).trim().slice(tera[0].length));
+    return stars ? { kind: 'tera', stars: Number(stars[1]), rare: false } : null;
+  }
   let rare = null;
   const rest = String(value ?? '').split(/[\s,，/|·()（）]+/).filter(word => {
     const kind = word && RAID_KIND.get(norm(word));
@@ -466,6 +479,7 @@ const SHINY = words({
 });
 const NOT_SHINY = new Set(['notshiny', 'nonshiny', 'noshiny', '이로치아님', '이로치아니다', '이로치아니']);
 const OPPONENT = words({ wild: ['wild', '야생'], trainer: ['trainer', '트레이너', '사람'] });
+const TITAN = words({ yes: ['yes', 'y', 'true', 'on', 'titan', '예', '네', '응'], no: ['no', 'n', 'false', 'off', 'none', '아니', '아니오', '아니요', '없음'] });
 const RANK = words({ normal: ['normal', '일반', '보통'], boss: ['boss', '보스', 'ace', '강적'] });
 const BOSS_CLASS = /관장|사천왕|챔피언|gym\s*leader|elite\s*four|champion/i;
 
@@ -684,9 +698,12 @@ const BATTLE_KEYS = words({
   region: ['region', '지방', '지역'],
 
   weather: ['weather', '날씨', '기상'], date: ['date', 'day', '날짜', '일자'],
+  // a Titan partner battle (public PR #85 - read only with readsTitans)
+  titan: ['titan', 'titanbattle', '타이탄', '주인포켓몬', '주인포켓몬배틀'],
   // a Max Raid's stars (read only with readsRaidBlock)
   raid: ['raid', 'maxraid', 'raidstars', 'raidbattle', 'maxraidbattle', '레이드', '맥스레이드', '레이드별', '맥스레이드배틀', '레이드배틀'],
   format: ['format', 'battleformat', 'battlestyle', 'style', '형식', '배틀형식', '방식'],
+  lead: ['lead', 'leadpokemon', 'first', 'sendout', '선두', '첫포켓몬', '내보낸포켓몬'],
   partner: ['partner', 'ally', 'partnername', 'allyname', '동료', '파트너', '동료이름'],
   partnerPokemon: ['partnerpokemon', 'allypokemon', 'partnermon', 'allymon', '동료포켓몬', '파트너포켓몬'],
 
@@ -798,7 +815,7 @@ function readIvs(v) {
   return { ivs: Object.fromEntries(STATS.map((s, i) => [s, Number(nums[i])])) };
 }
 
-function parseSet(value, errors, dest, warnings = errors, reading, tags = false) {
+function parseSet(value, errors, dest, warnings = errors, reading, tags = false, explicitShiny = false) {
   const warn = text => warnings.push(text);
   const segs = String(value).split(/[|｜]/).map(s => s.trim()).filter(Boolean);
   if (!segs.length) { errors.push(note('emptyMon')); return null; }
@@ -838,7 +855,7 @@ function parseSet(value, errors, dest, warnings = errors, reading, tags = false)
       if (more) { level = more.level; if (more.gender) set.gender = more.gender; continue; }
       if (/^\d+(?:\.\d+)?\s*%$/.test(seg)) { set.hpPercent = percent(seg, warn); continue; }
       if (GENDER.has(norm(seg)) && /^[♂♀]$/.test(seg)) { set.gender = GENDER.get(norm(seg)); continue; }
-      if (NOT_SHINY.has(norm(seg))) continue; // "not shiny" written as one field
+      if (NOT_SHINY.has(norm(seg))) { if (explicitShiny) set.shiny ??= false; continue; }
       if (/^\d+\s*v$/i.test(seg)) { ivField(seg, seg); continue; } // "6V" written without the key
       errors.push(note('unknownExtra', { seg }));
       continue;
@@ -848,6 +865,7 @@ function parseSet(value, errors, dest, warnings = errors, reading, tags = false)
       const yes = v ? SHINY.get(norm(v)) : 'yes';
       if (yes === 'yes') set.shiny = true;
       else if (yes !== 'no') errors.push(note('shinyWord', { seg }));
+      else if (explicitShiny) set.shiny ??= false;
       continue;
     }
     if (k === 'box' || k === 'party') {
@@ -950,7 +968,7 @@ export function parseBattle(body, reading) {
   let fatal = false;
   const spec = { wild: null, name: null, gender: null, look: null, trainerClass: null, boss: null, place: null, time: null, team: [] };
 
-  let format = null, partnerName = null, foePartnerName = null, foePartnerLook = null, foePartnerGender = null;
+  let titan = null, format = null, partnerName = null, foePartnerName = null, foePartnerLook = null, foePartnerGender = null;
   const partnerTeam = [], foePartnerTeam = [];
 
   const partnerGroups = [];
@@ -966,10 +984,11 @@ export function parseBattle(body, reading) {
 
     const k = (!foeLooks && (read === 'foePartnerLook' || read === 'foePartnerGender')) || (!colorFields && COLOR_KEYS.has(read))
       || (!styleFields && STYLE_KEYS.has(read)) || (!regionField && read === 'region') || (!raidField && read === 'raid')
-      || (!sceneField && (read === 'weather' || read === 'date')) ? null : battlePlaceKey(read, key, reading);
+      || (!sceneField && (read === 'weather' || read === 'date')) || (read === 'lead' && reading?.lead013 === false) || (read === 'titan' && !readsTitans(reading))
+      ? null : battlePlaceKey(read, key, reading);
     if (!k) { errors.push(note('unknownKey', { line })); continue; }
     if (k === 'pokemon' || k === 'partnerPokemon' || k === 'foePartnerPokemon') {
-      const r = parseSet(value, errors, false, errors, reading);
+      const r = parseSet(value, errors, false, errors, reading, false, k === 'pokemon' && reading?.sparkle013 === true);
       if (r) ({ pokemon: spec.team, partnerPokemon: partnerTeam, foePartnerPokemon: foePartnerTeam })[k].push(r.set); else fatal = true;
       if (r && k === 'partnerPokemon') (partnerGroups.at(-1) ?? (partnerGroups[0] = { name: null, team: [] })).team.push(r.set);
       continue;
@@ -1001,9 +1020,12 @@ export function parseBattle(body, reading) {
 
       const r = readRegion(value);
       if (r) spec.region = r;
+    } else if (k === 'titan') {
+      const t = TITAN.get(norm(value));
+      if (t) titan = t === 'yes'; else errors.push(note('titanWord', { value }));
     } else if (k === 'raid') {
-      const raid = readRaid(value);
-      if (raid) { spec.raid = raid.stars; if (raid.rare) spec.raidRare = true; } else errors.push(note('raidStars', { value }));
+      const found = readRaid(value), raid = found?.kind === 'tera' && !readsTeraRaids(reading) ? null : found;
+      if (raid) { spec.raid = raid.stars; if (raid.kind) spec.raidKind = raid.kind; if (raid.rare) spec.raidRare = true; } else errors.push(note('raidStars', { value }));
     } else if (k === 'time') {
       const t = readTime(value), hour = clockHourOf(value);
       if (t) spec.time = t; else errors.push(note('timeWord', { value }));
@@ -1014,6 +1036,9 @@ export function parseBattle(body, reading) {
 
       if (f) format = f; else if (styleFields && key === 'style' && readStyles(value).length) style = readStyles(value);
       else errors.push(note('formatWord', { value }));
+    } else if (k === 'lead') {
+      const names = value.split(/[,，、]/).map(name => name.trim()).filter(Boolean).slice(0, 2);
+      if (names.length) spec.lead = names;
     } else if (k === 'outfitStyle') style = readStyles(value);
     else if (k === 'foePartnerStyle') {
 
@@ -1041,7 +1066,8 @@ export function parseBattle(body, reading) {
   }
   if (spec.raid && spec.wild == null) spec.wild = true; // a raid is a wild boss: its opponent line may be left out
   if (spec.wild == null) { errors.push(note('noSide')); fatal = true; }
-  if (spec.wild || spec.raid) {
+  if (!spec.wild || spec.raid) for (const set of spec.team) if (set.shiny === false) delete set.shiny;
+  if (spec.raid || (spec.wild && !readsWrittenAll(reading))) {
     for (const set of [...spec.team, ...partnerTeam, ...foePartnerTeam]) if (set.dynamax) {
       delete set.dynamax;
       errors.push(note('unknownExtra', { seg: 'dynamax' }));
@@ -1083,9 +1109,18 @@ export function parseBattle(body, reading) {
     }
   }
 
-  if (spec.raid && (spec.wild !== true || n !== 1)) { errors.push(note(spec.wild ? 'raidOne' : 'raidTrainer')); delete spec.raid; delete spec.raidRare; }
+  if (spec.raid && (spec.wild !== true || n !== 1)) { errors.push(note(spec.wild ? 'raidOne' : 'raidTrainer')); delete spec.raid; delete spec.raidRare; delete spec.raidKind; }
 
-  if (!fatal && spec.wild === true && n === 1 && spec.partner && !spec.raid && spec.boss !== true && readsBattleShape(reading)) spec.team.push(wildSecond(spec.team[0], body));
+  if (titan && !fatal) {
+    if (spec.wild !== true || n !== 1 || !spec.partner || spec.raid || foePartner) errors.push(note('titanShape'));
+    else if (partnerGroups.filter(group => group.team.length).length > 1) errors.push(note('titanShape'));
+    else { spec.titan = true; spec.boss ??= true; }
+  }
+
+  const teraType = spec.team[0]?.teraType;
+  if (readsWildTera(reading) && !fatal && spec.wild === true && n === 1 && teraType && !double && !spec.raid && !spec.titan) spec.wildTera = teraType;
+
+  if (!fatal && spec.wild === true && n === 1 && spec.partner && !spec.raid && !spec.titan && spec.boss !== true && readsBattleShape(reading)) spec.team.push(wildSecond(spec.team[0], body));
   // Without a rank, guess from the class (else the name)
   if (spec.boss == null) spec.boss = !spec.wild && BOSS_CLASS.test(`${spec.trainerClass ?? ''} ${spec.name ?? ''}`);
 

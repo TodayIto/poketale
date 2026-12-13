@@ -1,5 +1,6 @@
 // All coordinates are in the 320 x 180 field, before its 6x render scale.
 import { teamOf, infoLayout, fieldPositions } from '../positions.js';
+import { spriteHover } from './hover.js';
 
 export const MESSAGE_TOP = 132;
 export const INFO_RECTS = Object.freeze({
@@ -7,9 +8,9 @@ export const INFO_RECTS = Object.freeze({
   player: { left: 180, top: 87, right: 310, bottom: 129 },
 });
 
-export function infoRect(double, position, compact = null) {
+export function infoRect(double, position, compact = null, raid = null) {
   if (compact) return { left: compact.x, top: compact.y, right: compact.x + compact.width, bottom: compact.y + compact.height };
-  const r = INFO_RECTS[teamOf(position)], { dx, dy } = infoLayout(double, position);
+  const r = INFO_RECTS[teamOf(position)], { dx, dy } = infoLayout(double, position, raid);
   return { left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy };
 }
 
@@ -17,7 +18,7 @@ export function onInfoBox(scene, x, y) {
   return fieldPositions(scene.double).some(position => {
     const info = scene.info?.[position];
     if (!info?.container?.visible) return false;
-    const r = infoRect(scene.double, position, info.compactBox);
+    const r = infoRect(scene.double, position, info.compactBox, scene.raid);
     return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
   });
 }
@@ -46,16 +47,17 @@ export function unionBounds(bounds) {
   };
 }
 
-export function pokerogueBox(reference, side) {
+export function pokerogueBox(reference, side, hover = 0) {
   const slot = SPRITE_SLOTS[side];
   if (!slot) throw new Error(`Invalid side: ${side}`);
   if (!reference) return null;
-  const [srcW, srcH, x, y, w, h] = reference.values;
-  const left = slot.x - srcW / 2 + x, top = slot.bottom - srcH + y;
+  const [srcW, , x, , w, h] = reference.values;
+
+  const left = slot.x - srcW / 2 + x, top = slot.bottom - hover - h;
   return { left, top, right: left + w, bottom: top + h };
 }
 
-export function placeSprite(asset, side) {
+export function placeSprite(asset, side, mon) {
   const { bounds, width, height } = asset;
   const slot = SPRITE_SLOTS[side];
   if (!slot) throw new Error(`Invalid side: ${side}`);
@@ -64,13 +66,15 @@ export function placeSprite(asset, side) {
     throw new Error('Invalid sprite bounds');
   }
   const w = right - left, h = bottom - top;
+  const hover = spriteHover(asset, mon), feet = slot.bottom - hover;
+  const ground = [slot.x, slot.bottom];
   if (asset.source === 'pokerogue') {
-    // Original PokeRogue origin is the canvas bottom-center, including padding.
-    return { x: slot.x, y: slot.bottom, scale: 1, originX: 0.5, originY: 1, mode: 'pokerogue', anchor: [0, -height / 2],
-      box: { left: slot.x - width / 2 + left, top: slot.bottom - height + top,
-        right: slot.x - width / 2 + right, bottom: slot.bottom - height + bottom } };
+
+    return { x: slot.x, y: feet, ground, hover, scale: 1, originX: 0.5, originY: bottom / height, mode: 'pokerogue', anchor: [0, height / 2 - bottom],
+      box: { left: slot.x - width / 2 + left, top: feet - h,
+        right: slot.x - width / 2 + right, bottom: feet } };
   }
-  const targetBox = pokerogueBox(asset.pokerogue, side);
+  const targetBox = pokerogueBox(asset.pokerogue, side, hover);
   if (targetBox) {
     const targetArea = asset.pokerogue.values[6], sourceArea = asset.medianOpaquePixels;
     if (!(Number.isFinite(targetArea) && targetArea > 0 && Number.isFinite(sourceArea) && sourceArea > 0)) {
@@ -80,24 +84,22 @@ export function placeSprite(asset, side) {
 
     const scale = Math.max(1, Math.round(preferred * 12)) / 12;
     const x = (targetBox.left + targetBox.right) / 2, y = targetBox.bottom;
+    const [, refH, , refY, , refBodyH] = asset.pokerogue.values;
 
-    return { x, y, scale, preferred, originX: (left + right) / (2 * width), originY: bottom / height,
-      mode: 'pokerogue-box', targetBox, referenceKey: asset.pokerogue.key, anchor: [slot.x - x, slot.bottom - asset.pokerogue.values[1] / 2 - y],
+    return { x, y, ground: [x, slot.bottom], hover, scale, preferred, originX: (left + right) / (2 * width), originY: bottom / height,
+      mode: 'pokerogue-box', targetBox, referenceKey: asset.pokerogue.key, anchor: [slot.x - x, refH / 2 - refY - refBodyH],
       box: { left: x - w * scale / 2, top: y - h * scale, right: x + w * scale / 2, bottom: y } };
   }
 
-  const legacyBottom = side === 'player' ? 130 : slot.bottom;
-  // Retain a little of the artist's bottom padding (e.g. hovering sprites).
-  const bottomPadding = Math.min(12, height - bottom);
   const preferred = side === 'player' || (w <= 32 && h <= 24) ? 1.5 : 1;
   const capacity = Math.min(2 * Math.min(slot.x - slot.region.left, slot.region.right - slot.x) / w,
-    (legacyBottom - slot.region.top) / (h + bottomPadding));
+    (feet - slot.region.top) / h);
 
   const scale = Math.floor(Math.min(preferred, capacity) * 6 + 1e-9) / 6;
   if (scale <= 0) throw new Error('Sprite cannot fit at the minimum 1/6 scale');
-  const x = slot.x, y = legacyBottom - bottomPadding * scale;
+  const x = slot.x, y = feet;
   return {
-    x, y, scale, preferred, originX: (left + right) / (2 * width), originY: bottom / height,
+    x, y, ground, hover, scale, preferred, originX: (left + right) / (2 * width), originY: bottom / height,
     region: slot.region, mode: 't07', anchor: [0, -h * scale / 2],
     box: { left: x - w * scale / 2, top: y - h * scale, right: x + w * scale / 2, bottom: y },
   };

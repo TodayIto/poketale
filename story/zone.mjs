@@ -3,16 +3,18 @@ import BREEDING from '../data/breeding.json' with { type: 'json' };
 import { seededIndex, messageId, zonesIn, battlesIn, parseBattle, blockScene } from './blocks.mjs';
 import { sceneAt, latestScene } from './scene.mjs';
 import { placeList, findPlace, levelFit, evolvedWeights, castCounts, roll, pick, wildModeAt } from './fishing.mjs';
+import { wildTeraPlan, wildTeraResult } from './wild-tera-zone.mjs';
 import { forgeAt, appendBlock } from './forge.mjs';
 import { battlesOff } from './battles-off.mjs';
 import { rulesAt } from './setting-changes.mjs';
 import { repelOn } from './state.mjs';
+import { shinyAt, shinyField, sparkleRolls } from './sparkle.mjs';
 import { surveyBattles } from './chat.mjs';
 import { badgeBand, withinBand, firstLevel } from './wild-bands.mjs';
 import { wildLevel, tableLevel, badgeCap, badgesOn8 } from './wild-level.mjs';
 import { toID } from '../engine/mon.mjs';
 import { zoneRecordOf, isTry, isTell, isPick, blockHash, zoneLedger } from './zone-ledger.mjs';
-import { denAt, denZone, denBlock, denRecord, denWishRecord, denDay } from './dens.mjs';
+import { denAt, denZone, denBlock, denRecord, denWishRecord, denDay, crystalRegion } from './dens.mjs';
 import { originStandard, MACHINE_STANDARDS } from './machine-standards.mjs';
 import { foldCtxAt } from './battle-rule.mjs';
 import { discWorld } from './compat-world.mjs';
@@ -250,8 +252,10 @@ export function exploreResult({ seed, rows, levels, region = null, search = null
   return { ...wild, ...(good.hidden ? { hidden: true } : {}), ...(good.eggMove ? { eggMove: true } : {}), ...(good.perfect ? { perfect: good.perfect } : {}) };
 }
 
-export function zoneBlock({ name, level, ability = null, moves = null, ivs = null, shiny = false, boss = false }, terrain) {
-  const fields = [ability && `ability ${ability}`, moves?.length && `moves ${moves.join(', ')}`, ivs && `ivs ${ivs.join('/')}`, shiny && 'shiny'].filter(Boolean);
+export function zoneBlock({ name, level, ability = null, moves = null, ivs = null, shiny = false, boss = false, teraType = null, gender = null }, terrain, decided = false) {
+
+  const fields = [ability && `ability ${ability}`, moves?.length && `moves ${moves.join(', ')}`, ivs && `ivs ${ivs.join('/')}`, shinyField(shiny, decided), teraType && `tera ${teraType}`,
+    gender && `gender ${gender}`].filter(Boolean);
   return `<pkb-battle>\nopponent: wild\n${boss ? 'rank: boss\n' : ''}place: ${terrain}\npokemon: ${name} Lv${level}${fields.map(f => ` | ${f}`).join('')}\n</pkb-battle>`;
 }
 
@@ -316,7 +320,7 @@ function historyOf(chat, results, { ledger, survey }) {
   const rows = results.map(r => {
     const battle = ledger?.battles.get(r.n) ?? null;
     const info = battle ? survey.battles.get(battle) : null;
-    return { n: r.n, got: r.got, species: r.species ?? null, level: r.level ?? null, item: r.item ?? null, battle,
+    return { n: r.n, got: r.got, species: r.species ?? null, level: r.level ?? null, ...(r.teraType ? { teraType: r.teraType } : {}), item: r.item ?? null, battle,
       phase: info ? info.phase : null, result: info?.result ?? null, told: !!ledger?.told.has(r.n) };
   });
   const later = k => rows.slice(k + 1).filter(r => r.battle && r.phase !== 'discarded');
@@ -333,7 +337,7 @@ function historyOf(chat, results, { ledger, survey }) {
 
 export const zoneView = (chat, options = {}) => zoneState(chat, options)?.view ?? null;
 
-function zoneState(chat, { at = null, state = null, actions = [], search = null, survey: surveyed = null, replying = false, raids = false, dex = null, ctx = null } = {}) {
+function zoneState(chat, { at = null, state = null, actions = [], search = null, survey: surveyed = null, replying = false, raids = false, teraZones = false, dex = null, ctx = null } = {}) {
   const messages = chat?.message ?? [];
   const i = at ?? messages.findLastIndex(m => m?.role === 'char');
   const message = messages[i];
@@ -378,14 +382,24 @@ function zoneState(chat, { at = null, state = null, actions = [], search = null,
   const left = Math.max(0, ZONE.tries - used);
   const why = past ? 'past' : !left ? 'usedUp' : locked ? 'locked' : null;
   const picked = ledger?.picked ?? null, drop = dropOf(id, block.key, badgesOn8(state, where.region));
-  const den = raids ? denOf(chat, i, { where, state, actions, survey, raids: whole.raids, dex }) : null;
-  const wish = raids && !den && !past && where.region === 'galar' && !!denZone(where.place?.id) && (state?.bag?.wishingpiece ?? 0) > 0;
+  const open = raidsHere(raids, i);
+
+  const crystal = !!crystalRegion(where.region, where.place?.id ?? null);
+  const denOpen = crystal ? reading.teraCrystals013 !== false && raidsHere(teraZones, i) : open;
+  const den = denOpen ? denOf(chat, i, { where, state, actions, survey, raids: whole.raids, dex }) : null;
+  const wish = open && !den && !past && where.region === 'galar' && !!denZone(where.place?.id) && (state?.bag?.wishingpiece ?? 0) > 0;
+
+  const tera = reading.wildTeraZones013 !== false && raidsHere(teraZones, i)
+    ? wildTeraPlan({ chat, at: i, id, key: block.key, where, names: [block.zone.place, status?.site, status?.location], date: status?.date, actions, tries: ZONE.tries }) : null;
 
   const view = { at: i, id, key: block.key, zone: block.zone, place: where.place, region: where.region, game: where.game, terrain, water, rows: listed, search: searching,
     tries: { used, max: ZONE.tries, left }, n: own, results, history, battle: mine ? { key: mine.battle, phase: mine.phase, n: mine.n } : null, ended: !left, locked,
-    fighting, drop: drop && !picked && !past ? drop : null, dropSpot: drop && !picked && !past ? dropSpotOf(id, block.key) : null, time: fieldTimeOf(status), picked, repel: repelOn(state) ? state.repel.item : null, past, sent, waiting, why, den, wish };
-  return { view, where, status };
+    fighting, drop: drop && !picked && !past ? drop : null, dropSpot: drop && !picked && !past ? dropSpotOf(id, block.key) : null, time: fieldTimeOf(status), picked, repel: repelOn(state) ? state.repel.item : null, past, sent, waiting, why, den, wish,
+    ...(tera ? { tera: { available: !!tera.entry, daily: tera.day !== null } } : {}) };
+  return { view, where, status, tera };
 }
+
+const raidsHere = (raids, i) => (typeof raids === 'function' ? !!raids(i) : !!raids);
 
 function denOf(chat, i, { where, state, actions, survey, raids, dex }) {
   const keyOf = new Map([...raids].map(([key, r]) => [r.record, key]));
@@ -399,24 +413,26 @@ function denOf(chat, i, { where, state, actions, survey, raids, dex }) {
   return denAt(chat, i, { place: where.place?.id ?? null, region: where.region, state, actions, top: levels.length ? Math.max(...levels) : null, dex, battleOf });
 }
 
-export function denNow(chat, { state = null, actions = [], raids = false, dex = null, ctx = null, survey = null } = {}) {
+export function denNow(chat, { state = null, actions = [], raids = false, teraZones = false, dex = null, ctx = null, survey = null } = {}) {
   const at = (chat?.message ?? []).length - 1;
-  if (!raids || at < 0 || battlesOff(chat) || rulesAt(chat)(at)?.zoneBlock011 === false) return null;
+  if (at < 0 || !(raidsHere(raids, at) || raidsHere(teraZones, at)) || battlesOff(chat) || rulesAt(chat)(at)?.zoneBlock011 === false) return null;
   const where = zonePlace(chat, at, '', { ctx });
-  if (where.region !== 'galar' || !denZone(where.place?.id)) return null;
+
+  const crystal = !!crystalRegion(where.region, where.place?.id ?? null);
+  if (crystal ? !raidsHere(teraZones, at) || rulesAt(chat)(at)?.teraCrystals013 === false : !raidsHere(raids, at) || where.region !== 'galar' || !denZone(where.place?.id)) return null;
   const den = denOf(chat, at, { where, state, actions, survey: survey ?? surveyBattles(chat), raids: zoneLedger(chat, actions).raids, dex });
   if (!den || den.outcome === 'win' || (den.battle && (den.phase === 'ready' || den.phase === 'open'))) return null;
-  return { stars: den.stars, rare: !!den.rare };
+  return crystal ? { kind: 'tera', stars: den.stars, ...(den.black ? { black: true } : {}) } : { stars: den.stars, rare: !!den.rare };
 }
 
 const placeName = (view, where) => where?.place?.en?.[0] ?? view.zone.place ?? '';
 
 export function zoneExplore(chat, { state, actions = [], quiet = true, levels = [], search = null, speciesName = id => id, dex = null, learnset = null, key = null,
-  waited = false, ctx = null, masked = false, now = Date.now() } = {}) {
+  waited = false, ctx = null, masked = false, now = Date.now(), teraZones = false, fixedShiny } = {}) {
   if (battlesOff(chat)) return { why: 'battlesOff' };
 
   const at = key ? zoneAt(chat, key) : quiet ? forgeAt(chat) : -1;
-  const found = at < 0 ? null : zoneState(chat, { at, state, actions, search, replying: !quiet, ctx });
+  const found = at < 0 ? null : zoneState(chat, { at, state, actions, search, replying: !quiet, ctx, teraZones });
   const view = found?.view ?? null;
   if (!quiet && !view?.waiting) return { why: 'replying' };
   if (!view) return { why: 'noZone' };
@@ -426,13 +442,24 @@ export function zoneExplore(chat, { state, actions = [], quiet = true, levels = 
   const { where, status } = found;
   const rows = zoneRows(where, { band: where.place ? null : badgeBand(state, view.region), time: status?.timeOfDay, weather: status?.weather, id: view.id, surf: view.water,
     search: view.search, caught: state?.dex?.caught });
-  const result = exploreResult({ seed, rows, levels, region: view.region, search: view.search, met, repel: !!view.repel, table: !!where.place, cap: badgeCap(state, view.region),
-    badges: badgesOn8(state, where.region), mode: wildModeAt(chat, at, { masked, now }) });
-  const block = result.got === 'battle' ? zoneBlock({ name: speciesName(result.species), level: result.level, shiny: result.shiny, ivs: result.ivs ?? null, boss: !!result.boss,
-    ...searchedFields(result, result.species, result.level, seed, { dex, learnset }) }, view.terrain) : null;
+  const mode = wildModeAt(chat, at, { masked, now }), cap = badgeCap(state, view.region);
+
+  const teraMet = wildTeraResult(found.tera, { used: view.tries.used, repel: !!view.repel, dex, seed, levels, mode, cap });
+  const metResult = teraMet ?? exploreResult({ seed, rows, levels, region: view.region, search: view.search, met, repel: !!view.repel, table: !!where.place, cap,
+    badges: badgesOn8(state, where.region), mode });
+  const sparkle = metResult.got === 'battle' ? sparkleRolls(state, rulesAt(chat)(at), { inMessage: true }) : 0;
+
+  const shiny = fixedShiny === undefined ? (sparkle ? shinyAt(roll(`${seed}:shiny`), 1 + sparkle) : null) : fixedShiny;
+  const decided = metResult.got === 'battle' && typeof shiny === 'boolean';
+  const result = decided ? { ...metResult, shiny } : metResult;
+  const block = teraMet ? zoneBlock({ name: speciesName(teraMet.species), level: teraMet.level, ability: teraMet.ability ?? null, moves: teraMet.moves?.map(m => dex?.moves.get(m).name ?? m) ?? null,
+    ivs: teraMet.ivs, teraType: teraMet.teraType, gender: teraMet.gender ?? null, shiny: result.shiny }, view.terrain, decided)
+    : result.got === 'battle' ? zoneBlock({ name: speciesName(result.species), level: result.level, shiny: result.shiny, ivs: result.ivs ?? null, boss: !!result.boss,
+      ...searchedFields(result, result.species, result.level, seed, { dex, learnset }) }, view.terrain, decided) : null;
 
   const zone = { at: view.id, key: view.key, n, place: placeName(view, where), ...(view.terrain ? { terrain: view.terrain } : {}), got: result.got, ...(result.item ? { item: result.item } : {}),
     ...(result.species ? { species: result.species, level: result.level } : {}), ...(result.boss ? { boss: true } : {}), ...(view.repel ? { repel: true } : {}), ...(view.search ? { search: view.search } : {}),
+    ...(teraMet ? { teraType: teraMet.teraType, teraSpawn: teraMet.teraSpawn, teraPlace: teraMet.teraPlace, teraDay: teraMet.teraDay } : {}),
     ...(view.water ? { surf: true } : {}), ...(block ? { block: blockHash(block) } : {}), ...(view.sent || waited ? { after: true } : {}) };
   return { at, id: view.id, n, view, result, action: zoneAction(zone), block };
 }
@@ -472,8 +499,9 @@ export function zonePick(chat, { state = null, actions = [], key, quiet = true, 
   return { item: view.drop, action: zonePickAction({ at: view.id, key: view.key, item: view.drop, place: placeName(view, where), terrain: view.terrain ?? '' }) };
 }
 
-export function zoneDen(chat, { state = null, actions = [], key = null, quiet = true, dex = null, raids = true, speciesName = id => id, learnset = null, ctx = null } = {}) {
-  const open = openZone(chat, { key, quiet, state, actions, raids, dex, ctx });
+export function zoneDen(chat, { state = null, actions = [], key = null, quiet = true, dex = null, raids = true, teraZones = false, speciesName = id => id, learnset = null,
+  ctx = null } = {}) {
+  const open = openZone(chat, { key, quiet, state, actions, raids, teraZones, dex, ctx });
   if (open.why) return open;
   const { at, view } = open;
   if (view.locked) return { why: 'locked' };

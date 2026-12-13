@@ -1,0 +1,11 @@
+{
+  "_about": "Fallback Bag descriptions for items without verified in-game text in that language. Official sources take precedence.",
+  "ko": {
+    "mail": "포켓몬에게 지니게 하는 편지지. 배틀에서의 효과는 없고, 도둑질·탐내기·탁쳐서떨구기가 아니면 기술이나 특성으로 빼앗거나 바꿀 수 없다.",
+    "strangeball": "포켓몬이 이곳에 없는 다른 볼로 잡혔음을 나타내는 낯선 몬스터볼."
+  },
+  "en": {
+    "mail": "Stationery to be held by a Pokémon. It has no effect in battle, and apart from Thief, Covet and Knock Off, no move or Ability can take it or swap it away.",
+    "strangeball": "An unfamiliar Poké Ball. It represents the Ball a Pokémon was caught in when that Ball is not found here."
+  }
+}

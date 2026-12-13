@@ -65,4 +65,4 @@ export const partnerName = battle => battle?.partner?.name || 'Partner';
 
 export const stageTrainer = (battle, stage = 1) => (stage > 1 ? secondName(battle) : trainerName(battle));
 
-export const battleKind = result => (!result?.double ? 'single' : result.partner?.length ? 'tag' : 'double');
+export const battleKind = result => (result?.titan ? 'titan' : !result?.double ? 'single' : result.partner?.length ? 'tag' : 'double');

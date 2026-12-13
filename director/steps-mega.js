@@ -9,22 +9,26 @@ export const prepareMove = (view, dex, move) => (move && movePlays(move) && view
   ? () => view.prefetchMove(dex.toID(move.kwArgs?.anim ?? move.args[1]), positionOf(move.args[0])) : null);
 
 /** Lines this module handles (steps.js dispatch table) */
-export const MEGA_KINDS = ['-terastallize', '-mega', '-primal', '-burst', '-zpower', '-zbroken'];
+export const MEGA_KINDS = ['-story-terabreak', '-terastallize', '-mega', '-primal', '-burst', '-zpower', '-zbroken'];
 
-export const specGimmicks = (spec, { champions = false, gen = null } = {}) => {
+export const specGimmicks = (spec, { champions = false, gen = null, battle = null } = {}) => {
   const rows = Array.isArray(spec?.myGimmicks);
-  const mine = gimmick => (rows ? spec.myGimmicks.includes(gimmick) : genHas(gen, gimmick));
+
+  const mine = gimmick => (rows ? spec.myGimmicks.includes(gimmick) || (spec.myHeldGimmicks?.includes(gimmick) ?? false) : genHas(gen, gimmick));
+
+  const heldMega = rows && !spec.myGimmicks.includes('mega') && (spec.myHeldGimmicks?.includes('mega') ?? false);
   return {
     teraOrb: mine('tera') && spec?.teraOrb !== false,
     zRing: mine('z') && spec?.zRing !== false,
     keyStone: mine('mega') && ((rows ? spec.megaFree === true : champions) || spec?.keyStone !== false),
     dynamax: mine('dynamax') && spec?.dynamaxBand !== false && spec?.dynamaxHere !== false,
+    ...(heldMega ? { megaFor: slot => battle?.sides[0]?.active?.[slot]?.m?.heldGimmick === 'mega' } : {}),
   };
 };
 
-export function gimmickOptions(request, { teraOrb = true, zRing = true, keyStone = true } = {}, slot = 0) {
+export function gimmickOptions(request, { teraOrb = true, zRing = true, keyStone = true, megaFor = null } = {}, slot = 0) {
   const active = request?.active?.[slot];
-  if (active?.canMegaEvo && keyStone) return { mega: true };
+  if (active?.canMegaEvo && keyStone && (!megaFor || megaFor(slot))) return { mega: true };
   if (active?.canUltraBurst && zRing) return { ultra: true };
   if (active?.canTerastallize && teraOrb) return { tera: String(active.canTerastallize) };
   return {};
@@ -139,6 +143,11 @@ export function createMegaTera({ view, warn, ledger, dex, lang = DEFAULT_LANG, a
   async function present(event) {
     const { kind, args: a } = event;
     switch (kind) {
+    // a wild Tera Pokemon's Tera breaks (engine/wild-tera.mjs - public PR #85)
+    case '-story-terabreak':
+      if (ledger.onField(a[0])) await view.teraBreak?.(positionOf(a[0]));
+      await say('own.teraBreak', nv(a[0]));
+      return;
     case '-terastallize': {
 
       const side = positionOf(a[0]), type = a[1];

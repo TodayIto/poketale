@@ -12,7 +12,10 @@ import { biomeKey, chooseBiomeProps, DEFAULT_BIOME } from '../../view/arena.js';
 export function previewBattle(sim, spec, options, names = battleNames) {
   const preview = createStoryBattle(sim, spec, options);
   try {
-    const team = extractResult(sim, preview).sides.flatMap(side => side.team.map(mon => ({ side: side.id === 'p1' ? 'player' : 'enemy', mon })));
+    const result = extractResult(sim, preview);
+    const team = result.sides.flatMap(side => side.team.map(mon => ({ side: side.id === 'p1' ? 'player' : 'enemy', mon })));
+
+    if (preview.storyTitan) team.push(...(result.partner ?? []).map(mon => ({ side: 'player', mon })));
 
     const shown = new Map(preview.sides.flatMap(side => side.pokemon.map(p => [p.m.uid, p.species])));
     return {
@@ -26,7 +29,8 @@ export function previewBattle(sim, spec, options, names = battleNames) {
 
       ...(preview.activePerHalf > 1 && preview.sides[0].allySide ? { tag: true } : {}),
 
-      ...(preview.storyRaid ? { raid: { stars: preview.storyRaid.stars, slots: preview.storyRaid.slots, turnLimit: preview.storyRaid.turnLimit,
+      ...(preview.storyTitan ? { titan: true } : {}),
+      ...(preview.storyRaid ? { raid: { ...(preview.storyRaid.kind === 'tera' ? { kind: 'tera' } : {}), stars: preview.storyRaid.stars, slots: preview.storyRaid.slots, turnLimit: preview.storyRaid.turnLimit,
         ...(preview.storyRaid.owners ? { owners: [...preview.storyRaid.owners] } : {}) } } : {}),
     };
   } finally { preview.destroy(); }
@@ -36,6 +40,8 @@ export const preloadMons = (sim, spec, options) => previewBattle(sim, spec, opti
 const AI_NOTES_MAX = 20;
 
 export { isWild };
+
+export { withBattleAi } from '../../story/chat-rules.mjs'; // kept here for its callers
 
 export const enemyOptions = spec => ({ trainer: !isWild(spec), difficulty: spec.difficulty ?? 'normal', boss: !!spec.boss, ...(spec.raid ? { bossPokemon: true } : {}),
   ...gimmickRules(spec.writtenGimmick012 ? 'none' : spec.foeGimmick, Array.isArray(spec.gimmicksOpen) ? null : ruleGen(spec)) });

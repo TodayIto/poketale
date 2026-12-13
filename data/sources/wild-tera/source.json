@@ -1,0 +1,16 @@
+{
+  "repository": "https://github.com/kwsch/PKHeX",
+  "commit": "6c9583883c7551ac74a4b74180cead249d4277b8",
+  "resource": "PKHeX.Core/Resources/legality/wild/Gen9/encounter_fixed_paldea.pkl",
+  "sha256_of_source": "ab94f889b346e5dd4b6278846c8502d9b48afdc23dc7aaacdf57c6a42a93c45e",
+  "license": "GPL-3.0; game encounter data, no PKHeX code copied",
+  "parser": "EncounterFixed9.cs / IGemType.cs; decoded by tools/build-wild-tera.mjs",
+  "selection": "Only specified Tera types (GemType 2..19 and Stellar 101); preserve all listed met-location areas.",
+  "files": [
+    "slots.csv"
+  ],
+  "sha256": {
+    "slots.csv": "7a4ec51d794afb601c0414af25a2a2e74007f2e82b8c7be11a61e13f447a1113"
+  },
+  "names": "data/sources/fishing/pkhex/text_sv_00000_{en,ko}.txt"
+}

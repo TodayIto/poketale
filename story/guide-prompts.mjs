@@ -1,3 +1,5 @@
+import { TERA_RAID_SHOW } from './drafts-pr85.mjs';
+
 export const GUIDE_AT = 'inside';
 
 /** First line of the guide */
@@ -37,6 +39,8 @@ export const GUIDE_SHOWS = Object.freeze({
   dynamax: 'When a Pokémon Dynamaxes or Gigantamaxes, show it swelling to a towering size, wreathed in red energy, and any changed Gigantamax form; when it ends, show it shrinking back.',
   tera: 'When a Pokémon Terastallizes, show it encased in gleaming, faceted crystal like a gem, with a jewel crown shaped after its Tera Type on its head.',
   raid: "This was a Max Raid: show it as a dramatic clash, with the den's beam of light, the towering Dynamax boss and the Trainers taking it on together.",
+
+  teraRaid: TERA_RAID_SHOW,
 });
 
 /** Sent while the battle is still going on */

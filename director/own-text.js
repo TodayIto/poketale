@@ -1,6 +1,7 @@
 import { checkLang, DEFAULT_LANG } from './lang.js';
 
 const KO = {
+  'own.switchStyleQuestion': '{{trainerName}}[[는]] {{pokemonName}}[[를]] 내보내려 한다!\n포켓몬을 교체하시겠습니까?',
 
   'own.itemObtained': '{{pokemonNameWithAffix}}[[는]]\n{{itemName}}[[를]] 손에 넣었다!',
 
@@ -69,6 +70,19 @@ const KO = {
   'own.raidBlownOut': '{{trainerName}}[[와]] 일행은\n굴 밖으로 날려지고 말았다...', // _Boss_17
   'own.raidWin': '신난다~!\n{{pokemonName}}[[를]] 쓰러뜨렸다!', // _Boss_08
   'own.raidAppeared': '{{pokemonName}}[[가]] 튀어나왔다!',
+
+  'own.teraShield': '{{pokemonNameWithAffix}}[[는]]\n실드를 펼쳤다!',
+  'own.teraShieldBreak': '{{pokemonNameWithAffix}}의\n실드가 깨졌다!',
+  'own.teraBlock': '{{pokemonNameWithAffix}}[[는]]\n기술의 영향을 받지 않는다!',
+  'own.teraBossReset': '{{pokemonNameWithAffix}}[[는]]\n우리 편의 능력 변화를 없앴다!',
+  'own.teraBossCleanse': '{{pokemonNameWithAffix}}[[는]]\n자신에게 걸린 나쁜 효과를 없애 버렸다!',
+  'own.teraBossSteal': '{{pokemonNameWithAffix}}에게 테라스탈오브에\n충전된 에너지를 빼앗겨 버렸다!',
+  'own.teraExtraMove': '{{pokemonNameWithAffix}}[[는]]\n추가로 기술을 썼다!',
+  'own.teraCheerattack': '힘내라 힘!\n우리 편의 공격이 강해졌다!',
+  'own.teraCheerdefend': '철통 방어!\n우리 편의 방어가 강해졌다!',
+  'own.teraCheerheal': '치유의 함성!\n우리 편의 HP와 상태가 회복됐다!',
+  'own.teraTurns': '남은 턴은 {{n}}턴!',
+  'own.teraRaidLost': '테라 레이드배틀에 실패했다...',
   'own.dynamaxFail': '{{pokemonNameWithAffix}}[[는]] 고개를 가로저었다.\n이 기술은 쓸 수 없는 것 같다...', // BTL_STRID_SET_WazaFail_TargetIsG
   'own.gmaxWildfirePlayer': '우리 편 포켓몬은\n불꽃에 휩싸였다!', // BTL_STRID_STD_GShockWave_SideEffect_Honoo
   'own.gmaxWildfireEnemy': '상대의 포켓몬은\n불꽃에 휩싸였다!', // ..._Honoo_E
@@ -102,6 +116,9 @@ const KO = {
   'own.revived': '{{pokemonName}}[[는]]\n기운을 되찾았다!',
   'own.ppRestoredAll': '{{pokemonNameWithAffix}}[[는]] {{itemName}}[[로]]\n기술의 PP를 회복했다!',
   'own.ballNoTarget': '포켓몬의 모습이 보이지 않아\n볼을 던질 수 없다!',
+
+  'own.ballTera': '테라스탈 중에는\n볼을 던질 수 없다!',
+  'own.teraBreak': '{{pokemonNameWithAffix}}의\n테라스탈이 깨졌다!',
 
   'own.heldTool': '{{pokemonName}}[[가]] 지닌\n{{itemName}}[[이]] 힘을 발휘했다!',
   'own.toolCheer': '{{pokemonNameWithAffix}}[[는]]\n힘이 솟아났다!',
@@ -147,6 +164,7 @@ const KO = {
 };
 
 const EN = {
+  'own.switchStyleQuestion': '{{trainerName}} is about to send out {{pokemonName}}!\nWould you like to switch Pokémon?',
   'own.itemObtained': '{{pokemonNameWithAffix}} obtained\n{{itemName}}.', // default addItem
   'own.airBalloon': '{{pokemonNameWithAffix}} floats in the air\nwith its Air Balloon!', // items airballoon.start
   'own.airBalloonPopped': '{{pokemonNameWithAffix}}\'s\nAir Balloon popped!', // items airballoon.end
@@ -206,6 +224,18 @@ const EN = {
   'own.raidBlownOut': '{{trainerName}} was blown out of the den!',
   'own.raidWin': 'Victory!\n{{pokemonName}} was defeated!',
   'own.raidAppeared': '{{pokemonName}} appeared!',
+  'own.teraShield': '{{pokemonNameWithAffix}} raised\na shield!',
+  'own.teraShieldBreak': '{{pokemonNameWithAffix}}\'s\nshield shattered!',
+  'own.teraBlock': '{{pokemonNameWithAffix}}\nis unaffected by the move!',
+  'own.teraBossReset': '{{pokemonNameWithAffix}} nullified\nyour team\'s stat changes!',
+  'own.teraBossCleanse': '{{pokemonNameWithAffix}} cleared its\nlowered stats and status!',
+  'own.teraBossSteal': '{{pokemonNameWithAffix}} stole a bit of\nyour Tera Orb\'s charge!', // the games' line (user research 2026-12-13)
+  'own.teraExtraMove': '{{pokemonNameWithAffix}}\nused another move!',
+  'own.teraCheerattack': 'Go all out!\nYour team\'s attacks grew stronger!',
+  'own.teraCheerdefend': 'Hang tough!\nYour team\'s defenses grew stronger!',
+  'own.teraCheerheal': 'Heal up!\nYour team recovered HP and status!',
+  'own.teraTurns': '{{n}} turns left!',
+  'own.teraRaidLost': 'The Tera Raid Battle failed...',
   'own.dynamaxFail': '{{pokemonNameWithAffix}} shook its head.\nIt seems like it can’t use this move...',
   'own.gmaxWildfirePlayer': 'Your ally Pokémon were\nsurrounded by fire!',
   'own.gmaxWildfireEnemy': 'The opposing Pokémon were\nsurrounded by fire!',
@@ -234,6 +264,8 @@ const EN = {
   'own.revived': '{{pokemonName}} was revived!',
   'own.ppRestoredAll': '{{pokemonNameWithAffix}}\'s PP was restored\nby the {{itemName}}!',
   'own.ballNoTarget': 'The Pok\u00e9mon can\'t be seen,\nso you can\'t throw a Ball!',
+  'own.ballTera': 'You can\'t throw a Ball\nwhile it\'s Terastallized!',
+  'own.teraBreak': '{{pokemonNameWithAffix}}\'s\nTerastallization shattered!',
   'own.heldTool': '{{pokemonName}}\'s {{itemName}}\nshowed its power!',
   'own.toolCheer': '{{pokemonNameWithAffix}} is fired up!',
   'own.toolTaunt': '{{pokemonNameWithAffix}} fell for the taunt!', // moves taunt.start

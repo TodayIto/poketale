@@ -18,11 +18,11 @@ export const gameWorldOf = chat => readGameWorld(chat).changes.at(-1)?.value ?? 
 
 export const inGame = chat => otherBotChat(chat) && gameWorldOf(chat) === 'game';
 
-export function setGameWorld(chat, value, { now = Date.now() } = {}) {
+export function setGameWorld(chat, value, { now = Date.now(), active = chat } = {}) {
   if (!GAME_WORLDS.includes(value)) throw new Error(`No game world ${value}`);
   const { status, changes } = readGameWorld(chat);
   if (isUnreadable(status)) throw failed('unreadable');
-  if ((changes.at(-1)?.value ?? DEFAULT_GAME_WORLD) === value) return false;
+  if ((changes.at(-1)?.value ?? DEFAULT_GAME_WORLD) === value && gameWorldOf(active) === value) return false;
   chat.scriptstate ??= {};
   chat.scriptstate[GAME_WORLD_VAR] = JSON.stringify({ v: 1, changes: [...changes, { time: now, at: anchorAtEnd(chat?.message ?? []), value }] });
   return true;

@@ -1,7 +1,7 @@
 import { isIdent, sideOf, uidOf } from './read.js';
 import { toID } from '../engine/mon.mjs';
 
-const BOUNDARY = new Set(['move', 'switch', 'drag', 'cant', 'upkeep', 'turn', 'win', 'tie']);
+const BOUNDARY = new Set(['move', 'switch', 'drag', '-story-switch-offer', 'cant', 'upkeep', 'turn', 'win', 'tie']);
 
 const isEffectiveness = e => e.kind === '-supereffective' || e.kind === '-resisted';
 const isCrit = e => e.kind === '-crit';

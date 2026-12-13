@@ -159,12 +159,13 @@ export function battleRuleNow(chat, settings) {
   return { value, gen, format: ruleFormat(value, gen) };
 }
 
-export function recordBattleRule(chat, value, settings, { now = Date.now() } = {}) {
+export function recordBattleRule(chat, value, settings, { now = Date.now(), active = chat } = {}) {
   if (!isBattleRule(value)) throw new Error(`No battle rule ${value}`);
   const { status, changes, options } = readBattleRule(chat);
   if (isUnreadable(status)) throw failed('unreadable');
   const messages = chat?.message ?? [];
-  if (battleRuleAt(chat, settings)(messages.length) === value) return false;
+  if (battleRuleAt(chat, settings)(messages.length) === value
+    && (active === chat || battleRuleAt(active, settings)((active.message ?? []).length) === value)) return false;
 
   writeRecord(chat, [...changes, { time: now, at: messages.length ? anchorAtEnd(messages) : null, value, ...(messages.length ? {} : { start: false }) }], options);
   return true;
@@ -257,14 +258,15 @@ export function recordChatRulesStart(chat, settings, { now = Date.now() } = {}) 
   return wrote;
 }
 
-export function writeChatRules(chat, { battleRule, rows = {} }, settings, { now } = {}) {
+export function writeChatRules(chat, { battleRule, rows = {} }, settings, { now, active = chat } = {}) {
   const at = now === undefined ? {} : { now };
   const settled = () => [recordSettingChange(chat, chatSettings(chat, settings), at), recordOptions(chat, settings, at)].some(Boolean);
   const begun = recordNewChatStart(chat, settings, at);
   const started = recordChatRulesStart(chat, settings, at);
   const first = settled();
-  const ruled = battleRule !== undefined && recordBattleRule(chat, battleRule, settings, at);
-  const rowed = Object.keys(rows).length > 0 && recordChatRules(chat, rows, chatRulesNow(chat, settings).values, now === undefined ? {} : { time: now });
+  const ruled = battleRule !== undefined && recordBattleRule(chat, battleRule, settings, { ...at, active });
+  const rowed = Object.keys(rows).length > 0 && recordChatRules(chat, rows, chatRulesNow(chat, settings).values,
+    { time: now, active: active === chat ? null : chatRulesNow(active, settings).values });
   const kept = settled();
   return { begun, started, first, ruled, rowed, kept };
 }

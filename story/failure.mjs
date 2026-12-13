@@ -4,7 +4,7 @@ import { say } from './screen-text.mjs';
 export const WHY = Object.freeze(Object.fromEntries([
   'noChat', 'chatGone', 'chatMoved', 'oocMoved', 'blockGone', 'blockBroken', 'unreadable', 'denied', 'noMainScreen', 'writeBlocked', 'replying',
   'storyOn', 'busy', 'inBattle', 'ironMode', 'emptyParty', 'allFainted', 'unresumable', 'notOpened', 'noRecord', 'parkFailed', 'notPicture',
-  'download', 'aiCall', 'aiFail', 'aiMany', 'noBlock', 'badBlock', 'sceneMoved', 'battlesOff', 'noScene', 'usedUp', 'raidClosed', 'slotFile', 'slotVersion', 'slotBig', 'slotEmpty', 'noFormat', 'unknown'
+  'download', 'aiCall', 'aiFail', 'aiMany', 'noBlock', 'badBlock', 'sceneMoved', 'battlesOff', 'noScene', 'usedUp', 'raidClosed', 'teraClosed', 'slotFile', 'slotVersion', 'slotBig', 'slotEmpty', 'noFormat', 'unknown'
 ].map(kind => [kind, kind])));
 
 export const WHAT = Object.freeze(Object.fromEntries([

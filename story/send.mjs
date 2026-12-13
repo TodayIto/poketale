@@ -26,13 +26,13 @@ function legacyEnd(log, upto) {
   return next < 0 ? log.length : next;
 }
 
-export function sendRange({ sent = { upto: -1 }, log = [], to = log.length, ended = false, dex = null, illusions = null }) {
+export function sendRange({ sent = { upto: -1 }, log = [], to = log.length, ended = false, dex = null, illusions = null, format = 'key' }) {
   const first = !(sent?.count > 0 || sent?.upto >= 0);
   const from = first ? 0 : Number.isInteger(sent?.logEnd) ? sent.logEnd : legacyEnd(log, sent?.upto);
   const end = Math.min(Math.max(to ?? 0, 0), log.length);
   if (ended && sent?.ended && from >= end) return null; // everything already sent
   const read = readLog(log, { from, to: end, dex, illusions });
-  if (!hasEvents(read) && !(ended && !sent?.ended)) return null; // the end (result) of a finished battle is sent once even with no new events
+  if (!hasEvents(read, format) && !(ended && !sent?.ended)) return null; // the end (result) of a finished battle is sent once even with no new events
   return { from, to: end, first, read };
 }
 
@@ -57,9 +57,9 @@ export function buildOoc(format, source, range, { screenFrom = 0, screenTo, lang
   const whole = form === 'result' && Array.isArray(source.log) ? readLog(source.log, { illusions: illusionsOf(source) }) : null;
   const text = storyOoc(form, { battle: source.battle, own: source.own ?? null, result: source.result, ended, first: range.first, read: range.read, whole,
     screen: screenSlice(source.screen ?? [], source.screenHp ?? [], screenFrom, screenTo, ended), stage: source.stage, lang, en });
-  const span = turnSpan(range.read);
+  const span = turnSpan(range.read, form);
 
-  const shows = guide ? guideShows(range.read, { raid: !!source.raid && ended }) : '';
+  const shows = guide ? guideShows(range.read, { raid: ended && source.raid ? source.raid : false }) : '';
   return { text, info: { battle: source.key ?? '', turns: span ? [span.fromTurn, span.toTurn] : null, result: ended ? outcomeOf(source.result) : '', ...(guide ? { form } : {}),
     ...(shows ? { shows } : {}) } };
 }

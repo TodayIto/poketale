@@ -392,6 +392,7 @@ export function clockHourOf(text) {
 }
 const MONEY_RE = /^(?:\d+|\d{1,3}(?:,\d{3})+)$/;
 const STATUS_RE = /\[Status Window\s*\|([^\]\r\n]*)\]/g;
+export const statusWindows = text => [...String(text ?? '').matchAll(STATUS_RE)].map(m => ({ start: m.index, end: m.index + m[0].length }));
 
 export function readStatusWindow(inner) {
   const fields = windowFields(inner);

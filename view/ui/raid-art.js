@@ -8,6 +8,7 @@ export const RAID_THEME = Object.freeze({
 
 export const CRYSTAL = Object.freeze({ W: '#ffffff', L: '#ff9cb0', K: '#ff6488', M: '#e8003c', P: '#b00030', R: '#78001e' });
 export const STAR_GOLD = Object.freeze({ a: '#ffeec1', b: '#ffd977', c: '#ffc631', d: '#c18825' });
+export const TERA_CRYSTAL = Object.freeze({ t: '#79eef3', u: '#23848f' });
 
 const CELL = {
   intact: [
@@ -81,15 +82,22 @@ const STAR_OFF = [
 
 const FLOOR = ['K', 'W', 'W', 'K'];
 
+const CHEER = ['....O.', '..OOaO', 'OOabaO', 'ObabaO', '.OOOaO', '..O.O.', '..O...'];
+const CHEER_OFF = CHEER.map(row => row.replaceAll('O', 'F').replace(/[ab]/g, 'E'));
+const ORB = ['.OOOO.', 'OttttO', 'OtttuO', 'OttuuO', 'OuuuuO', '.OOOO.'];
+const ORB_USED = ['.FFFF.', 'FEEETF', 'FEETEF', 'FETEEF', 'FTEEEF', '.FFFF.'];
+
 export const RAID_ART = Object.freeze({
   raid_cell: { frames: CELL },
   raid_shards: { frames: { shards: SHARDS }, offset: [-2, -2] },
   raid_star: { frames: { on: STAR, off: STAR_OFF } },
   raid_floor: { frames: { mark: FLOOR } },
+  raid_cheer: { frames: { on: CHEER, off: CHEER_OFF } },
+  raid_orb: { frames: { on: ORB, off: CELL.socket, used: ORB_USED } },
 });
 
 /** Every colour a raid icon may use in a theme, by letter */
-export const raidColors = theme => ({ ...(RAID_THEME[theme] ?? RAID_THEME.plugin), ...CRYSTAL, ...STAR_GOLD });
+export const raidColors = theme => ({ ...(RAID_THEME[theme] ?? RAID_THEME.plugin), ...CRYSTAL, ...STAR_GOLD, ...TERA_CRYSTAL });
 
 export const artFrameSize = rows => [rows[0].length, rows.length];
 

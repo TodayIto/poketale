@@ -13,7 +13,8 @@ import { ruleValues } from './setting-changes.mjs';
 import { PARTY_MAX, MAX_LEVEL, MAX_IV, EV_STAT_MAX, EV_TOTAL_MAX, BOX_SIZE, MAX_MOVES } from './rules.mjs';
 import { ruleFormat, formatRules, DEFAULT_FORMAT } from '../engine/rules.mjs';
 import { MAX_PP_UPS } from '../engine/pp.mjs';
-import { OUTSIDE_ITEMS, VITAMIN_EVS, HYPER_TRAIN_LEVEL, isTm, isTr, isRod, MACHINE_IDS, isZCrystalId, Z_CRYSTALS, EXP_SHARE, REPELS } from './items.mjs';
+import { OUTSIDE_ITEMS, VITAMIN_EVS, HYPER_TRAIN_LEVEL, isTm, isTr, isRod, MACHINE_IDS, isZCrystalId, Z_CRYSTALS, EXP_SHARE, REPELS, HERBA_MYSTICA } from './items.mjs';
+import { SPARKLE_MESSAGES } from './sparkle.mjs';
 import { itemText, heldItemText, tmMove, canLearnTm } from './item-info.mjs';
 import { parseMachineId, machineUsedUp, machineOrder, isMachineId, machineMark } from './machine-standards.mjs';
 import { withParticle, statName, natureName, typeName, listOf, boxLabel } from './diary.mjs';
@@ -57,7 +58,8 @@ export const PICKS = Object.freeze(['amie', 'train']);
 
 export const SETTINGS_SUBS = Object.freeze(['bot', 'tale']);
 
-export const TALE_ROWS = Object.freeze({ story: Object.freeze(['sendFormat', 'debug']), battle: Object.freeze(['battles', 'typeHints']),
+export const TALE_BATTLE_ROWS = Object.freeze(['difficulty', 'battleAi']);
+export const TALE_ROWS = Object.freeze({ story: Object.freeze(['sendFormat', 'debug']), battle: Object.freeze(['battles', ...TALE_BATTLE_ROWS, 'typeHints']),
   panel: Object.freeze(['panelStay', 'panelOpen', 'panelDrag']) });
 
 const settingsSubs = ({ bot }) => SETTINGS_SUBS.filter(sub => sub !== 'bot' || bot);
@@ -430,7 +432,7 @@ export function itemDescription(id, sim, lang, gen = null) {
   const t = (key, values) => say(lang, key, values);
   const key = toID(id), kind = itemKind(key, sim, ABSENT_TRADE_EVOLUTION, gen);
   let bag = BAG_ITEMS[key];
-  if (kind === 'ball') return t('item.ball');
+  if (kind === 'ball') return itemText(key, lang) || t('item.ball');
   if (kind === 'battle') {
     if (bag?.boost) return t('item.boost', { stat: statName(bag.boost, lang) });
     if (bag?.crit) return t('item.crit');
@@ -521,6 +523,8 @@ export function useCheck(mon, itemId, ctx, lang, party = [], format = DEFAULT_FO
 
 const isRepel = id => Object.hasOwn(REPELS, toID(id));
 export const repelAction = id => ({ type: 'use', item: toID(id), ops: [{ op: 'item', item: toID(id), delta: -1, fromBag: true, repel: REPELS[toID(id)] }] });
+const isHerba = id => Object.hasOwn(HERBA_MYSTICA, toID(id));
+const sparkleAction = item => ({ type: 'use', item, ops: [{ op: 'item', item, delta: -1, fromBag: true, sparkle: SPARKLE_MESSAGES }] });
 
 /** Items used on the whole party, like Sacred Ash: no Pokemon to pick */
 export const partyWide = id => !!OUTSIDE_ITEMS[toID(id)]?.all;
@@ -801,7 +805,7 @@ export function bagMenu(id, { locked = false, sim, state, trade, gen = null }, l
   if (isRod(toID(id))) return [r('use', 'use', locked || !hatchedParty(state).length), r('cancel', 'cancel')];
 
   if (kind === 'key' && itemChange(id)) return [r('use', 'use', locked || !state.party.length), r('cancel', 'cancel')];
-  if (isRepel(id)) return [r('use', 'use', locked), r('toss', 'toss', locked), r('cancel', 'cancel')];
+  if (isRepel(id) || isHerba(id)) return [r('use', 'use', locked), r('toss', 'toss', locked), r('cancel', 'cancel')];
   if (NOT_TOSSABLE.has(kind)) return null;
   if (isDexItem(state, id)) return [r('use', 'use'), r('cancel', 'cancel')];
   const list = [];
@@ -927,6 +931,13 @@ export function foodList(state, sim, lang) {
   return [...free, ...prizes, ...items];
 }
 
+function fieldBuffs(state, sim, lang) {
+  const buffs = [];
+  if (state.repel) buffs.push({ name: namesFor(lang, sim).item(state.repel.item), left: state.repel.left });
+  if (state.sparkle?.left > 0) buffs.push({ name: say(lang, 'panel.buff.sparkle'), left: state.sparkle.left });
+  return buffs;
+}
+
 export function panelModel({ state, ctx, lang, locked = false, resume = false, debug = false, offer = null, travel = null, compat = !!travel, dexHome = null,
   dexRegions = [], dexMentions = [], ui, screen = null, money = state.money === null ? null : state.money ?? 0, labHere = false }) {
   const { sim } = ctx;
@@ -939,12 +950,13 @@ export function panelModel({ state, ctx, lang, locked = false, resume = false, d
   });
   const tabs = TABS;
   const tab = tabs.includes(ui.tab) ? ui.tab : 'party';
-  const subs = travelSubs({ trip: !!(compat && travel), badges: !!(compat || debug) }), sub = travelSub(ui, subs);
+  const buffs = fieldBuffs(state, sim, lang);
+  const subs = travelSubs({ trip: !!(compat && travel) || buffs.length > 0, badges: !!(compat || debug) }), sub = travelSub(ui, subs);
   const setSubs = settingsSubs({ bot: !!(compat && travel) }), setSub = settingsSub(ui, setSubs);
   // the box: a Pokemon new in the box not seen yet (freshIn)
   const alerts = { party: state.party.some(m => pendingCount(m) > 0), box: state.box.some(m => freshIn(m, ui)), bag: false };
   return {
-    lang, open: !!ui.open, tab, tabs, travel: compat ? travel : null, compat: !!compat, subs, sub, setSubs, setSub, locked, resume: !!resume, screen,
+    lang, open: !!ui.open, tab, tabs, travel: compat ? travel : null, buffs, compat: !!compat, subs, sub, setSubs, setSub, locked, resume: !!resume, screen,
     pick: tab === 'party' && PICKS.includes(ui.pick) ? pickView(ui.pick, state, ctx, lang, locked) : null,
     dex: tab === 'travel' && sub === 'dex' && !screen ? dexView({ state, sim, lang, names: namesFor(lang, sim), ui, home: dexHome, regions: dexRegions, mentions: dexMentions, gen: ctx.formGen ?? null }) : null,
     alerts,
@@ -1428,9 +1440,11 @@ function optionPress(ui, hit, { state, ctx, panel, w, locked = false }) {
     if (hit.id === 'use' && isDexItem(state, item)) return { ui: { ...calm(ui), tab: 'travel', sub: 'dex', screen: null }, effect: null };
 
     if (hit.id === 'use' && isRod(toID(item))) return hatchedParty(state).length ? { ui: calm(ui), effect: { kind: 'fish', rod: toID(item) } } : { ui: calm(ui), effect: null };
-    if (hit.id === 'use' && isRepel(item)) {
+    if (hit.id === 'use' && (isRepel(item) || isHerba(item))) {
       if (locked || !(state.bag?.[toID(item)] > 0)) return { ui: calm(ui), effect: null };
-      return { ui: calm(ui), effect: { kind: 'queue', action: repelAction(item), after: t('panel.repelUsed', { item: p(w.label(item), '을/를') }) } };
+      const herba = isHerba(item);
+      return { ui: calm(ui), effect: { kind: 'queue', action: herba ? sparkleAction(toID(item)) : repelAction(item),
+        after: t(herba ? 'panel.sparkleUsed' : 'panel.repelUsed', { item: p(w.label(item), '을/를') }) } };
     }
     if (hit.id === 'use' && partyWide(item)) {
 

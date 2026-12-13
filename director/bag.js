@@ -54,6 +54,7 @@ export function createBag({ sim, battle, names, spec, wild, lang = DEFAULT_LANG 
     switch (check.reason) {
     case 'notfainted': return { blocked: bagText('party-ui-handler.hasEnergy', { pokemonName: pokemonName(names, pokemon) }, lang) };
     case 'semiinvulnerable': return { blocked: bagText('own.ballNoTarget', {}, lang) };
+    case 'terastallized': return { blocked: bagText('own.ballTera', {}, lang) }; // a wild Tera Pokemon before its Tera breaks (engine/bag.mjs)
     case 'norate': case 'nofoe': return { blocked: bagText('battle.noPokeballForce', {}, lang) };
 
     case 'twofoes': return { blocked: bagText('battle.noPokeballMulti', {}, lang) };

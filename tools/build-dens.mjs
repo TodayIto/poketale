@@ -4,11 +4,18 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { rows, pokeapiSpecies } from './build-fishing.mjs';
+import { chanceOfRaid, fetchRaidSource, readRaidSource, sha256, writeRaidSource } from './raid-odds.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const require = createRequire(import.meta.url);
 export const OUT = 'data/dens.json';
 const SRC = 'data/sources/dens';
+const ODDS_SRC = resolve(root, 'data/sources/den-odds');
+const DEN_ARTICLE = 'https://bulbapedia.bulbagarden.net/w/index.php?title=Pok%C3%A9mon_Den&oldid=4676568';
+const PKHEX = 'a95509648a4e74fc6bb1cc906e7c89f45a491d64';
+const SAVES = `https://raw.githubusercontent.com/kwsch/PKHeX/${PKHEX}/PKHeX.Core/Saves`;
+const RAID_LIST = `${SAVES}/Substructures/Gen8/SWSH/RaidSpawnList8.cs`;
+const RAID_BLOCKS = `${SAVES}/Access/SaveBlockAccessor8SWSH.cs`;
 const FISHING = 'data/sources/fishing';
 const COMMIT = '2bf639e5572812a67d2b94903fdcb9d095f5aeb2';
 const POKEAPI = `https://raw.githubusercontent.com/PokeAPI/pokeapi/${COMMIT}/data/v2/csv`;
@@ -65,8 +72,37 @@ export function readSources() {
   }));
 }
 
+async function keepDailySource() {
+  const url = `${DEN_ARTICLE}&action=raw`;
+  const [bytes, list, blocks] = await Promise.all([url, RAID_LIST, RAID_BLOCKS].map(fetchRaidSource));
+  const article = bytes.toString('utf8');
+  const total = /^There are (\d+) standard Pokémon Dens throughout the \[\[Wild Area\]\]/m.exec(article)?.[1];
+  if (!total || !article.includes('a full eight random dens are activated in the Wild Area')) throw new Error('와일드에리어 굴 자료가 달라졌습니다');
+  const limits = Object.fromEntries([...list.toString().matchAll(/RaidCountLegal_(O0|R1|R2) = (\d+);/g)].map(([, key, n]) => [key, Number(n)]));
+  if (limits.O0 !== Number(total) + 1 || !limits.R1 || !limits.R2 ||
+    !['RaidGalar', 'RaidArmor', 'RaidCrown'].every(name => blocks.toString().includes(`RaidSpawnList8 ${name}`))) {
+    throw new Error('PKHeX의 본편·갑옷섬·왕관설원 굴 블록이 달라졌습니다');
+  }
+
+  writeRaidSource(ODDS_SRC, 'daily.csv', `region,total,daily\ngalar,${total},8\narmor,${limits.R1},8\ncrown,${limits.R2},8\n`, {
+    bulbapedia: { title: 'Pokémon Den', url: DEN_ARTICLE, revision: 4676568, section: 'Mechanics / Active and inactive dens, 굴 목록' },
+    pkhex: { repository: 'https://github.com/kwsch/PKHeX', commit: PKHEX, license: 'GPL-3.0' },
+    research: '사용자 조사 — Bulbapedia Pokémon Den 굴 목록과 PKHeX RaidSpawnList8의 본편·Armor·Crown 세 블록에 같은 규칙 적용. 갑옷섬 90곳과 왕관설원 86곳에서도 각각 하루 8곳을 독립 추첨한다. PKHeX에서는 블록 구분과 크기를 확인했다.',
+    exclusions: '감시탑 유적지의 Watchtower Lair(특수 굴)와 거인의 침소 레지기가스 굴 제외. PokeAPI 일반·레어 별 등급 표에 남는 일반 굴은 각각 2곳과 21곳.',
+    derived: { 'daily.csv': { from: [url, RAID_LIST, RAID_BLOCKS],
+      sha256_of_source: { 'Pokémon Den': sha256(bytes), 'RaidSpawnList8.cs': sha256(list), 'SaveBlockAccessor8SWSH.cs': sha256(blocks) },
+      rule: '와일드에리어 일반 굴 99곳과 가득 찬 자연 활성 굴 8곳. DLC는 R1·R2별 일반 굴 수와 사용자 조사 일일 수를 사용하고 각 합계를 PokeAPI와 대조한다.' } },
+    normalization: 'CSV UTF-8, LF. SHA-256 of upstream uses raw bytes.',
+  });
+}
+
+/** Full random batches with documented daily counts. */
+export function denDailyCounts() {
+  return Object.fromEntries(rows(readRaidSource(ODDS_SRC, 'daily.csv')).map(({ region, total, daily }) => [region, { total: Number(total), daily: Number(daily) }]));
+}
+
 /** The dens table from the kept rows */
-export function buildDens(files, Dex) {
+export function buildDens(files, Dex, counts = denDailyCounts()) {
   const areas = new Map(rows(read(FISHING, 'location_areas.csv')).map(r => [r.id, r]));
   const locations = new Map(rows(read(FISHING, 'locations.csv')).map(r => [r.id, r.identifier]));
   const values = new Map(rows(read(FISHING, 'encounter_condition_values.csv')).map(r => [r.id, r.identifier]));
@@ -91,6 +127,14 @@ export function buildDens(files, Dex) {
     const id = speciesOf(r.pokemon_id);
     table.set(id, (table.get(id) ?? 0) + Number(slotRarity(files, r)));
   }
+  const totals = {};
+  for (const zone of zones.values()) {
+    const region = [...zone.dlc][0] ?? 'galar';
+    totals[region] = (totals[region] ?? 0) + zone.dens.size;
+  }
+  for (const [region, { total }] of Object.entries(counts)) {
+    if (totals[region] !== total) throw new Error(`${region}: 굴 자료 ${totals[region]}곳, 일일 자료 ${total}곳`);
+  }
   const out = {};
   for (const [place, zone] of [...zones].sort(([a], [b]) => a.localeCompare(b))) {
 
@@ -98,11 +142,13 @@ export function buildDens(files, Dex) {
     const pack = tables => Object.fromEntries(Object.entries(tables).sort(([a], [b]) => a - b).map(([star, table]) => [star,
       [...table].map(([id, sum]) => [id, Math.round((sum / whole) * 10) / 10]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))]));
     const dlc = [...zone.dlc].filter(Boolean);
-    out[place] = { dens: zone.dens.size, ...(dlc.length ? { dlc: dlc[0] } : {}), common: pack(zone.common), rare: pack(zone.rare) };
+    const batch = counts[dlc[0] ?? 'galar'];
+    const glow = batch ? { glow: 100 * chanceOfRaid(batch.total, zone.dens.size, batch.daily) } : {};
+    out[place] = { dens: zone.dens.size, ...(dlc.length ? { dlc: dlc[0] } : {}), ...glow, common: pack(zone.common), rare: pack(zone.rare) };
   }
   return {
     source: `PokeAPI ${COMMIT.slice(0, 12)} data/v2/csv encounters (max-raid 줄, tools/build-dens.mjs)`,
-    note: '레이드 굴 표. zones = 구역(PokeAPI location, data/zone.json 장소 id) → dens (굴 수), dlc (armor·crown: 갑옷섬·왕관설원), common·rare = 별(1~5) → [[Showdown 종 id, 그 별 표에서 차지한 몫 %]] (굴·판 평균). 거다이맥스는 종 id 의 gmax 꼴',
+    note: '레이드 굴 표. zones = 구역(PokeAPI location, data/zone.json 장소 id) → dens (굴 수), dlc (armor·crown: 갑옷섬·왕관설원), glow (일일 활성 굴이 하나 이상일 확률 %, 출처 data/sources/den-odds), common·rare = 별(1~5) → [[Showdown 종 id, 그 별 표에서 차지한 몫 %]] (굴·판 평균). 거다이맥스는 종 id 의 gmax 꼴',
     zones: out,
   };
 }
@@ -120,6 +166,7 @@ export const serialize = table => `{"source":${JSON.stringify(table.source)},"no
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const at = process.argv.indexOf('--from');
   if (process.argv.includes('--fetch') || at > 0) await keepSources(at > 0 ? process.argv[at + 1] : null);
+  if (process.argv.some(arg => arg === '--fetch' || arg === '--fetch-odds')) await keepDailySource();
   const { Dex } = require(resolve(root, 'vendor/pokemon-showdown/dist/sim/index.js'));
   const table = buildDens(readSources(), Dex);
   const text = serialize(table);

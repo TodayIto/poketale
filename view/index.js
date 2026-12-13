@@ -1,5 +1,5 @@
 // from pokerogue src/main.ts @ 7d7da4a8 (AGPL-3.0-only)
-// Modified for PokeTale on 2026-12-01. See view/LICENSE-NOTE.md.
+// Modified for PokeTale on 2026-12-13. See view/LICENSE-NOTE.md.
 // from pokerogue src/scene-base.ts @ 7d7da4a8 (AGPL-3.0-only)
 import Phaser from 'phaser';
 import { BattleScene } from './scene.js';
@@ -107,6 +107,7 @@ export async function createBattleView(options) {
   }
 
   view.terastallize = (...args) => life.run(() => scene.tera.terastallize(...args));
+  view.teraBreak = (...args) => life.run(() => scene.tera.break(...args)); // a wild Tera Pokemon's Tera breaks (director/steps-mega.js)
 
   view.dynamax = (side, options) => life.run(() => { if (!POSITIONS.includes(side)) throw new Error(`Invalid side: ${side}`); return scene.dynamax.dynamax(side, options); });
   view.undynamax = (side, options) => life.run(() => { if (!POSITIONS.includes(side)) throw new Error(`Invalid side: ${side}`); return scene.dynamax.undynamax(side, options); });

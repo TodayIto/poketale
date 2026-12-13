@@ -1,14 +1,16 @@
 import { isRecord } from './stored.mjs';
 import { failed } from './failure.mjs';
 import { chatRulesNow, writeChatRules, BATTLE_RULES } from './battle-rule.mjs';
-import { isChatRow, CHAT_ROW_KEYS } from './chat-rules.mjs';
+import { isChatRow, CHAT_ROW_KEYS, CHAT_RULES_DEFAULT } from './chat-rules.mjs';
 import { setGameWorld, gameWorldOf, GAME_WORLDS } from './game-world.mjs';
 import { battlesOff, setBattlesOff } from './battles-off.mjs';
 import { readImports, inForce, DEBUG_KIND } from './import.mjs';
-import { clone } from './state.mjs';
+import { clone, stateHistory } from './state.mjs';
 import { spriteIdOf } from '../engine/mon.mjs';
 
 const SLOT_COUNT = 3;
+
+const ROWS_LEFT_AT_DEFAULT = Object.freeze(['myHeldGimmicks']);
 
 export const SLOT_KIND = 'poketale-save';
 export const SLOT_VERSION = 1;
@@ -38,7 +40,11 @@ function stateProblem(state, sim) {
 function settingsProblem(settings) {
   if (settings === null) return null;
   if (!isRecord(settings) || !BATTLE_RULES.includes(settings.battleRule) || !isRecord(settings.rows)) return 'shape';
-  if (!Object.entries(settings.rows).every(([key, value]) => isChatRow(key, value))) return 'shape';
+
+  if (!Object.entries(settings.rows).every(([key, value]) => !CHAT_ROW_KEYS.includes(key) || isChatRow(key, value))) return 'shape';
+  if (settings.battleAi !== undefined && !isChatRow('battleAi', settings.battleAi)) return 'shape';
+  if (settings.battleStyle !== undefined && (!isChatRow('battleStyle', settings.battleStyle)
+    || (settings.rows.battleStyle !== undefined && settings.rows.battleStyle !== settings.battleStyle))) return 'shape';
   if (settings.gameWorld !== undefined && settings.gameWorld !== null && !GAME_WORLDS.includes(settings.gameWorld)) return 'shape';
   if (settings.battlesOff !== undefined && typeof settings.battlesOff !== 'boolean') return 'shape';
   return null;
@@ -54,7 +60,19 @@ export function slotProblem(slot, sim = null) {
 export const fileFailure = why => failed(why === 'version' ? 'slotVersion' : why === 'big' ? 'slotBig' : 'slotFile');
 
 /** A slot's file / stored text */
-export const slotText = slot => JSON.stringify(slot);
+export const slotText = slot => JSON.stringify(slot.settings ? { ...slot, settings: storedSettings(slot.settings) } : slot);
+
+const styleOf = settings => settings.battleStyle ?? settings.rows.battleStyle ?? CHAT_RULES_DEFAULT.battleStyle;
+const storedBattleAi = settings => settings.battleAi ?? settings.rows.battleAi;
+
+function storedSettings(settings) {
+  if (settingsProblem(settings)) return settings;
+  const { battleStyle: _style, battleAi: _ai, ...rest } = settings;
+  const { battleStyle: _rowStyle, battleAi: _rowAi, ...rows } = settings.rows;
+  const battleAi = storedBattleAi(settings);
+  return { ...rest, rows, ...(styleOf(settings) === 'switch' ? { battleStyle: 'switch' } : {}),
+    ...(battleAi !== undefined && battleAi !== rows.difficulty ? { battleAi } : {}) };
+}
 
 export function readSlotText(text, sim = null) {
   if (!isText(text) || !text.trim()) return { why: 'json' };
@@ -68,12 +86,13 @@ export function readSlotText(text, sim = null) {
 export function chatSettingsOf(chat, settings, { gameWorld = false } = {}) {
   const now = chatRulesNow(chat, settings);
   if (!now.values) return null;
-  return { battleRule: now.battleRule, rows: Object.fromEntries(CHAT_ROW_KEYS.map(key => [key, now.values[key]])),
-    ...(gameWorld ? { gameWorld: gameWorldOf(chat) } : {}), battlesOff: battlesOff(chat) };
+  const rows = CHAT_ROW_KEYS.filter(key => !(ROWS_LEFT_AT_DEFAULT.includes(key) && now.values[key] === CHAT_RULES_DEFAULT[key]));
+  return storedSettings({ battleRule: now.battleRule, rows: Object.fromEntries(rows.map(key => [key, now.values[key]])),
+    ...(gameWorld ? { gameWorld: gameWorldOf(chat) } : {}), battlesOff: battlesOff(chat) });
 }
 
 export function makeSlot({ state, settings = null, char = '', chat = '', now = Date.now() }) {
-  return { kind: SLOT_KIND, v: SLOT_VERSION, savedAt: now, char: String(char ?? ''), chat: String(chat ?? ''), state: clone(state), settings: settings ? clone(settings) : null };
+  return { kind: SLOT_KIND, v: SLOT_VERSION, savedAt: now, char: String(char ?? ''), chat: String(chat ?? ''), state: clone(state), settings: settings ? clone(storedSettings(settings)) : null };
 }
 
 // -- The plugin's storage ------------------------------------------
@@ -114,9 +133,13 @@ export function hasRecords(chat, state) {
 }
 
 export function applySlotSettings(chat, kept, settings, { now = Date.now(), gameWorld = false } = {}) {
-  const done = Object.values(writeChatRules(chat, { battleRule: kept.battleRule, rows: kept.rows }, settings, { now }));
-  if (gameWorld && GAME_WORLDS.includes(kept.gameWorld)) done.push(setGameWorld(chat, kept.gameWorld, { now }));
-  if (typeof kept.battlesOff === 'boolean') done.push(setBattlesOff(chat, kept.battlesOff, { now }));
+  const options = { now, active: stateHistory(chat).chat };
+  const rows = { ...Object.fromEntries(ROWS_LEFT_AT_DEFAULT.map(key => [key, CHAT_RULES_DEFAULT[key]])), ...kept.rows, battleStyle: styleOf(kept) };
+  const battleAi = storedBattleAi(kept) ?? rows.difficulty;
+  if (battleAi !== undefined) rows.battleAi = battleAi;
+  const done = Object.values(writeChatRules(chat, { battleRule: kept.battleRule, rows }, settings, options));
+  if (gameWorld && GAME_WORLDS.includes(kept.gameWorld)) done.push(setGameWorld(chat, kept.gameWorld, options));
+  if (typeof kept.battlesOff === 'boolean') done.push(setBattlesOff(chat, kept.battlesOff, options));
   return done.some(Boolean);
 }
 

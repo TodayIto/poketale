@@ -145,6 +145,7 @@ export function createLedger({ battle, names }) {
       if (a[1] === 'Dynamax') delete entry.dynamax;
       break;
     case '-terastallize': entry.tera = a[1]; break;
+    case '-story-terabreak': entry.tera = ''; break;
     case '-story-levelup': {
       const stats = JSON.parse(a[3]);
       Object.assign(entry, { level: Number(a[2]), hp: stats.hp, maxhp: stats.maxhp });

@@ -12,6 +12,12 @@ export function importPlace(messages, record) {
   const where = id => (isChatId(id) ? messages.findIndex(m => m?.chatId === id) : -1);
   const found = where(chatId);
   if (found >= 0) return found;
+
+  if (record.anchored && isChatId(chatId)) {
+    const next = messages.findIndex(m => m?.pkbSlotLoad?.id === record.id
+      && m.pkbSlotLoad.at === chatId && m.pkbSlotLoad.on === m.chatId);
+    return next < 0 ? Infinity : next - 1;
+  }
   for (const id of Array.isArray(earlier) ? earlier : []) {
     const place = where(id);
     if (place >= 0) return place;

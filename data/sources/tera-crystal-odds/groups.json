@@ -1,0 +1,514 @@
+{
+  "paldea": {
+    "daily": 69,
+    "groups": [
+      {
+        "area": 1,
+        "lottery": 1,
+        "name": "South Province (Area 1)",
+        "points": 11,
+        "draws": 3
+      },
+      {
+        "area": 4,
+        "lottery": 1,
+        "name": "South Province (Area 2)",
+        "points": 12,
+        "draws": 3
+      },
+      {
+        "area": 5,
+        "lottery": 1,
+        "name": "South Province (Area 4)",
+        "points": 21,
+        "draws": 3
+      },
+      {
+        "area": 6,
+        "lottery": 1,
+        "name": "South Province (Area 6)",
+        "points": 11,
+        "draws": 3
+      },
+      {
+        "area": 7,
+        "lottery": 1,
+        "name": "South Province (Area 5)",
+        "points": 13,
+        "draws": 3
+      },
+      {
+        "area": 8,
+        "lottery": 1,
+        "name": "South Province (Area 3)",
+        "points": 20,
+        "draws": 3
+      },
+      {
+        "area": 9,
+        "lottery": 1,
+        "name": "West Province (Area 1)",
+        "points": 21,
+        "draws": 3
+      },
+      {
+        "area": 9,
+        "lottery": 2,
+        "name": "West Province (Area 1)",
+        "points": 11,
+        "draws": 3
+      },
+      {
+        "area": 10,
+        "lottery": 1,
+        "name": "Asado Desert",
+        "points": 10,
+        "draws": 3
+      },
+      {
+        "area": 11,
+        "lottery": 1,
+        "name": "West Province (Area 2)",
+        "points": 11,
+        "draws": 3
+      },
+      {
+        "area": 12,
+        "lottery": 1,
+        "name": "West Province (Area 3)",
+        "points": 17,
+        "draws": 3
+      },
+      {
+        "area": 13,
+        "lottery": 1,
+        "name": "Tagtree Thicket",
+        "points": 5,
+        "draws": 3
+      },
+      {
+        "area": 14,
+        "lottery": 1,
+        "name": "East Province (Area 3)",
+        "points": 15,
+        "draws": 3
+      },
+      {
+        "area": 15,
+        "lottery": 1,
+        "name": "East Province (Area 1)",
+        "points": 10,
+        "draws": 3
+      },
+      {
+        "area": 15,
+        "lottery": 2,
+        "name": "East Province (Area 1)",
+        "points": 11,
+        "draws": 3
+      },
+      {
+        "area": 16,
+        "lottery": 1,
+        "name": "East Province (Area 2)",
+        "points": 10,
+        "draws": 3
+      },
+      {
+        "area": 17,
+        "lottery": 1,
+        "name": "Dalizapa Passage",
+        "points": 12,
+        "draws": 3
+      },
+      {
+        "area": 18,
+        "lottery": 1,
+        "name": "Casseroya Lake",
+        "points": 15,
+        "subareas": {
+          "socarrat-trail": [
+            6,
+            7,
+            8
+          ]
+        },
+        "draws": 3
+      },
+      {
+        "area": 19,
+        "lottery": 1,
+        "name": "Glaseado Mountain",
+        "points": 12,
+        "draws": 3
+      },
+      {
+        "area": 19,
+        "lottery": 2,
+        "name": "Glaseado Mountain",
+        "points": 10,
+        "draws": 3
+      },
+      {
+        "area": 20,
+        "lottery": 1,
+        "name": "North Province (Area 3)",
+        "points": 7,
+        "draws": 3
+      },
+      {
+        "area": 21,
+        "lottery": 1,
+        "name": "North Province (Area 1)",
+        "points": 13,
+        "draws": 3
+      },
+      {
+        "area": 22,
+        "lottery": 1,
+        "name": "North Province (Area 2)",
+        "points": 22,
+        "draws": 3
+      }
+    ]
+  },
+  "kitakami": {
+    "daily": 26,
+    "groups": [
+      {
+        "area": 1,
+        "lottery": 1,
+        "name": "Kitakami Road",
+        "points": 10
+      },
+      {
+        "area": 1,
+        "lottery": 2,
+        "name": "Kitakami Road",
+        "points": 10
+      },
+      {
+        "area": 2,
+        "lottery": 1,
+        "name": "Apple Hills",
+        "points": 20
+      },
+      {
+        "area": 3,
+        "lottery": 1,
+        "name": "Revelers Road",
+        "points": 17
+      },
+      {
+        "area": 3,
+        "lottery": 2,
+        "name": "Revelers Road",
+        "points": 15
+      },
+      {
+        "area": 3,
+        "lottery": 3,
+        "name": "Revelers Road",
+        "points": 21
+      },
+      {
+        "area": 3,
+        "lottery": 4,
+        "name": "Revelers Road",
+        "points": 5
+      },
+      {
+        "area": 4,
+        "lottery": 1,
+        "name": "Oni Mountain",
+        "points": 8
+      },
+      {
+        "area": 4,
+        "lottery": 2,
+        "name": "Oni Mountain",
+        "points": 6
+      },
+      {
+        "area": 5,
+        "lottery": 1,
+        "name": "Infernal Pass",
+        "points": 20
+      },
+      {
+        "area": 5,
+        "lottery": 2,
+        "name": "Infernal Pass",
+        "points": 26
+      },
+      {
+        "area": 5,
+        "lottery": 3,
+        "name": "Infernal Pass",
+        "points": 14
+      },
+      {
+        "area": 6,
+        "lottery": 1,
+        "name": "Crystal Pool",
+        "points": 6
+      },
+      {
+        "area": 6,
+        "lottery": 2,
+        "name": "Crystal Pool",
+        "points": 5
+      },
+      {
+        "area": 7,
+        "lottery": 1,
+        "name": "Wistful Fields",
+        "points": 20
+      },
+      {
+        "area": 7,
+        "lottery": 2,
+        "name": "Wistful Fields",
+        "points": 25
+      },
+      {
+        "area": 7,
+        "lottery": 3,
+        "name": "Wistful Fields",
+        "points": 13
+      },
+      {
+        "area": 8,
+        "lottery": 1,
+        "name": "Mossfell Confluence",
+        "points": 16
+      },
+      {
+        "area": 8,
+        "lottery": 2,
+        "name": "Mossfell Confluence",
+        "points": 12
+      },
+      {
+        "area": 8,
+        "lottery": 3,
+        "name": "Mossfell Confluence",
+        "points": 5
+      },
+      {
+        "area": 9,
+        "lottery": 1,
+        "name": "Fellhorn Gorge",
+        "points": 25
+      },
+      {
+        "area": 10,
+        "lottery": 1,
+        "name": "Paradise Barrens",
+        "points": 17
+      },
+      {
+        "area": 10,
+        "lottery": 2,
+        "name": "Paradise Barrens",
+        "points": 15
+      },
+      {
+        "area": 11,
+        "lottery": 1,
+        "name": "Kitakami Wilds",
+        "points": 29
+      },
+      {
+        "area": 11,
+        "lottery": 2,
+        "name": "Kitakami Wilds",
+        "points": 25,
+        "subareas": {
+          "timeless-woods": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25
+          ]
+        }
+      },
+      {
+        "area": 11,
+        "lottery": 3,
+        "name": "Kitakami Wilds",
+        "points": 16
+      }
+    ]
+  },
+  "blueberry": {
+    "daily": 24,
+    "groups": [
+      {
+        "area": 1,
+        "lottery": 1,
+        "name": "Savannna Biome",
+        "points": 10
+      },
+      {
+        "area": 1,
+        "lottery": 2,
+        "name": "Savannna Biome",
+        "points": 10
+      },
+      {
+        "area": 1,
+        "lottery": 3,
+        "name": "Savannna Biome",
+        "points": 10
+      },
+      {
+        "area": 2,
+        "lottery": 1,
+        "name": "Coastal Biome",
+        "points": 10
+      },
+      {
+        "area": 2,
+        "lottery": 2,
+        "name": "Coastal Biome",
+        "points": 10
+      },
+      {
+        "area": 2,
+        "lottery": 3,
+        "name": "Coastal Biome",
+        "points": 10
+      },
+      {
+        "area": 3,
+        "lottery": 1,
+        "name": "Canyon Biome",
+        "points": 10
+      },
+      {
+        "area": 3,
+        "lottery": 2,
+        "name": "Canyon Biome",
+        "points": 10
+      },
+      {
+        "area": 3,
+        "lottery": 3,
+        "name": "Canyon Biome",
+        "points": 10
+      },
+      {
+        "area": 4,
+        "lottery": 1,
+        "name": "Polar Biome",
+        "points": 10
+      },
+      {
+        "area": 4,
+        "lottery": 2,
+        "name": "Polar Biome",
+        "points": 10
+      },
+      {
+        "area": 4,
+        "lottery": 3,
+        "name": "Polar Biome",
+        "points": 10
+      },
+      {
+        "area": 5,
+        "lottery": 1,
+        "name": "Savanna Biome",
+        "points": 10
+      },
+      {
+        "area": 5,
+        "lottery": 2,
+        "name": "Savanna Biome",
+        "points": 10
+      },
+      {
+        "area": 5,
+        "lottery": 3,
+        "name": "Savanna Biome",
+        "points": 10
+      },
+      {
+        "area": 6,
+        "lottery": 1,
+        "name": "Coastal Biome",
+        "points": 10
+      },
+      {
+        "area": 6,
+        "lottery": 2,
+        "name": "Coastal Biome",
+        "points": 10
+      },
+      {
+        "area": 6,
+        "lottery": 3,
+        "name": "Coastal Biome",
+        "points": 10
+      },
+      {
+        "area": 7,
+        "lottery": 1,
+        "name": "Canyon Biome",
+        "points": 10
+      },
+      {
+        "area": 7,
+        "lottery": 2,
+        "name": "Canyon Biome",
+        "points": 10
+      },
+      {
+        "area": 7,
+        "lottery": 3,
+        "name": "Canyon Biome",
+        "points": 10
+      },
+      {
+        "area": 8,
+        "lottery": 1,
+        "name": "Polar Biome",
+        "points": 10
+      },
+      {
+        "area": 8,
+        "lottery": 2,
+        "name": "Polar Biome",
+        "points": 10
+      },
+      {
+        "area": 8,
+        "lottery": 3,
+        "name": "Polar Biome",
+        "points": 10
+      }
+    ]
+  }
+}

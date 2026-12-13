@@ -2,7 +2,7 @@ import { createStoryBattle, extractResult } from '../engine/core.mjs';
 import { createProtocolReader } from './parse.js';
 import { createSteps } from './steps.js';
 import { arrange } from './order.js'; // grouping + ordering table (R1-R6)
-import { text, nameWithAffix, screenLog, recordingView } from './text.js';
+import { text, ownText, nameWithAffix, screenLog, recordingView } from './text.js';
 import { checkLang, DEFAULT_LANG } from './lang.js';
 import { simpleAI, isReviving, lockedTurn } from './simple-ai.js';
 import { monView } from './mon.js';
@@ -21,11 +21,13 @@ import { battleRuleGen } from '../engine/generation.mjs'; // the battle's rule g
 import { commitChoice } from '../ai/commit.js'; // AI state reflects only choices the engine accepted
 import { chooseDouble } from './double.js';
 import { moveTargets } from './targets.js';
+import { switchOpportunity, chooseStyleSwitch, announcedFoe } from '../engine/switch-style.mjs';
+import { slotOwners } from '../engine/owned-slots.mjs';
 
 export function partySlots(battle, names, lang, request, { trapped = false, reviving = false, options } = {}) {
   const side = battle.sides[0];
 
-  const mine = battle.storyRaid?.owners ? i => !side.pokemon[i]?.m?.partner : () => true;
+  const mine = slotOwners(battle) ? i => !side.pokemon[i]?.m?.partner : () => true;
   return request.side.pokemon.flatMap((pokemon, i) => (mine(i) ? [{ pokemon, i }] : [])).map(({ pokemon, i }) => {
 
     const mon = monView(battle, names, pokemon.ident, pokemon.details, pokemon.condition, side.pokemon[i]?.maxhp);
@@ -36,21 +38,21 @@ export function partySlots(battle, names, lang, request, { trapped = false, revi
     if (reviving) { if (!slot.fainted) slot.blocked = text('party-ui-handler.hasEnergy', { pokemonName: mon.name }, lang); }
     else if (slot.fainted) slot.blocked = text('party-ui-handler.noEnergy', { pokemonName: mon.name }, lang);
     else if (trapped && !slot.active) slot.blocked = text('battle.noEscapeSwitch', {}, lang);
-    if (battle.storyRaid?.owners) slot.index = i;
+    if (slotOwners(battle)) slot.index = i;
     return slot;
   });
 }
 
 function partnerParty(battle, names) {
 
-  const raid = !!battle.storyRaid?.owners, side = raid ? battle.sides[0] : battle.sides[0].allySide;
+  const owners = slotOwners(battle), raid = !!owners, side = raid ? battle.sides[0] : battle.sides[0].allySide;
   if (!side?.pokemon.some(p => p.m.partner)) return null;
   const all = side.getRequestData().pokemon.map((pokemon, i) => ({ pokemon, i }));
   const party = list => list.slice(0, 6).map(({ pokemon, i }) => ({
     ...monView(battle, names, pokemon.ident, pokemon.details, pokemon.condition, side.pokemon[i]?.maxhp),
     active: !!pokemon.active, fainted: / fnt$/.test(pokemon.condition) }));
   if (!raid) return { name: side.name, party: party(all) };
-  const pages = [...new Set(battle.storyRaid.owners.filter(Boolean))]
+  const pages = [...new Set(owners.filter(Boolean))]
     .map(name => ({ name, party: party(all.filter(({ i }) => side.pokemon[i]?.m?.partner === name)) })).filter(page => page.party.length);
   return pages.length ? pages : null;
 }
@@ -66,6 +68,10 @@ async function partnerPart(battle, enemyAI, request, i, memo) {
   if (/^move \d+( -?\d+)?$/.test(part)) return part;
   const pokemon = battle.sides[0].active[i], active = request.active?.[i];
   if (!pokemon || pokemon.fainted || !active) return 'pass';
+
+  const switching = battle.storyTitan && /^switch (\d+)$/.exec(part);
+  const replacement = switching && battle.sides[0].pokemon[Number(switching[1]) - 1];
+  if (replacement?.hp && !replacement.fainted && !replacement.isActive && !active.trapped && replacement.m.partner === pokemon.m.partner) return part;
   const slot = active.moves.findIndex(option => !option.disabled && (option.pp ?? 1) > 0);
   const option = active.moves[Math.max(0, slot)];
   const where = moveTargets(battle, pokemon, option.target ?? battle.dex.moves.get(option.id).target);
@@ -217,6 +223,7 @@ export async function snapshotLines(sim, snapshot, { lang = DEFAULT_LANG, names,
 
 export function applyInput({ battle, bag, run }, input) {
   const [who, choice] = input;
+  if (who === 'shift') return chooseStyleSwitch(battle, choice);
   if (who === 'p1') return run.owns(choice) ? run.commit(choice) : bag?.owns(choice) ? bag.commit(choice) : battle.choose('p1', choice);
 
   if ((who === 'p2' || who === 'p4') && hasEnemyItem(choice)) return chooseEnemyParts(battle, choice, who).ok;
@@ -309,7 +316,7 @@ export async function runBattle({ sim, spec, options = {}, view, names, lang = D
 
     const battleOptions = spec.dynamaxShown === true ? { ...options, dynamaxShown: true } : options;
 
-    const gimmicks = specGimmicks(spec, { champions: formatRules(sim, battle.format).champions, gen: battleRuleGen(battle) }); // the generation rule's table too (0.1.0 G2)
+    const gimmicks = specGimmicks(spec, { champions: formatRules(sim, battle.format).champions, gen: battleRuleGen(battle), battle }); // the generation rule's table too (0.1.0 G2)
     const seen = new Set(warnings);
     const warn = kind => {
       if (seen.has(kind)) return;
@@ -329,7 +336,7 @@ export async function runBattle({ sim, spec, options = {}, view, names, lang = D
         return chooseDouble({ battle, view, names, lang, run, bag, gimmicks, switchChoice, moveDeniedText, moveInfo,
           partySlots: (req, extra) => partySlots(battle, names, lang, req, { ...extra, options: battleOptions }),
           partner: () => partnerParty(battle, names),
-          ...(battle.storyRaid?.owners ? { ownerAt: i => battle.storyRaid.owners[i] ?? null, partnerPart: (req, i) => partnerPart(battle, enemyAI, req, i, turnMemo(req)) } : {}) }, request);
+          ...(slotOwners(battle) ? { ownerAt: i => slotOwners(battle)[i] ?? null, partnerPart: (req, i) => partnerPart(battle, enemyAI, req, i, turnMemo(req)) } : {}) }, request);
       }
       if (request.forceSwitch) {
 
@@ -446,6 +453,27 @@ export async function runBattle({ sim, spec, options = {}, view, names, lang = D
       const otherChoices = [];
       for (const id of others) otherChoices.push([id, await enemyAI(battle, id)]);
       if (!playerChoice && !otherChoices.length) throw new Error('Both sides are waiting without an update');
+
+      const foeChoice = battle.storySwitchStyle && otherChoices.find(([id]) => id === 'p2')?.[1];
+      const replacement = typeof foeChoice === 'string' && /^switch (\d+)$/.exec(foeChoice.trim());
+      const foe = replacement && battle.sides[1].pokemon[Number(replacement[1]) - 1];
+      if (foe && switchOpportunity(battle, foe.m.uid)) {
+        asking = true;
+        let slot = null;
+        try {
+          await view.message(ownText('own.switchStyleQuestion', { trainerName: foe.side.name,
+            pokemonName: pokemonName(names, announcedFoe(battle, foe)) }, lang), { hold: 0 });
+          if (await view.confirm()) {
+            const party = partySlots(battle, names, lang, { side: battle.sides[0].getRequestData() }, { options: battleOptions });
+            const chosen = await view.chooseSwitch({ party, forced: false });
+            if (chosen?.kind === 'switch') {
+              switchChoice(chosen, party);
+              slot = chosen.slot;
+            }
+          }
+        } finally { asking = false; }
+        if (!input(['shift', { foe: foe.m.uid, slot }])) throw new Error('Engine rejected the free switch');
+      }
 
       if (playerChoice && !input(['p1', playerChoice])) {
 

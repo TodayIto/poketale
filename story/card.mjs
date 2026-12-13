@@ -48,6 +48,8 @@ export function battleTitle(spec, lang, { level = true, raid = !!spec?.raid } = 
 export const RAID_LOOKS = Object.freeze({
   normal: Object.freeze({ band: '#b8174a', edge: '#78001e', fill: '#fff3f6', ink: '#8c1037' }),
   rare: Object.freeze({ band: '#7440c0', edge: '#45207f', fill: '#f7f2ff', ink: '#4f2a8a' }),
+  // a Tera raid (public PR #85): the crystal's teal
+  tera: Object.freeze({ band: '#1f7f99', edge: '#0f4f61', fill: '#effafd', ink: '#135a6d' }),
 });
 const LOOKS = {
   trainer: ['#d8434d', '#8e2835'],
@@ -327,8 +329,8 @@ const raidStars = spec => (Number.isInteger(spec?.raid) ? spec.raid : 0);
 
 function header(lang, spec, left, right = '', discardKey = null) {
   // a raid from the block: its stars in the chip (its partners make no double)
-  const chip = raidStars(spec) ? `<span class="x-risu-pkb-dbl x-risu-pkb-raid" aria-label="${esc(say(lang, 'card.raidStars', { n: raidStars(spec) }))}">${'★'.repeat(raidStars(spec))}</span>`
-    : spec?.double ? `<span class="x-risu-pkb-dbl">${esc(say(lang, 'card.double'))}</span>` : '';
+  const chip = raidStars(spec) ? `<span class="x-risu-pkb-dbl x-risu-pkb-raid" aria-label="${esc(say(lang, spec.raidKind === 'tera' ? 'card.teraRaidStars' : 'card.raidStars', { n: raidStars(spec) }))}">${'★'.repeat(raidStars(spec))}</span>`
+    : spec?.double ? `<span class="x-risu-pkb-dbl">${esc(say(lang, spec.titan ? 'card.titan' : 'card.double'))}</span>` : '';
   return `<div class="x-risu-pkb-hd"><span class="x-risu-pkb-pb"></span><span class="x-risu-pkb-hdt">${esc(left)}</span>${chip}`
     + (right ? `<span class="x-risu-pkb-hdr">${esc(right)}</span>` : '')
     + (discardKey != null ? btn(discardKey, 'discard', ICON_X, { cls: 'x-risu-pkb-x', label: say(lang, 'card.discardLabel') }) : '') + '</div>';
@@ -428,7 +430,7 @@ export function renderCardTail(view, lang) {
         + `<div class="x-risu-pkb-duo">${btn(key, 'retryno', t('card.cancel'), { cls: 'x-risu-pkb-sec' })}${btn(key, 'retryok', t('card.retry'))}</div></div></div>`
       : '';
 
-  const raidOff = view.raidOff && status !== 'done' ? { text: say(lang, 'card.raidOff'), kind: 'info' } : null;
+  const raidOff = view.raidOff && status !== 'done' ? { text: say(lang, view.spec?.raidKind === 'tera' ? 'card.teraRaidOff' : 'card.raidOff'), kind: 'info' } : null;
   return (act ? `<div class="x-risu-pkb-act">${act}</div>` : '') + note(view.notice ?? (buttons && view.buttonsOff ? { text: buttonsOff(lang), kind: 'error' } : lockedWhy ?? raidOff)) + ask;
 }
 
@@ -471,7 +473,7 @@ export function renderBattleCard(view, lang) {
     info = titleRow(spec, lang) + subRow(spec, lang) + teamBalls(spec);
   } else {
     look = spec.wild ? 'wild' : 'trainer';
-    head = header(lang, spec, band(raidStars(spec) ? 'raid' : look, lang), '', discard);
+    head = header(lang, spec, band(raidStars(spec) ? (spec.raidKind === 'tera' ? 'teraRaid' : 'raid') : look, lang), '', discard);
     face = opponentFace(view, lang);
     info = titleRow(spec, lang) + subRow(spec, lang) + teamBalls(spec);
   }
@@ -479,7 +481,7 @@ export function renderBattleCard(view, lang) {
   const body = `<div class="x-risu-pkb-bd${ally ? ' x-risu-pkb-bdally' : ''}">${face}<div class="x-risu-pkb-info">${info}</div>${ally}`
     + `${tailBox(key, renderCardTail({ ...view, status, errors }, lang))}</div>`;
 
-  return wrapCard(status, look, head + body, key, raidStars(spec) ? ` x-risu-pkb-raid${spec.raidRare ? 'r' : 'n'}` : '');
+  return wrapCard(status, look, head + body, key, raidStars(spec) ? ` x-risu-pkb-raid${spec.raidKind === 'tera' ? 't' : spec.raidRare ? 'r' : 'n'}` : '');
 }
 
 const ONE_LINE = `display:flex;align-items:center;gap:8px;box-sizing:border-box;max-width:470px;margin:6px 0 10px;padding:3px 6px 3px 10px;border-radius:0 7px 7px 0;font-family:${FONT};font-weight:400;font-size:12.5px;line-height:1.5;text-align:left;overflow-wrap:anywhere;`;

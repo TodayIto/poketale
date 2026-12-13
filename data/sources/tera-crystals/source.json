@@ -1,0 +1,31 @@
+{
+  "game": "Scarlet / Violet + The Teal Mask + The Indigo Disk - Tera Raid Battles (the games' own, not distribution raids)",
+  "pkhex": {
+    "repository": "https://github.com/kwsch/PKHeX",
+    "commit": "6c9583883c7551ac74a4b74180cead249d4277b8",
+    "path": "PKHeX.Core/Resources",
+    "license": "GPL-3.0 (PKHeX 저장소) - 우리 AGPL-3.0 와 함께 쓸 수 있음. 게임에서 뽑은 테라 레이드 표만 쓰고 PKHeX 코드는 쓰지 않음 (풀기는 tools/build-tera-crystals.mjs)"
+  },
+  "files": [
+    "slots.csv"
+  ],
+  "sha256": {
+    "slots.csv": "dd86bd03bf27bc8f400a40d49a35df14bd89c5a7e4160a48cc5d639e2d990e4f"
+  },
+  "derived": {
+    "slots.csv": {
+      "from": [
+        "legality/wild/Gen9/encounter_gem_paldea.pkl",
+        "legality/wild/Gen9/encounter_gem_kitakami.pkl",
+        "legality/wild/Gen9/encounter_gem_blueberry.pkl"
+      ],
+      "sha256_of_source": {
+        "legality/wild/Gen9/encounter_gem_paldea.pkl": "b24c54559d8b5d676b8eb77dfbdc36ed82dfd1ad2d3e3125dafdcf048c804552",
+        "legality/wild/Gen9/encounter_gem_kitakami.pkl": "14f376dddd53a02c41e782fb634bff44df50d88253f99924669cec3734e4bc18",
+        "legality/wild/Gen9/encounter_gem_blueberry.pkl": "de925a11509b6db1fd0f40d1102277a2a248ae7beecbd2df0a410edf50ae9b51"
+      },
+      "rule": "0x18 바이트 칸 (PKHeX EncounterTera9 차례) 을 tools/build-tera-crystals.mjs (decodeTera) 로 풀어 칸 값 그대로 CSV 로 - 모든 칸, region 은 파일 이름"
+    }
+  },
+  "normalization": "UTF-8, CRLF normalized to LF before hashing"
+}

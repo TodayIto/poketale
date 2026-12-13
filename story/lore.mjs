@@ -1,3 +1,4 @@
+import { TERA_RAID_FORMAT, TERA_RAID_LINE, TITAN_KIND_LABEL, TITAN_LINE, WILD_TERA_LINE } from './drafts-pr85.mjs';
 import { hashKey } from './blocks.mjs';
 import { hpPercentOf, trainersOf, isEgg, stateFormat, oneOfsOwned } from './state.mjs';
 import { createNamer, STATUS_EN, nicknamed, battleKind, ownLabel } from './ai-names.mjs';
@@ -11,6 +12,7 @@ import { GENS, DEFAULT_GEN } from '../engine/rules.mjs';
 import { engineHas } from '../engine/generation.mjs';
 import { gimmicksFor } from './gimmicks.mjs';
 import { levelIn } from './chat-rules.mjs';
+import { teraCrystalLine } from './drafts-tera-crystal.mjs';
 
 const FOE_LOOK_FORMAT = 'foe partner gender: male|female\nfoe partner look: preschooler|boy|girl|young man|young woman|middle-aged man|middle-aged woman|old man|old woman';
 const LOOK_FORMAT = 'look: preschooler|boy|girl|young man|young woman|middle-aged man|middle-aged woman|old man|old woman';
@@ -48,6 +50,7 @@ class: class
 rank: normal|boss
 place: place
 format: single|double
+lead: Pokémon
 partner: name
 partner pokemon: Species Lv{n} | field value | …
 foe partner: name
@@ -65,7 +68,8 @@ pokemon: Species Lv{n} | field value | …
 - rank: boss for Gym Leaders, Elite Four members, Champions, and other climactic battles; otherwise normal.
 - place: One of: town, plains, grass, tall grass, metropolis, forest, sea, swamp, beach, lake, seabed, mountain, badlands, cave, desert, ice cave, meadow, power plant, volcano, graveyard, dojo, factory, ruins, wasteland, abyss, space, construction site, jungle, fairy cave, temple, slum, snowy forest, island, laboratory.
 - format: double when two Pokémon on each side battle at once, such as a Double Battle or two wild Pokémon appearing together. Leave it out otherwise.
-- partner: The name of a Trainer fighting on {{user}}'s side (a Tag Battle), written like name. One partner pokemon line per Pokémon, up to 6. Against Trainers, give the opposing side at least two Pokémon in total; with only one, the battle opens as a single battle without the partner.
+- lead: The Pokémon {{user}} sends out first in the story, by nickname or species (two, separated by a comma, in a double battle). Leave it out if the story has not named one.
+- partner: The name of a Trainer fighting on {{user}}'s side (a Tag Battle), written like name. One partner pokemon line per Pokémon, up to 6. Against Trainers, give the opposing side at least two Pokémon in total; with only one, the battle opens as a single battle without the partner. Write the partner's Pokémon in sending-out order, the one the partner sends out first in the story on the first line.
 - foe partner: The name of a second Trainer fighting beside the opponent, such as the other of a pair of twins, written like name. One foe partner pokemon line per Pokémon, up to 3.
 ${FOE_LOOK_LINE}
 ${COLOR_LINE}
@@ -116,7 +120,25 @@ export const RAID_VAR = '$pkb_raid';
 const RAID_FORMAT_PART = `{{getvar::${RAID_FORMAT_VAR.slice(1)}}}`;
 const RAID_PART = `{{getvar::${RAID_VAR.slice(1)}}}`;
 
-export const raidTexts = on => ({ raidFormat: on ? `\n${RAID_BLOCK_FORMAT}` : '', raid: on ? `\n${RAID_BLOCK_LINE}` : '' });
+export const PR85_GUIDE = true;
+
+export const raidTexts = on => {
+  const { max, tera, titanBattles013, wildTera013 } = on === true ? { max: true } : on || {};
+  const teraOn = tera && PR85_GUIDE;
+  const formats = [], fields = [];
+  if (max || teraOn) {
+    formats.push(max ? RAID_BLOCK_FORMAT + (teraOn ? ` | ${TERA_RAID_FORMAT}` : '') : `raid: ${TERA_RAID_FORMAT}`);
+    if (max) fields.push(RAID_BLOCK_LINE);
+    if (teraOn) fields.push(TERA_RAID_LINE);
+  }
+  if (titanBattles013) {
+    formats.push('titan: yes');
+    fields.push(TITAN_LINE);
+  }
+  if (wildTera013) fields.push(WILD_TERA_LINE);
+  const lines = list => list.length ? `\n${list.join('\n')}` : '';
+  return { raidFormat: lines(formats), raid: lines(fields) };
+};
 
 export const withRaidVars = (entry, on) => { const texts = raidTexts(on); return entry.split(RAID_FORMAT_PART).join(texts.raidFormat).split(RAID_PART).join(texts.raid); };
 const FORMAT_FORMAT = '\nformat: single|double\n';
@@ -366,17 +388,27 @@ export const WRITTEN_FIELDS = "- tera, dynamax: Only on a Pokémon that uses the
 export const WRITTEN_LINE = " This includes Mega Evolution, Z-Moves, Terastallization and Dynamax: when the story has a Trainer use one, mark that Pokémon (its Mega Stone or Z-Crystal as its item, tera and its type, dynamax, or gigantamax before its species). Ordinary Trainers do not have them.";
 
 export const WRITTEN_EARLY_LINE = " This includes Terastallization and Dynamax: when the story has a Trainer use one, mark that Pokémon (tera and its type, dynamax, or gigantamax before its species). Ordinary Trainers do not have them.";
-const withWrittenFields = entry => entry.replace(/^(- pokemon: .*gender, shiny), tera(, ivs .*)$/m, (_, before, after) =>
-  `${before}${after}\n${WRITTEN_FIELDS}`);
+
+export const WRITTEN_FIELDS_013 = "- tera, dynamax: Only on a Pokémon that uses the gimmick in this battle, one per Trainer for each gimmick; a wild Pokémon may have them too when the story calls for it. tera and its Tera Type (e.g., tera Fire) means it Terastallizes; dynamax, with no value, means it Dynamaxes (e.g., pokemon: Snorlax Lv50 | dynamax); gigantamax before its species means it Gigantamaxes. Leave them off every other Pokémon.";
+
+export const WRITTEN_LINE_013 = " This includes Mega Evolution, Z-Moves, Terastallization and Dynamax: when the story has a Trainer or a wild Pokémon use one, mark that Pokémon (its Mega Stone or Z-Crystal as its item, tera and its type, dynamax, or gigantamax before its species). Ordinary Trainers and ordinary wild Pokémon do not have them.";
+
+export const HELD_MINE_LINE_013 = " {{user}}'s Pokémon holding a Mega Stone or Z-Crystal can use it.";
+export const WRITTEN_EARLY_LINE_013 = " This includes Terastallization and Dynamax: when the story has a Trainer or a wild Pokémon use one, mark that Pokémon (tera and its type, dynamax, or gigantamax before its species). Ordinary Trainers and ordinary wild Pokémon do not have them.";
+
+const withWrittenFields = (entry, all = false) => entry.replace(/^(- pokemon: .*gender, shiny), tera(, ivs .*)$/m, (_, before, after) =>
+  `${before}${after}\n${all ? WRITTEN_FIELDS_013 : WRITTEN_FIELDS}`);
 
 const genLineOf = (gen, rows, normally = false) => (normally ? genLineHeld(gen, rows) : rows ? rowsLines(gen) : genLine(gen));
-export function genLineWritten(gen) {
-  const line = engineHas(gen, 'mega') ? WRITTEN_LINE : WRITTEN_EARLY_LINE;
+export function genLineWritten(gen, all = false, heldMine = false) {
+  const line = engineHas(gen, 'mega') ? (all ? `${WRITTEN_LINE_013}${heldMine ? HELD_MINE_LINE_013 : ''}` : WRITTEN_LINE) : all ? WRITTEN_EARLY_LINE_013 : WRITTEN_EARLY_LINE;
   return gen ? `${GEN_LINE_ROWS_NORMALLY(gen)}${line}` : `-${line}`;
 }
 
 function withGenLine(entry, gen, rows = false, normally = false, written = false) {
-  if (written && rows) return withWrittenFields(entry).replace(FIELDS_END, `\n${genLineWritten(gen)}${FIELDS_END}`);
+
+  const all = written === 'all' || written === 'all+held';
+  if (written && rows) return withWrittenFields(entry, all).replace(FIELDS_END, `\n${genLineWritten(gen, all, written === 'all+held')}${FIELDS_END}`);
   return gen ? entry.replace(FIELDS_END, `\n${genLineOf(gen, rows, normally)}${FIELDS_END}`) : entry;
 }
 
@@ -420,7 +452,7 @@ export const battleBlockPart = (gen, rows = false, other = false, normally = fal
 export const DEN_VAR = '$pkb_den';
 export const denLine = ({ stars, rare }) => `- Today a Max Raid den is glowing nearby (${stars}★, a ${rare ? 'purple' : 'red'} beam of light). Show it only in a response that ends with a Zone Block, as {{user}} heads out into the wild; that Zone Block's card opens the raid, so the den needs no Battle Block of its own. A battle or event already under way comes first.`;
 
-export const denText = den => (den ? denLine(den) : '');
+export const denText = den => (!den ? '' : den.kind === 'tera' ? teraCrystalLine(den) : denLine(den));
 const DEN_PART = `\n{{getvar::${DEN_VAR.slice(1)}}}`;
 
 export const ZONE_LORE = `${ZONE_ENTRY}${DEN_PART}`;
@@ -485,7 +517,7 @@ export function loreEntries(other, rule = MAINLINE_LORE) {
   const game = !!other && rule?.game === true;
   const ranks = !other && rule?.ranks === true;
   const normally = rule?.normally === true;
-  const written = rows && rule?.written === true;
+  const written = rows && rule?.written === true && (rule?.writtenAll !== true || (rule.heldMine === true ? 'all+held' : 'all'));
   const strength = strengthOf(other, rule), plain = sameLines(strength, STRENGTH_DEFAULT[!!other]);
   if (gen === null && dynamax && lang === 'ko' && !tools && plain && !game && !ranks && !written) return other ? LORE_ENTRIES_OTHER : LORE_ENTRIES;
   const key = `${!!other}:${gen}:${dynamax}:${rows}:${lang}:${tools}:${strength.join('\n')}:${game}:${ranks}:${normally ? 'normally' : ''}:${written}`;
@@ -500,9 +532,9 @@ const kindOf = (chat, other) => other ?? (otherBotMark(chat) || kindIn(chat)) ??
 
 const fixedFor = (chat, other, battles, rule) => withOrder(loreEntries(kindOf(chat, other), rule)).filter(e => battles || !e.battle);
 
-const isOurs = entry => typeof entry?.comment === 'string' && entry.comment.startsWith(PREFIX);
-const isTrainer = entry => isOurs(entry) && entry.comment.startsWith(TRAINER_PREFIX);
-const isFixed = entry => isOurs(entry) && !isTrainer(entry);
+export const isBattleLore = entry => typeof entry?.comment === 'string' && entry.comment.startsWith(PREFIX);
+const isTrainer = entry => isBattleLore(entry) && entry.comment.startsWith(TRAINER_PREFIX);
+const isFixed = entry => isBattleLore(entry) && !isTrainer(entry);
 
 export const trainerEntries = chat => (chat?.localLore ?? []).filter(isTrainer);
 
@@ -513,7 +545,7 @@ export function setLore(chat, on, { newId = newUuid, other = botJudged(chat), ba
   const kind = on && kindOf(chat, other);
   const before = chat.localLore ?? [];
   chat.localLore = on ? [...before.filter(entry => !isFixed(entry)), ...fixedFor(chat, kind, battles, rule).map(e => ({ key: '', secondkey: '', insertorder: e.insertorder, comment: e.comment, mode: 'normal',
-    alwaysActive: true, selective: false, useRegex: false, id: newId(), content: e.content }))] : before.filter(entry => !isOurs(entry));
+    alwaysActive: true, selective: false, useRegex: false, id: newId(), content: e.content }))] : before.filter(entry => !isBattleLore(entry));
   // Compatibility-mode marker: entries wrapped in the bot card (story/compat.mjs) are dropped in this chat
   chat.scriptstate ??= {};
   if (on) chat.scriptstate[COMPAT_KEY] = '1';
@@ -529,7 +561,7 @@ const OTHER_KEY = `$${OTHER_BOT_VAR}`;
 const STRENGTH_KEY = `$${STRENGTH_VAR}`;
 const maskedFor = (kind, rule) => strengthMasked({ other: !!kind, level: rule?.level, difficulty: rule?.difficulty, masked: rule?.masked === true });
 const compatOn = chat => chat?.scriptstate?.[COMPAT_KEY] === '1';
-export const hasLore = chat => (chat?.localLore ?? []).some(isOurs);
+export const hasLore = chat => (chat?.localLore ?? []).some(isBattleLore);
 
 export const loreInLine = (chat, on, other = botJudged(chat), battles = true, rule = MAINLINE_LORE) => (on ? loreUpToDate(chat, other, battles, rule)
   : !hasLore(chat) && ![COMPAT_KEY, OTHER_KEY, STRENGTH_KEY, BADGES_VAR, DEN_VAR, RAID_FORMAT_VAR, RAID_VAR, ...Object.values(VARS)].some(name => name in (chat?.scriptstate ?? {})));
@@ -592,7 +624,7 @@ export function breedingLabels(state) {
 export const LEAD_ITEMS = ['cleansetag', 'pureincense'];
 export const leadItemLine = (id, namer) => `${namer.items(id)} held by the lead Pokémon: wild Pokémon appear less often.`;
 
-const KIND_LABEL = { double: ['Double Battle'], tag: ['Tag Battle'] };
+const KIND_LABEL = { double: ['Double Battle'], tag: ['Tag Battle'], titan: [TITAN_KIND_LABEL] };
 
 export const BAG_MONEY = n => `Money: ¥${Number(n).toLocaleString('en-US')}`;
 
@@ -615,7 +647,7 @@ export function varTexts(state, { sim, battle = null, lang = 'ko', en = null, ef
 
       if (battle.stage > 1) party.push(BACK_TO_BACK.defeatedLine(spec, battle.stage));
 
-      if (battle.commands && battle.now) party.push(...battleStatusLines(battle.now, namer, spec), actRules(battle.now, { tools: battle.tools !== false, gimmicks: battle.gimmicks }));
+      if (battle.commands && battle.now) party.push(...battleStatusLines(battle.now, namer, spec), actRules(battle.now, { tools: battle.tools !== false, gimmicks: battle.gimmicks, opponent: battle.opponentGimmicks }));
     }
   }
   (state?.party ?? []).forEach((mon, i) => {
@@ -650,7 +682,7 @@ export function varTexts(state, { sim, battle = null, lang = 'ko', en = null, ef
     bag: [`[Bag | ${[...(Number.isFinite(money) ? [BAG_MONEY(money)] : []), ...(items.length ? items : ['Empty'])].join(' | ')}]`, keyItems ? keyItemsText(state, keyItems.gimmicks, keyItems) : null].filter(Boolean).join('\n'),
     ...(badges ? { badges: badgesText(state, badges.region ?? null, badges.game ?? null, { league: !!badges.league }) } : {}),
     ...(den !== undefined ? { den: denText(den) } : {}),
-    ...(raids !== undefined ? raidTexts(!!raids) : {}),
+    ...(raids !== undefined ? raidTexts(raids && typeof raids === 'object' ? raids : !!raids) : {}),
   };
 }
 

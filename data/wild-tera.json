@@ -1,0 +1,4112 @@
+{
+  "source": {
+    "repository": "kwsch/PKHeX",
+    "commit": "6c9583883c7551ac74a4b74180cead249d4277b8",
+    "resource": "PKHeX.Core/Resources/legality/wild/Gen9/encounter_fixed_paldea.pkl"
+  },
+  "note": "Fixed wild Tera spawns. Locations are valid met-location areas, not exact map coordinates. No spawn percentages are supplied by the source.",
+  "encounters": [
+    {
+      "id": "7f617b05609606db",
+      "species": "arbok",
+      "level": 24,
+      "teraType": "Electric",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "thunderfang",
+        "poisontail",
+        "bite",
+        "leer"
+      ],
+      "locations": [
+        158
+      ]
+    },
+    {
+      "id": "d53cba638b5bae81",
+      "species": "arbok",
+      "level": 67,
+      "teraType": "Electric",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "thunderfang",
+        "poisontail",
+        "bite",
+        "leer"
+      ],
+      "locations": [
+        158
+      ]
+    },
+    {
+      "id": "77e65a6159d831e0",
+      "species": "raichu",
+      "level": 60,
+      "teraType": "Fighting",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "thunderbolt",
+        "surf",
+        "focusblast",
+        "grassknot"
+      ],
+      "locations": [
+        62
+      ]
+    },
+    {
+      "id": "c8d273b7f6241b83",
+      "species": "sandslash",
+      "level": 24,
+      "teraType": "Rock",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "rockslide",
+        "thief",
+        "bulldoze",
+        "swift"
+      ],
+      "locations": [
+        140,
+        142,
+        144
+      ]
+    },
+    {
+      "id": "9b19609608bc534c",
+      "species": "sandslash",
+      "level": 68,
+      "teraType": "Rock",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "rockslide",
+        "thief",
+        "bulldoze",
+        "swift"
+      ],
+      "locations": [
+        140,
+        142,
+        144
+      ]
+    },
+    {
+      "id": "21e803215d0df33a",
+      "species": "vulpix",
+      "level": 18,
+      "teraType": "Fairy",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "hypnosis",
+        "babydolleyes",
+        "incinerate",
+        "quickattack"
+      ],
+      "locations": [
+        140,
+        158
+      ]
+    },
+    {
+      "id": "f922dcd42608e52c",
+      "species": "vulpix",
+      "level": 62,
+      "teraType": "Fairy",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "hypnosis",
+        "babydolleyes",
+        "incinerate",
+        "quickattack"
+      ],
+      "locations": [
+        140,
+        158
+      ]
+    },
+    {
+      "id": "86df5f17d027c1b8",
+      "species": "jigglypuff",
+      "level": 14,
+      "teraType": "Water",
+      "perfect": 2,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "waterpulse",
+        "sing",
+        "disarmingvoice",
+        "round"
+      ],
+      "locations": [
+        20
+      ]
+    },
+    {
+      "id": "ad110e499bf42058",
+      "species": "venonat",
+      "level": 60,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        174
+      ]
+    },
+    {
+      "id": "13a43a4e162e51ac",
+      "species": "venonat",
+      "level": 78,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        176
+      ]
+    },
+    {
+      "id": "e8e7158b6bd25258",
+      "species": "diglett",
+      "level": 17,
+      "teraType": "Rock",
+      "perfect": 2,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "bulldoze",
+        "astonish",
+        "sandattack",
+        "rocktomb"
+      ],
+      "locations": [
+        12
+      ]
+    },
+    {
+      "id": "d1ceaab13f0e35df",
+      "species": "meowth",
+      "level": 15,
+      "teraType": "Flying",
+      "perfect": 2,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "aerialace",
+        "scratch",
+        "growl",
+        "furyswipes"
+      ],
+      "locations": [
+        12
+      ]
+    },
+    {
+      "id": "5d2269922308e665",
+      "species": "golduck",
+      "level": 33,
+      "teraType": "Psychic",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "psyshock",
+        "waterpulse",
+        "hypnosis",
+        "confuseray"
+      ],
+      "locations": [
+        14,
+        16
+      ]
+    },
+    {
+      "id": "44f776c719fc8822",
+      "species": "primeape",
+      "level": 50,
+      "teraType": "Poison",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "poisonjab",
+        "ragefist",
+        "brickbreak",
+        "encore"
+      ],
+      "locations": [
+        38
+      ]
+    },
+    {
+      "id": "ed2d88b3a90ea242",
+      "species": "growlithe",
+      "level": 24,
+      "teraType": "Ground",
+      "perfect": 2,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "dig",
+        "covet",
+        "firefang",
+        "agility"
+      ],
+      "locations": [
+        36
+      ]
+    },
+    {
+      "id": "417e364956d0e06d",
+      "species": "poliwhirl",
+      "level": 25,
+      "teraType": "Fighting",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "liquidation",
+        "brickbreak",
+        "hypnosis",
+        "raindance"
+      ],
+      "locations": [
+        158
+      ]
+    },
+    {
+      "id": "def669fda1bbacbc",
+      "species": "poliwhirl",
+      "level": 68,
+      "teraType": "Fighting",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "liquidation",
+        "brickbreak",
+        "hypnosis",
+        "raindance"
+      ],
+      "locations": [
+        158
+      ]
+    },
+    {
+      "id": "44f5f3f0ccfc4a1e",
+      "species": "geodude",
+      "level": 20,
+      "teraType": "Fighting",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "smackdown",
+        "dynamicpunch",
+        "defensecurl",
+        "rollout"
+      ],
+      "locations": [
+        144,
+        148
+      ]
+    },
+    {
+      "id": "e36364d36026d266",
+      "species": "geodude",
+      "level": 64,
+      "teraType": "Fighting",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "smackdown",
+        "dynamicpunch",
+        "defensecurl",
+        "rollout"
+      ],
+      "locations": [
+        144,
+        148
+      ]
+    },
+    {
+      "id": "f7af138227d2cb30",
+      "species": "graveleralola",
+      "level": 65,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        178,
+        192
+      ]
+    },
+    {
+      "id": "189eb64a9ce3e5ff",
+      "species": "slowbro",
+      "level": 55,
+      "teraType": "Grass",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "grassknot",
+        "psychic",
+        "surf",
+        "slackoff"
+      ],
+      "locations": [
+        40
+      ]
+    },
+    {
+      "id": "8a998c4e2f715152",
+      "species": "magneton",
+      "level": 71,
+      "teraType": "Grass",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        178
+      ]
+    },
+    {
+      "id": "1c12766ddb1df69c",
+      "species": "dodrio",
+      "level": 75,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [],
+      "locations": [
+        174
+      ]
+    },
+    {
+      "id": "0fd226370f8adab9",
+      "species": "dewgong",
+      "level": 74,
+      "teraType": "Fairy",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        176,
+        180
+      ]
+    },
+    {
+      "id": "cba57b60281e45f6",
+      "species": "dewgong",
+      "level": 75,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [],
+      "locations": [
+        180
+      ]
+    },
+    {
+      "id": "451c4604366bb64d",
+      "species": "mukalola",
+      "level": 75,
+      "teraType": "Fire",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        176
+      ]
+    },
+    {
+      "id": "74347aadd069e524",
+      "species": "exeggcute",
+      "level": 60,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        176
+      ]
+    },
+    {
+      "id": "54257374596579b3",
+      "species": "exeggcute",
+      "level": 64,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        174
+      ]
+    },
+    {
+      "id": "89f08b3219bec2e4",
+      "species": "rhyhorn",
+      "level": 60,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        174
+      ]
+    },
+    {
+      "id": "6b4285bdef1af367",
+      "species": "rhydon",
+      "level": 71,
+      "teraType": "Water",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        178
+      ]
+    },
+    {
+      "id": "98d961ed670de22d",
+      "species": "seadra",
+      "level": 50,
+      "teraType": "Dragon",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        176
+      ]
+    },
+    {
+      "id": "9c4c215aac977bdb",
+      "species": "seadra",
+      "level": 65,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        176
+      ]
+    },
+    {
+      "id": "57a08192bb803d48",
+      "species": "scyther",
+      "level": 22,
+      "teraType": "Normal",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "doublehit",
+        "wingattack",
+        "furycutter",
+        "leer"
+      ],
+      "locations": [
+        12,
+        14
+      ]
+    },
+    {
+      "id": "3c52534cc7cbf04b",
+      "species": "scyther",
+      "level": 62,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        174
+      ]
+    },
+    {
+      "id": "46b43e3879764f43",
+      "species": "electabuzz",
+      "level": 75,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [],
+      "locations": [
+        178
+      ]
+    },
+    {
+      "id": "d64f304845b14d55",
+      "species": "magmar",
+      "level": 60,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        174
+      ]
+    },
+    {
+      "id": "201562c72c0ac9fc",
+      "species": "magmar",
+      "level": 66,
+      "teraType": "Electric",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        174,
+        184
+      ]
+    },
+    {
+      "id": "41d5d572a971ecb0",
+      "species": "tauros",
+      "level": 58,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        174
+      ]
+    },
+    {
+      "id": "eb200584a8830775",
+      "species": "tauros",
+      "level": 68,
+      "teraType": "Fighting",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        174
+      ]
+    },
+    {
+      "id": "f6ccac3107d4b677",
+      "species": "taurospaldeacombat",
+      "level": 32,
+      "teraType": "Electric",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "wildcharge",
+        "zenheadbutt",
+        "scaryface",
+        "rest"
+      ],
+      "locations": [
+        34,
+        36
+      ]
+    },
+    {
+      "id": "59233714412376af",
+      "species": "gyarados",
+      "level": 55,
+      "teraType": "Dragon",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "outrage",
+        "dragondance",
+        "icefang",
+        "waterfall"
+      ],
+      "locations": [
+        26,
+        40
+      ]
+    },
+    {
+      "id": "d85ef97919ae10bd",
+      "species": "lapras",
+      "level": 75,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [],
+      "locations": [
+        180
+      ]
+    },
+    {
+      "id": "df8b8616651c3871",
+      "species": "lapras",
+      "level": 77,
+      "teraType": "Bug",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        180
+      ]
+    },
+    {
+      "id": "c82e8a8f4e9abcfa",
+      "species": "vaporeon",
+      "level": 50,
+      "teraType": "Water",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "surf",
+        "icebeam",
+        "wish",
+        "curse"
+      ],
+      "locations": [
+        40
+      ]
+    },
+    {
+      "id": "dc2fe8a7f07989fe",
+      "species": "jolteon",
+      "level": 50,
+      "teraType": "Electric",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "thunderbolt",
+        "yawn",
+        "faketears",
+        "shadowball"
+      ],
+      "locations": [
+        22
+      ]
+    },
+    {
+      "id": "934f1f4d2030b63c",
+      "species": "flareon",
+      "level": 50,
+      "teraType": "Fire",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "flareblitz",
+        "bite",
+        "doublekick",
+        "curse"
+      ],
+      "locations": [
+        18
+      ]
+    },
+    {
+      "id": "03a7381e22a933c0",
+      "species": "porygon",
+      "level": 60,
+      "teraType": "Electric",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        178,
+        192
+      ]
+    },
+    {
+      "id": "80414d2e8eb44830",
+      "species": "porygon",
+      "level": 70,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        180
+      ]
+    },
+    {
+      "id": "50b66359105a7e07",
+      "species": "dragonair",
+      "level": 54,
+      "teraType": "Electric",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "thunder",
+        "raindance",
+        "dragonpulse",
+        "surf"
+      ],
+      "locations": [
+        22,
+        58
+      ]
+    },
+    {
+      "id": "b90e6c6bae9a2ed9",
+      "species": "dragonite",
+      "level": 75,
+      "teraType": "Steel",
+      "perfect": 4,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "ironhead",
+        "dragondance",
+        "aerialace",
+        "earthquake"
+      ],
+      "locations": [
+        48
+      ]
+    },
+    {
+      "id": "2a594a7fc227ac96",
+      "species": "lanturn",
+      "level": 75,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [],
+      "locations": [
+        176
+      ]
+    },
+    {
+      "id": "80c9966873625a30",
+      "species": "azumarill",
+      "level": 55,
+      "teraType": "Fairy",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "playrough",
+        "aquajet",
+        "liquidation",
+        "sing"
+      ],
+      "locations": [
+        40
+      ]
+    },
+    {
+      "id": "ef9768b0bdbb6a77",
+      "species": "yanma",
+      "level": 24,
+      "teraType": "Psychic",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "psychic",
+        "aircutter",
+        "detect",
+        "uproar"
+      ],
+      "locations": [
+        156
+      ]
+    },
+    {
+      "id": "e6f2864413a60f8c",
+      "species": "yanma",
+      "level": 66,
+      "teraType": "Psychic",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "psychic",
+        "aircutter",
+        "detect",
+        "uproar"
+      ],
+      "locations": [
+        156
+      ]
+    },
+    {
+      "id": "4dbaa9a91896be4c",
+      "species": "quagsire",
+      "level": 50,
+      "teraType": "Poison",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "acidspray",
+        "surf",
+        "earthpower",
+        "ancientpower"
+      ],
+      "locations": [
+        164,
+        166
+      ]
+    },
+    {
+      "id": "0c319e7be89e4ba0",
+      "species": "quagsire",
+      "level": 71,
+      "teraType": "Poison",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "acidspray",
+        "surf",
+        "earthpower",
+        "ancientpower"
+      ],
+      "locations": [
+        164,
+        166
+      ]
+    },
+    {
+      "id": "93136f61dccf62f6",
+      "species": "espeon",
+      "level": 50,
+      "teraType": "Psychic",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "psychic",
+        "calmmind",
+        "shadowball",
+        "morningsun"
+      ],
+      "locations": [
+        32
+      ]
+    },
+    {
+      "id": "28485cc5ecd4c6b2",
+      "species": "umbreon",
+      "level": 50,
+      "teraType": "Dark",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "darkpulse",
+        "foulplay",
+        "curse",
+        "yawn"
+      ],
+      "locations": [
+        16,
+        67,
+        96
+      ]
+    },
+    {
+      "id": "f0663569b737fdb6",
+      "species": "girafarig",
+      "level": 65,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        178
+      ]
+    },
+    {
+      "id": "d1aed6037466c380",
+      "species": "dunsparce",
+      "level": 16,
+      "teraType": "Poison",
+      "perfect": 2,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "poisontail",
+        "screech",
+        "flail",
+        "glare"
+      ],
+      "locations": [
+        20
+      ]
+    },
+    {
+      "id": "7c9e0ea25f5b8f17",
+      "species": "granbull",
+      "level": 77,
+      "teraType": "Normal",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        176,
+        194
+      ]
+    },
+    {
+      "id": "0abb4af99ce8a0f4",
+      "species": "sneasel",
+      "level": 41,
+      "teraType": "Fighting",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "brickbreak",
+        "iceshard",
+        "honeclaws",
+        "icywind"
+      ],
+      "locations": [
+        38,
+        50,
+        69
+      ]
+    },
+    {
+      "id": "62be30d97249e3f8",
+      "species": "ursaring",
+      "level": 44,
+      "teraType": "Flying",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "aerialace",
+        "bodyslam",
+        "charm",
+        "crosschop"
+      ],
+      "locations": [
+        28,
+        38,
+        50,
+        69
+      ]
+    },
+    {
+      "id": "3adae334da7e5c20",
+      "species": "slugma",
+      "level": 28,
+      "teraType": "Rock",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "ancientpower",
+        "incinerate",
+        "acidarmor",
+        "smokescreen"
+      ],
+      "locations": [
+        144,
+        158,
+        168
+      ]
+    },
+    {
+      "id": "e9f5a29a78d39cb7",
+      "species": "slugma",
+      "level": 69,
+      "teraType": "Rock",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "ancientpower",
+        "incinerate",
+        "acidarmor",
+        "smokescreen"
+      ],
+      "locations": [
+        144,
+        158,
+        168
+      ]
+    },
+    {
+      "id": "a47b125f9b35269f",
+      "species": "skarmory",
+      "level": 75,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [],
+      "locations": [
+        178,
+        192
+      ]
+    },
+    {
+      "id": "fc6bc8739aabaab4",
+      "species": "houndoom",
+      "level": 42,
+      "teraType": "Ghost",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "shadowball",
+        "suckerpunch",
+        "destinybond",
+        "flamethrower"
+      ],
+      "locations": [
+        16,
+        67
+      ]
+    },
+    {
+      "id": "91f65a3c0ccc2cef",
+      "species": "smeargle",
+      "level": 65,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        174
+      ]
+    },
+    {
+      "id": "2b791e16a937cbbb",
+      "species": "hitmontop",
+      "level": 65,
+      "teraType": "Ice",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        178
+      ]
+    },
+    {
+      "id": "822d0b3226b2df49",
+      "species": "kirlia",
+      "level": 28,
+      "teraType": "Fire",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "mysticalfire",
+        "psybeam",
+        "doubleteam",
+        "drainingkiss"
+      ],
+      "locations": [
+        32
+      ]
+    },
+    {
+      "id": "14c70f055e5054e1",
+      "species": "breloom",
+      "level": 30,
+      "teraType": "Rock",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "rocktomb",
+        "machpunch",
+        "bulletseed",
+        "spore"
+      ],
+      "locations": [
+        28
+      ]
+    },
+    {
+      "id": "1ae03c4d6fb1ee58",
+      "species": "vigoroth",
+      "level": 65,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        176
+      ]
+    },
+    {
+      "id": "5d62cc9cd8a1b915",
+      "species": "slaking",
+      "level": 55,
+      "teraType": "Ghost",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "shadowclaw",
+        "suckerpunch",
+        "gigaimpact",
+        "yawn"
+      ],
+      "locations": [
+        46,
+        48
+      ]
+    },
+    {
+      "id": "c1eb0b8627c0c8c4",
+      "species": "nosepass",
+      "level": 28,
+      "teraType": "Electric",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "spark",
+        "thunderwave",
+        "harden",
+        "powergem"
+      ],
+      "locations": [
+        162
+      ]
+    },
+    {
+      "id": "696dbb4917e7233b",
+      "species": "nosepass",
+      "level": 71,
+      "teraType": "Electric",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "spark",
+        "thunderwave",
+        "harden",
+        "powergem"
+      ],
+      "locations": [
+        162
+      ]
+    },
+    {
+      "id": "756e737cccaf1e93",
+      "species": "torkoal",
+      "level": 28,
+      "teraType": "Normal",
+      "perfect": 2,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "bodyslam",
+        "fissure",
+        "yawn",
+        "heatwave"
+      ],
+      "locations": [
+        22
+      ]
+    },
+    {
+      "id": "8d7dbb0b3bd2cbbd",
+      "species": "torkoal",
+      "level": 68,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        176,
+        194
+      ]
+    },
+    {
+      "id": "b5ee2536b2f53aa3",
+      "species": "vibrava",
+      "level": 62,
+      "teraType": "Steel",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        174
+      ]
+    },
+    {
+      "id": "ac69928da5675f82",
+      "species": "flygon",
+      "level": 75,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [],
+      "locations": [
+        174
+      ]
+    },
+    {
+      "id": "9ff62778afead435",
+      "species": "altaria",
+      "level": 50,
+      "teraType": "Fairy",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "playrough",
+        "dragonrush",
+        "sing",
+        "cottonguard"
+      ],
+      "locations": [
+        22,
+        26,
+        28,
+        124
+      ]
+    },
+    {
+      "id": "7f3c1ebe28f2b558",
+      "species": "altaria",
+      "level": 70,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        178
+      ]
+    },
+    {
+      "id": "5355b6640e88cafa",
+      "species": "zangoose",
+      "level": 75,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [],
+      "locations": [
+        176,
+        194
+      ]
+    },
+    {
+      "id": "58e85efe7287d17c",
+      "species": "seviper",
+      "level": 69,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        176,
+        194
+      ]
+    },
+    {
+      "id": "899b66a2eb8caace",
+      "species": "dusclops",
+      "level": 53,
+      "teraType": "Ice",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "shadowball",
+        "darkpulse",
+        "icepunch",
+        "shadowsneak"
+      ],
+      "locations": [
+        158,
+        164,
+        166
+      ]
+    },
+    {
+      "id": "9b08db75195d2eff",
+      "species": "dusclops",
+      "level": 74,
+      "teraType": "Ice",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "shadowball",
+        "darkpulse",
+        "icepunch",
+        "shadowsneak"
+      ],
+      "locations": [
+        158,
+        164,
+        166
+      ]
+    },
+    {
+      "id": "5363a07a6994cac9",
+      "species": "beldum",
+      "level": 55,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        180
+      ]
+    },
+    {
+      "id": "8777ace058261b57",
+      "species": "metang",
+      "level": 64,
+      "teraType": "Ghost",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        180
+      ]
+    },
+    {
+      "id": "0c98855d81b9b30e",
+      "species": "shinx",
+      "level": 14,
+      "teraType": "Ice",
+      "perfect": 2,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "icefang",
+        "spark",
+        "charge",
+        "thunderwave"
+      ],
+      "locations": [
+        18
+      ]
+    },
+    {
+      "id": "f7d6aab25a1611a8",
+      "species": "buizel",
+      "level": 21,
+      "teraType": "Ice",
+      "perfect": 2,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "icywind",
+        "waterpulse",
+        "swift",
+        "bite"
+      ],
+      "locations": [
+        22
+      ]
+    },
+    {
+      "id": "14f3c7296bd86ff7",
+      "species": "garchomp",
+      "level": 65,
+      "teraType": "Water",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "liquidation",
+        "earthquake",
+        "outrage",
+        "rocktomb"
+      ],
+      "locations": [
+        26
+      ]
+    },
+    {
+      "id": "6a195e91779e3f34",
+      "species": "munchlax",
+      "level": 20,
+      "teraType": "Ghost",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "bulldoze",
+        "bodyslam",
+        "curse",
+        "bite"
+      ],
+      "locations": [
+        132,
+        136,
+        156,
+        158
+      ]
+    },
+    {
+      "id": "f071829049fdf362",
+      "species": "munchlax",
+      "level": 65,
+      "teraType": "Ghost",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "bulldoze",
+        "bodyslam",
+        "curse",
+        "bite"
+      ],
+      "locations": [
+        132,
+        136,
+        156,
+        158
+      ]
+    },
+    {
+      "id": "8523f0cdf870922f",
+      "species": "lucario",
+      "level": 75,
+      "teraType": "Ice",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "icepunch",
+        "closecombat",
+        "meteormash",
+        "bulletpunch"
+      ],
+      "locations": [
+        38,
+        69
+      ]
+    },
+    {
+      "id": "42c2e8adbd76e47e",
+      "species": "abomasnow",
+      "level": 68,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        180
+      ]
+    },
+    {
+      "id": "e1dce497c3fd3122",
+      "species": "abomasnow",
+      "level": 69,
+      "teraType": "Water",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        180
+      ]
+    },
+    {
+      "id": "7fbf55021c78a47f",
+      "species": "magnezone",
+      "level": 77,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        178
+      ]
+    },
+    {
+      "id": "e59e60f51738ad65",
+      "species": "leafeon",
+      "level": 50,
+      "teraType": "Grass",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "leafblade",
+        "aerialace",
+        "yawn",
+        "wish"
+      ],
+      "locations": [
+        14
+      ]
+    },
+    {
+      "id": "1e8ec85cbc263c21",
+      "species": "glaceon",
+      "level": 50,
+      "teraType": "Ice",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "icebeam",
+        "snowscape",
+        "curse",
+        "calmmind"
+      ],
+      "locations": [
+        38,
+        46
+      ]
+    },
+    {
+      "id": "21524ca93c83f0be",
+      "species": "froslass",
+      "level": 45,
+      "teraType": "Ghost",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "shadowball",
+        "icebeam",
+        "iceshard",
+        "weatherball"
+      ],
+      "locations": [
+        38,
+        69
+      ]
+    },
+    {
+      "id": "a9c2f4dfe7c9d80a",
+      "species": "rotom",
+      "level": 65,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        176,
+        194
+      ]
+    },
+    {
+      "id": "0958e137f885c3bd",
+      "species": "zebstrika",
+      "level": 55,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        174
+      ]
+    },
+    {
+      "id": "0af8f1e92c977db9",
+      "species": "drilbur",
+      "level": 71,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        174
+      ]
+    },
+    {
+      "id": "c2fe235a4f8fd196",
+      "species": "gurdurr",
+      "level": 28,
+      "teraType": "Dark",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "knockoff",
+        "rockslide",
+        "lowkick",
+        "focusenergy"
+      ],
+      "locations": [
+        156,
+        158
+      ]
+    },
+    {
+      "id": "7e25be3dac0e4a9a",
+      "species": "gurdurr",
+      "level": 66,
+      "teraType": "Dark",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "knockoff",
+        "rockslide",
+        "lowkick",
+        "focusenergy"
+      ],
+      "locations": [
+        156,
+        158
+      ]
+    },
+    {
+      "id": "9edf84f623c8d35d",
+      "species": "krookodile",
+      "level": 75,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [],
+      "locations": [
+        174
+      ]
+    },
+    {
+      "id": "ac147fe790569a48",
+      "species": "scrafty",
+      "level": 65,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        178,
+        192
+      ]
+    },
+    {
+      "id": "b805cad1612dc107",
+      "species": "cinccino",
+      "level": 77,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        178
+      ]
+    },
+    {
+      "id": "d5873f066f3d2896",
+      "species": "reuniclus",
+      "level": 72,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        180
+      ]
+    },
+    {
+      "id": "5506619657b2f228",
+      "species": "reuniclus",
+      "level": 75,
+      "teraType": "Fairy",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        180
+      ]
+    },
+    {
+      "id": "b770d9b02085d164",
+      "species": "swanna",
+      "level": 41,
+      "teraType": "Ice",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "airslash",
+        "icywind",
+        "waterpulse",
+        "disarmingvoice"
+      ],
+      "locations": [
+        158,
+        164
+      ]
+    },
+    {
+      "id": "859c60bf48a1eadf",
+      "species": "swanna",
+      "level": 74,
+      "teraType": "Ice",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "airslash",
+        "icywind",
+        "waterpulse",
+        "disarmingvoice"
+      ],
+      "locations": [
+        158,
+        164
+      ]
+    },
+    {
+      "id": "29907bdd3e31e26e",
+      "species": "alomomola",
+      "level": 64,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        176
+      ]
+    },
+    {
+      "id": "b8a289afc5c5c188",
+      "species": "eelektross",
+      "level": 65,
+      "teraType": "Dragon",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "dragonclaw",
+        "discharge",
+        "eerieimpulse",
+        "electricterrain"
+      ],
+      "locations": [
+        62
+      ]
+    },
+    {
+      "id": "aac5e5498d4c716e",
+      "species": "eelektross",
+      "level": 77,
+      "teraType": "Steel",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        178,
+        192
+      ]
+    },
+    {
+      "id": "4a96b21e05ee9a0a",
+      "species": "lampent",
+      "level": 45,
+      "teraType": "Grass",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "energyball",
+        "nightshade",
+        "heatwave",
+        "poltergeist"
+      ],
+      "locations": [
+        144,
+        168
+      ]
+    },
+    {
+      "id": "d17216cab47f46ec",
+      "species": "lampent",
+      "level": 86,
+      "teraType": "Grass",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "energyball",
+        "nightshade",
+        "heatwave",
+        "poltergeist"
+      ],
+      "locations": [
+        144,
+        168
+      ]
+    },
+    {
+      "id": "5c388450f8f3e68b",
+      "species": "axew",
+      "level": 36,
+      "teraType": "Ground",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "bulldoze",
+        "dragonclaw",
+        "firstimpression",
+        "nightslash"
+      ],
+      "locations": [
+        22,
+        50
+      ]
+    },
+    {
+      "id": "d49318a260d2a863",
+      "species": "haxorus",
+      "level": 75,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [],
+      "locations": [
+        178
+      ]
+    },
+    {
+      "id": "214011a04ccc3ab3",
+      "species": "beartic",
+      "level": 77,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        180
+      ]
+    },
+    {
+      "id": "a18403a9c51170aa",
+      "species": "golurk",
+      "level": 75,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [
+        "hammerarm",
+        "megapunch",
+        "earthquake",
+        "dynamicpunch"
+      ],
+      "locations": [
+        178,
+        192
+      ]
+    },
+    {
+      "id": "1650820edfe81318",
+      "species": "golurk",
+      "level": 77,
+      "teraType": "Flying",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [
+        "hammerarm",
+        "megapunch",
+        "earthquake",
+        "dynamicpunch"
+      ],
+      "locations": [
+        178
+      ]
+    },
+    {
+      "id": "90368bb0a40e0b9a",
+      "species": "braviary",
+      "level": 68,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        174
+      ]
+    },
+    {
+      "id": "7b782beaf08a36ab",
+      "species": "vullaby",
+      "level": 30,
+      "teraType": "Poison",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "toxic",
+        "pluck",
+        "darkpulse",
+        "attract"
+      ],
+      "locations": [
+        160
+      ]
+    },
+    {
+      "id": "c1ce2faa0a27760f",
+      "species": "vullaby",
+      "level": 68,
+      "teraType": "Poison",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "toxic",
+        "pluck",
+        "darkpulse",
+        "attract"
+      ],
+      "locations": [
+        160
+      ]
+    },
+    {
+      "id": "42fc99c5a69e41b7",
+      "species": "fletchling",
+      "level": 15,
+      "teraType": "Fire",
+      "perfect": 2,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "flamecharge",
+        "quickattack",
+        "peck",
+        "flail"
+      ],
+      "locations": [
+        12
+      ]
+    },
+    {
+      "id": "a8f634902dab7a77",
+      "species": "talonflame",
+      "level": 70,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        176,
+        194
+      ]
+    },
+    {
+      "id": "3e9e608a1c7b705f",
+      "species": "pyroar",
+      "level": 36,
+      "teraType": "Dark",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "snarl",
+        "hypervoice",
+        "yawn",
+        "firespin"
+      ],
+      "locations": [
+        32
+      ]
+    },
+    {
+      "id": "d25f8bca61be4ef2",
+      "species": "pyroar",
+      "level": 66,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        174
+      ]
+    },
+    {
+      "id": "7281d45ca812d4e8",
+      "species": "floette",
+      "level": 22,
+      "teraType": "Grass",
+      "perfect": 2,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "magicalleaf",
+        "fairywind",
+        "grassyterrain",
+        "wish"
+      ],
+      "locations": [
+        34
+      ]
+    },
+    {
+      "id": "31026081a2ac6938",
+      "species": "malamar",
+      "level": 55,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        178
+      ]
+    },
+    {
+      "id": "d88e46594f295f20",
+      "species": "malamar",
+      "level": 77,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        176
+      ]
+    },
+    {
+      "id": "22f26639e5307a45",
+      "species": "sylveon",
+      "level": 50,
+      "teraType": "Fairy",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "moonblast",
+        "calmmind",
+        "yawn",
+        "shadowball"
+      ],
+      "locations": [
+        44
+      ]
+    },
+    {
+      "id": "64854491e454a406",
+      "species": "hawlucha",
+      "level": 41,
+      "teraType": "Bug",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "xscissor",
+        "flyingpress",
+        "quickguard",
+        "crosschop"
+      ],
+      "locations": [
+        16
+      ]
+    },
+    {
+      "id": "1f6256fe2993612f",
+      "species": "sliggoo",
+      "level": 30,
+      "teraType": "Poison",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "sludgebomb",
+        "dragonbreath",
+        "waterpulse",
+        "raindance"
+      ],
+      "locations": [
+        14
+      ]
+    },
+    {
+      "id": "6ba54059bccc0612",
+      "species": "trevenant",
+      "level": 54,
+      "teraType": "Normal",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "woodhammer",
+        "shadowclaw",
+        "trailblaze",
+        "facade"
+      ],
+      "locations": [
+        164,
+        166
+      ]
+    },
+    {
+      "id": "ffd5e1f907ca0934",
+      "species": "trevenant",
+      "level": 75,
+      "teraType": "Normal",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "woodhammer",
+        "shadowclaw",
+        "trailblaze",
+        "facade"
+      ],
+      "locations": [
+        164,
+        166
+      ]
+    },
+    {
+      "id": "b3d1aff3e28ee208",
+      "species": "avalugg",
+      "level": 45,
+      "teraType": "Rock",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "rockslide",
+        "avalanche",
+        "snowscape",
+        "auroraveil"
+      ],
+      "locations": [
+        38
+      ]
+    },
+    {
+      "id": "14609f669b5fb216",
+      "species": "trumbeak",
+      "level": 58,
+      "teraType": "Grass",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        176
+      ]
+    },
+    {
+      "id": "c908659cf299d262",
+      "species": "vikavolt",
+      "level": 41,
+      "teraType": "Grass",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "zapcannon",
+        "energyball",
+        "bugbuzz",
+        "charge"
+      ],
+      "locations": [
+        164,
+        166
+      ]
+    },
+    {
+      "id": "6f1f3b400cbbe924",
+      "species": "vikavolt",
+      "level": 74,
+      "teraType": "Grass",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "zapcannon",
+        "energyball",
+        "bugbuzz",
+        "charge"
+      ],
+      "locations": [
+        164,
+        166
+      ]
+    },
+    {
+      "id": "76721008542ec958",
+      "species": "rockruffdusk",
+      "level": 25,
+      "teraType": "Psychic",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "zenheadbutt",
+        "rocktomb",
+        "bite",
+        "tackle"
+      ],
+      "locations": [
+        22,
+        28
+      ]
+    },
+    {
+      "id": "a7d63b457b0dd81b",
+      "species": "toxapex",
+      "level": 37,
+      "teraType": "Normal",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "bodyslam",
+        "liquidation",
+        "haze",
+        "recover"
+      ],
+      "locations": [
+        34,
+        60
+      ]
+    },
+    {
+      "id": "fbba4c732cb37c6c",
+      "species": "araquanid",
+      "level": 75,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [],
+      "locations": [
+        176
+      ]
+    },
+    {
+      "id": "547c74c8f0315002",
+      "species": "salandit",
+      "level": 27,
+      "teraType": "Dragon",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "dragonclaw",
+        "fakeout",
+        "nastyplot",
+        "incinerate"
+      ],
+      "locations": [
+        34
+      ]
+    },
+    {
+      "id": "2bf96f1574acc3ee",
+      "species": "tsareena",
+      "level": 65,
+      "teraType": "Psychic",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "zenheadbutt",
+        "tropkick",
+        "stomp",
+        "synthesis"
+      ],
+      "locations": [
+        40,
+        109
+      ]
+    },
+    {
+      "id": "c62682e51dd129d4",
+      "species": "comfey",
+      "level": 60,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        176
+      ]
+    },
+    {
+      "id": "4b98d0cefd23c869",
+      "species": "sandygast",
+      "level": 30,
+      "teraType": "Grass",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "gigadrain",
+        "hypnosis",
+        "curse",
+        "destinybond"
+      ],
+      "locations": [
+        24,
+        26
+      ]
+    },
+    {
+      "id": "d71bfbcf9e6af73b",
+      "species": "minior",
+      "level": 55,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        178
+      ]
+    },
+    {
+      "id": "8fbca9fac5055ddc",
+      "species": "minior",
+      "level": 77,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        180
+      ]
+    },
+    {
+      "id": "938d0ed388b84df4",
+      "species": "minioryellow",
+      "level": 55,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        178
+      ]
+    },
+    {
+      "id": "e998c09973456419",
+      "species": "miniorblue",
+      "level": 77,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        180
+      ]
+    },
+    {
+      "id": "1a8d9404d5a46c5a",
+      "species": "miniorindigo",
+      "level": 77,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        180
+      ]
+    },
+    {
+      "id": "268e15d5cd6e798e",
+      "species": "miniorviolet",
+      "level": 77,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        180
+      ]
+    },
+    {
+      "id": "751f93bd7e51398f",
+      "species": "mimikyu",
+      "level": 65,
+      "teraType": "Fairy",
+      "perfect": 4,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "playrough",
+        "shadowsneak",
+        "willowisp",
+        "curse"
+      ],
+      "locations": [
+        48
+      ]
+    },
+    {
+      "id": "dfc67f3e89c1b495",
+      "species": "bruxish",
+      "level": 53,
+      "teraType": "Dark",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        176,
+        194
+      ]
+    },
+    {
+      "id": "69eab39543bcbdb1",
+      "species": "bruxish",
+      "level": 58,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        176
+      ]
+    },
+    {
+      "id": "96422759987554c9",
+      "species": "hakamoo",
+      "level": 37,
+      "teraType": "Steel",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "ironhead",
+        "dragonclaw",
+        "nobleroar",
+        "counter"
+      ],
+      "locations": [
+        144,
+        162
+      ]
+    },
+    {
+      "id": "d4274937d2264860",
+      "species": "hakamoo",
+      "level": 78,
+      "teraType": "Steel",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "ironhead",
+        "dragonclaw",
+        "nobleroar",
+        "counter"
+      ],
+      "locations": [
+        144,
+        162
+      ]
+    },
+    {
+      "id": "46ca41761e0a4801",
+      "species": "corviknight",
+      "level": 55,
+      "teraType": "Fighting",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "bodypress",
+        "drillpeck",
+        "roost",
+        "irondefense"
+      ],
+      "locations": [
+        48,
+        99
+      ]
+    },
+    {
+      "id": "06f7848fa2847006",
+      "species": "drednaw",
+      "level": 55,
+      "teraType": "Ice",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "icefang",
+        "crunch",
+        "stompingtantrum",
+        "shellsmash"
+      ],
+      "locations": [
+        40
+      ]
+    },
+    {
+      "id": "d00c3dcbc444dabd",
+      "species": "applin",
+      "level": 15,
+      "teraType": "Bug",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [],
+      "locations": [
+        132,
+        136
+      ]
+    },
+    {
+      "id": "f92f0d7a1420adfd",
+      "species": "applin",
+      "level": 59,
+      "teraType": "Bug",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [],
+      "locations": [
+        132,
+        136
+      ]
+    },
+    {
+      "id": "fe3c7dd2aa34a394",
+      "species": "milcery",
+      "level": 65,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        180
+      ]
+    },
+    {
+      "id": "e82066a98183be96",
+      "species": "falinks",
+      "level": 30,
+      "teraType": "Steel",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "smartstrike",
+        "reversal",
+        "rocksmash",
+        "bulkup"
+      ],
+      "locations": [
+        32
+      ]
+    },
+    {
+      "id": "4e0676c75ddf523b",
+      "species": "pincurchin",
+      "level": 55,
+      "teraType": "Electric",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "zingzap",
+        "poisonjab",
+        "surf",
+        "suckerpunch"
+      ],
+      "locations": [
+        38
+      ]
+    },
+    {
+      "id": "1fd63071445bf31a",
+      "species": "duraludon",
+      "level": 70,
+      "teraType": "Fighting",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        180
+      ]
+    },
+    {
+      "id": "ca649af5094ccbea",
+      "species": "duraludon",
+      "level": 75,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [],
+      "locations": [
+        180
+      ]
+    },
+    {
+      "id": "70b9c42ae8afa348",
+      "species": "lokix",
+      "level": 25,
+      "teraType": "Fighting",
+      "perfect": 2,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "reversal",
+        "lunge",
+        "bugbite",
+        "screech"
+      ],
+      "locations": [
+        22
+      ]
+    },
+    {
+      "id": "59ebc3c1809d05cb",
+      "species": "pawmo",
+      "level": 55,
+      "teraType": "Steel",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "metalclaw",
+        "wildcharge",
+        "agility",
+        "armthrust"
+      ],
+      "locations": [
+        38,
+        44
+      ]
+    },
+    {
+      "id": "24e4c34b7df5029a",
+      "species": "naclstack",
+      "level": 33,
+      "teraType": "Ghost",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "curse",
+        "saltcure",
+        "rockslide",
+        "bodyslam"
+      ],
+      "locations": [
+        26
+      ]
+    },
+    {
+      "id": "3f1e7a59833c4232",
+      "species": "bellibolt",
+      "level": 55,
+      "teraType": "Water",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "hypervoice",
+        "electricterrain",
+        "discharge",
+        "muddywater"
+      ],
+      "locations": [
+        26,
+        40
+      ]
+    },
+    {
+      "id": "c0600ff1f4b2412d",
+      "species": "grafaiai",
+      "level": 48,
+      "teraType": "Bug",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "xscissor",
+        "copycat",
+        "crosspoison",
+        "slash"
+      ],
+      "locations": [
+        30,
+        32,
+        46
+      ]
+    },
+    {
+      "id": "1352ccb873b47c6f",
+      "species": "rellor",
+      "level": 62,
+      "teraType": "Stellar",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        174
+      ]
+    },
+    {
+      "id": "cb46b60b2bba71b2",
+      "species": "rabsca",
+      "level": 65,
+      "teraType": "Poison",
+      "perfect": 3,
+      "gender": 255,
+      "ability": -1,
+      "moves": [],
+      "locations": [
+        174
+      ]
+    },
+    {
+      "id": "dbc99fbdf0558b8d",
+      "species": "espathra",
+      "level": 45,
+      "teraType": "Steel",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "flashcannon",
+        "luminacrash",
+        "uproar",
+        "hypnosis"
+      ],
+      "locations": [
+        38,
+        69
+      ]
+    },
+    {
+      "id": "3c1b65a863f87d17",
+      "species": "tinkatuff",
+      "level": 36,
+      "teraType": "Dark",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "thief",
+        "covet",
+        "slam",
+        "sweetkiss"
+      ],
+      "locations": [
+        22
+      ]
+    },
+    {
+      "id": "063dd5ad2e57249a",
+      "species": "wugtrio",
+      "level": 60,
+      "teraType": "Ground",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "tripledive",
+        "stompingtantrum",
+        "foulplay",
+        "aquajet"
+      ],
+      "locations": [
+        46
+      ]
+    },
+    {
+      "id": "5dd02443962eacf5",
+      "species": "revavroom",
+      "level": 55,
+      "teraType": "Fire",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "overheat",
+        "ironhead",
+        "shiftgear",
+        "gunkshot"
+      ],
+      "locations": [
+        38
+      ]
+    },
+    {
+      "id": "22307ebec77cdb65",
+      "species": "cyclizar",
+      "level": 45,
+      "teraType": "Flying",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "acrobatics",
+        "facade",
+        "powerwhip",
+        "shiftgear"
+      ],
+      "locations": [
+        24,
+        26
+      ]
+    },
+    {
+      "id": "238fc575e86e33de",
+      "species": "glimmora",
+      "level": 35,
+      "teraType": "Grass",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "mortalspin",
+        "powergem",
+        "sludgewave",
+        "mudshot"
+      ],
+      "locations": [
+        144,
+        152,
+        168
+      ]
+    },
+    {
+      "id": "5063d7c1713d169a",
+      "species": "glimmora",
+      "level": 76,
+      "teraType": "Grass",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "mortalspin",
+        "powergem",
+        "sludgewave",
+        "mudshot"
+      ],
+      "locations": [
+        144,
+        152,
+        168
+      ]
+    },
+    {
+      "id": "d368b10c71abf3dd",
+      "species": "houndstone",
+      "level": 40,
+      "teraType": "Ground",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "stompingtantrum",
+        "lastrespects",
+        "shadowsneak",
+        "allyswitch"
+      ],
+      "locations": [
+        6,
+        18
+      ]
+    },
+    {
+      "id": "f66a1e18a9bef743",
+      "species": "flamigo",
+      "level": 40,
+      "teraType": "Bug",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "megakick",
+        "uturn",
+        "quickguard",
+        "roost"
+      ],
+      "locations": [
+        18
+      ]
+    },
+    {
+      "id": "c4532cfb1192908c",
+      "species": "veluza",
+      "level": 49,
+      "teraType": "Normal",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "slash",
+        "psychocut",
+        "aquacutter",
+        "recover"
+      ],
+      "locations": [
+        38
+      ]
+    },
+    {
+      "id": "913c76d3ec52b564",
+      "species": "frigibax",
+      "level": 40,
+      "teraType": "Dark",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "crunch",
+        "dragonclaw",
+        "iciclespear",
+        "freezedry"
+      ],
+      "locations": [
+        38,
+        46
+      ]
+    },
+    {
+      "id": "3ed6bc25aadc7c7f",
+      "species": "poltchageist",
+      "level": 28,
+      "teraType": "Water",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "scald",
+        "megadrain",
+        "foulplay",
+        "spite"
+      ],
+      "locations": [
+        158
+      ]
+    },
+    {
+      "id": "35fd00d891b2a8ac",
+      "species": "poltchageist",
+      "level": 71,
+      "teraType": "Water",
+      "perfect": 3,
+      "gender": 255,
+      "ability": 0,
+      "moves": [
+        "scald",
+        "megadrain",
+        "foulplay",
+        "spite"
+      ],
+      "locations": [
+        158
+      ]
+    }
+  ],
+  "places": [
+    {
+      "id": "sv-158",
+      "region": "kitakami",
+      "en": [
+        "Mossfell Confluence"
+      ],
+      "ko": [
+        "북신 합류지"
+      ],
+      "locations": [
+        158
+      ],
+      "encounters": [
+        "7f617b05609606db",
+        "d53cba638b5bae81",
+        "21e803215d0df33a",
+        "f922dcd42608e52c",
+        "417e364956d0e06d",
+        "def669fda1bbacbc",
+        "3adae334da7e5c20",
+        "e9f5a29a78d39cb7",
+        "899b66a2eb8caace",
+        "9b08db75195d2eff",
+        "6a195e91779e3f34",
+        "f071829049fdf362",
+        "c2fe235a4f8fd196",
+        "7e25be3dac0e4a9a",
+        "b770d9b02085d164",
+        "859c60bf48a1eadf",
+        "3ed6bc25aadc7c7f",
+        "35fd00d891b2a8ac"
+      ]
+    },
+    {
+      "id": "sv-62",
+      "region": "paldea",
+      "en": [
+        "North Paldean Sea"
+      ],
+      "ko": [
+        "북팔데아해"
+      ],
+      "locations": [
+        62
+      ],
+      "encounters": [
+        "77e65a6159d831e0",
+        "b8a289afc5c5c188"
+      ]
+    },
+    {
+      "id": "sv-140",
+      "region": "kitakami",
+      "en": [
+        "Reveler’s Road"
+      ],
+      "ko": [
+        "신명 산길"
+      ],
+      "locations": [
+        140
+      ],
+      "encounters": [
+        "c8d273b7f6241b83",
+        "9b19609608bc534c",
+        "21e803215d0df33a",
+        "f922dcd42608e52c"
+      ]
+    },
+    {
+      "id": "sv-142",
+      "region": "kitakami",
+      "en": [
+        "Kitakami Hall"
+      ],
+      "ko": [
+        "북신센터"
+      ],
+      "locations": [
+        142
+      ],
+      "encounters": [
+        "c8d273b7f6241b83",
+        "9b19609608bc534c"
+      ]
+    },
+    {
+      "id": "sv-144",
+      "region": "kitakami",
+      "en": [
+        "Oni Mountain"
+      ],
+      "ko": [
+        "도깨비산"
+      ],
+      "locations": [
+        144
+      ],
+      "encounters": [
+        "c8d273b7f6241b83",
+        "9b19609608bc534c",
+        "44f5f3f0ccfc4a1e",
+        "e36364d36026d266",
+        "3adae334da7e5c20",
+        "e9f5a29a78d39cb7",
+        "4a96b21e05ee9a0a",
+        "d17216cab47f46ec",
+        "96422759987554c9",
+        "d4274937d2264860",
+        "238fc575e86e33de",
+        "5063d7c1713d169a"
+      ]
+    },
+    {
+      "id": "sv-20",
+      "region": "paldea",
+      "en": [
+        "South Province (Area Three)"
+      ],
+      "ko": [
+        "남부 에리어 3"
+      ],
+      "locations": [
+        20
+      ],
+      "encounters": [
+        "86df5f17d027c1b8",
+        "d1aed6037466c380"
+      ]
+    },
+    {
+      "id": "sv-174",
+      "region": "paldea",
+      "en": [
+        "Savanna Biome"
+      ],
+      "ko": [
+        "사바나 에리어"
+      ],
+      "locations": [
+        174
+      ],
+      "encounters": [
+        "ad110e499bf42058",
+        "1c12766ddb1df69c",
+        "54257374596579b3",
+        "89f08b3219bec2e4",
+        "3c52534cc7cbf04b",
+        "d64f304845b14d55",
+        "201562c72c0ac9fc",
+        "41d5d572a971ecb0",
+        "eb200584a8830775",
+        "91f65a3c0ccc2cef",
+        "b5ee2536b2f53aa3",
+        "ac69928da5675f82",
+        "0958e137f885c3bd",
+        "0af8f1e92c977db9",
+        "9edf84f623c8d35d",
+        "90368bb0a40e0b9a",
+        "d25f8bca61be4ef2",
+        "1352ccb873b47c6f",
+        "cb46b60b2bba71b2"
+      ]
+    },
+    {
+      "id": "sv-176",
+      "region": "paldea",
+      "en": [
+        "Coastal Biome"
+      ],
+      "ko": [
+        "코스트 에리어"
+      ],
+      "locations": [
+        176
+      ],
+      "encounters": [
+        "13a43a4e162e51ac",
+        "0fd226370f8adab9",
+        "451c4604366bb64d",
+        "74347aadd069e524",
+        "98d961ed670de22d",
+        "9c4c215aac977bdb",
+        "2a594a7fc227ac96",
+        "7c9e0ea25f5b8f17",
+        "1ae03c4d6fb1ee58",
+        "8d7dbb0b3bd2cbbd",
+        "5355b6640e88cafa",
+        "58e85efe7287d17c",
+        "a9c2f4dfe7c9d80a",
+        "29907bdd3e31e26e",
+        "a8f634902dab7a77",
+        "d88e46594f295f20",
+        "14609f669b5fb216",
+        "fbba4c732cb37c6c",
+        "c62682e51dd129d4",
+        "dfc67f3e89c1b495",
+        "69eab39543bcbdb1"
+      ]
+    },
+    {
+      "id": "sv-12",
+      "region": "paldea",
+      "en": [
+        "South Province (Area Two)"
+      ],
+      "ko": [
+        "남부 에리어 2"
+      ],
+      "locations": [
+        12
+      ],
+      "encounters": [
+        "e8e7158b6bd25258",
+        "d1ceaab13f0e35df",
+        "57a08192bb803d48",
+        "42fc99c5a69e41b7"
+      ]
+    },
+    {
+      "id": "sv-14",
+      "region": "paldea",
+      "en": [
+        "South Province (Area Four)"
+      ],
+      "ko": [
+        "남부 에리어 4"
+      ],
+      "locations": [
+        14
+      ],
+      "encounters": [
+        "5d2269922308e665",
+        "57a08192bb803d48",
+        "e59e60f51738ad65",
+        "1f6256fe2993612f"
+      ]
+    },
+    {
+      "id": "sv-16",
+      "region": "paldea",
+      "en": [
+        "South Province (Area Six)"
+      ],
+      "ko": [
+        "남부 에리어 6"
+      ],
+      "locations": [
+        16
+      ],
+      "encounters": [
+        "5d2269922308e665",
+        "28485cc5ecd4c6b2",
+        "fc6bc8739aabaab4",
+        "64854491e454a406"
+      ]
+    },
+    {
+      "id": "sv-38",
+      "region": "paldea",
+      "en": [
+        "Glaseado Mountain"
+      ],
+      "ko": [
+        "나페산"
+      ],
+      "locations": [
+        38
+      ],
+      "encounters": [
+        "44f776c719fc8822",
+        "0abb4af99ce8a0f4",
+        "62be30d97249e3f8",
+        "8523f0cdf870922f",
+        "1e8ec85cbc263c21",
+        "21524ca93c83f0be",
+        "b3d1aff3e28ee208",
+        "4e0676c75ddf523b",
+        "59ebc3c1809d05cb",
+        "dbc99fbdf0558b8d",
+        "5dd02443962eacf5",
+        "c4532cfb1192908c",
+        "913c76d3ec52b564"
+      ]
+    },
+    {
+      "id": "sv-36",
+      "region": "paldea",
+      "en": [
+        "East Province (Area Two)"
+      ],
+      "ko": [
+        "동부 에리어 2"
+      ],
+      "locations": [
+        36
+      ],
+      "encounters": [
+        "ed2d88b3a90ea242",
+        "f6ccac3107d4b677"
+      ]
+    },
+    {
+      "id": "sv-148",
+      "region": "kitakami",
+      "en": [
+        "Oni’s Maw"
+      ],
+      "ko": [
+        "도깨비이빨 공동"
+      ],
+      "locations": [
+        148
+      ],
+      "encounters": [
+        "44f5f3f0ccfc4a1e",
+        "e36364d36026d266"
+      ]
+    },
+    {
+      "id": "sv-178",
+      "region": "paldea",
+      "en": [
+        "Canyon Biome"
+      ],
+      "ko": [
+        "캐니언 에리어"
+      ],
+      "locations": [
+        178
+      ],
+      "encounters": [
+        "f7af138227d2cb30",
+        "8a998c4e2f715152",
+        "6b4285bdef1af367",
+        "46b43e3879764f43",
+        "03a7381e22a933c0",
+        "f0663569b737fdb6",
+        "a47b125f9b35269f",
+        "2b791e16a937cbbb",
+        "7f3c1ebe28f2b558",
+        "7fbf55021c78a47f",
+        "ac147fe790569a48",
+        "b805cad1612dc107",
+        "aac5e5498d4c716e",
+        "d49318a260d2a863",
+        "a18403a9c51170aa",
+        "1650820edfe81318",
+        "31026081a2ac6938",
+        "d71bfbcf9e6af73b",
+        "938d0ed388b84df4"
+      ]
+    },
+    {
+      "id": "sv-192",
+      "region": "paldea",
+      "en": [
+        "Chargestone Cavern"
+      ],
+      "ko": [
+        "전기돌의 암굴"
+      ],
+      "locations": [
+        192
+      ],
+      "encounters": [
+        "f7af138227d2cb30",
+        "03a7381e22a933c0",
+        "a47b125f9b35269f",
+        "ac147fe790569a48",
+        "aac5e5498d4c716e",
+        "a18403a9c51170aa"
+      ]
+    },
+    {
+      "id": "sv-40",
+      "region": "paldea",
+      "en": [
+        "Casseroya Lake"
+      ],
+      "ko": [
+        "오야 호수"
+      ],
+      "locations": [
+        40
+      ],
+      "encounters": [
+        "189eb64a9ce3e5ff",
+        "59233714412376af",
+        "c82e8a8f4e9abcfa",
+        "80c9966873625a30",
+        "2bf96f1574acc3ee",
+        "06f7848fa2847006",
+        "3f1e7a59833c4232"
+      ]
+    },
+    {
+      "id": "sv-180",
+      "region": "paldea",
+      "en": [
+        "Polar Biome"
+      ],
+      "ko": [
+        "폴라 에리어"
+      ],
+      "locations": [
+        180
+      ],
+      "encounters": [
+        "0fd226370f8adab9",
+        "cba57b60281e45f6",
+        "d85ef97919ae10bd",
+        "df8b8616651c3871",
+        "80414d2e8eb44830",
+        "5363a07a6994cac9",
+        "8777ace058261b57",
+        "42c2e8adbd76e47e",
+        "e1dce497c3fd3122",
+        "d5873f066f3d2896",
+        "5506619657b2f228",
+        "214011a04ccc3ab3",
+        "8fbca9fac5055ddc",
+        "e998c09973456419",
+        "1a8d9404d5a46c5a",
+        "268e15d5cd6e798e",
+        "fe3c7dd2aa34a394",
+        "1fd63071445bf31a",
+        "ca649af5094ccbea"
+      ]
+    },
+    {
+      "id": "sv-184",
+      "region": "paldea",
+      "en": [
+        "Savanna Plaza"
+      ],
+      "ko": [
+        "사바나 스퀘어"
+      ],
+      "locations": [
+        184
+      ],
+      "encounters": [
+        "201562c72c0ac9fc"
+      ]
+    },
+    {
+      "id": "sv-34",
+      "region": "paldea",
+      "en": [
+        "East Province (Area One)"
+      ],
+      "ko": [
+        "동부 에리어 1"
+      ],
+      "locations": [
+        34
+      ],
+      "encounters": [
+        "f6ccac3107d4b677",
+        "7281d45ca812d4e8",
+        "a7d63b457b0dd81b",
+        "547c74c8f0315002"
+      ]
+    },
+    {
+      "id": "sv-26",
+      "region": "paldea",
+      "en": [
+        "West Province (Area Two)"
+      ],
+      "ko": [
+        "서부 에리어 2"
+      ],
+      "locations": [
+        26
+      ],
+      "encounters": [
+        "59233714412376af",
+        "9ff62778afead435",
+        "14f3c7296bd86ff7",
+        "4b98d0cefd23c869",
+        "24e4c34b7df5029a",
+        "3f1e7a59833c4232",
+        "22307ebec77cdb65"
+      ]
+    },
+    {
+      "id": "sv-22",
+      "region": "paldea",
+      "en": [
+        "West Province (Area One)"
+      ],
+      "ko": [
+        "서부 에리어 1"
+      ],
+      "locations": [
+        22
+      ],
+      "encounters": [
+        "dc2fe8a7f07989fe",
+        "50b66359105a7e07",
+        "756e737cccaf1e93",
+        "9ff62778afead435",
+        "f7d6aab25a1611a8",
+        "5c388450f8f3e68b",
+        "76721008542ec958",
+        "70b9c42ae8afa348",
+        "3c1b65a863f87d17"
+      ]
+    },
+    {
+      "id": "sv-18",
+      "region": "paldea",
+      "en": [
+        "South Province (Area Five)"
+      ],
+      "ko": [
+        "남부 에리어 5"
+      ],
+      "locations": [
+        18
+      ],
+      "encounters": [
+        "934f1f4d2030b63c",
+        "0c98855d81b9b30e",
+        "d368b10c71abf3dd",
+        "f66a1e18a9bef743"
+      ]
+    },
+    {
+      "id": "sv-58",
+      "region": "paldea",
+      "en": [
+        "West Paldean Sea"
+      ],
+      "ko": [
+        "서팔데아해"
+      ],
+      "locations": [
+        58
+      ],
+      "encounters": [
+        "50b66359105a7e07"
+      ]
+    },
+    {
+      "id": "sv-48",
+      "region": "paldea",
+      "en": [
+        "North Province (Area Two)"
+      ],
+      "ko": [
+        "북부 에리어 2"
+      ],
+      "locations": [
+        48
+      ],
+      "encounters": [
+        "b90e6c6bae9a2ed9",
+        "5d62cc9cd8a1b915",
+        "751f93bd7e51398f",
+        "46ca41761e0a4801"
+      ]
+    },
+    {
+      "id": "sv-156",
+      "region": "kitakami",
+      "en": [
+        "Wistful Fields"
+      ],
+      "ko": [
+        "등꽃 들판"
+      ],
+      "locations": [
+        156
+      ],
+      "encounters": [
+        "ef9768b0bdbb6a77",
+        "e6f2864413a60f8c",
+        "6a195e91779e3f34",
+        "f071829049fdf362",
+        "c2fe235a4f8fd196",
+        "7e25be3dac0e4a9a"
+      ]
+    },
+    {
+      "id": "sv-164",
+      "region": "kitakami",
+      "en": [
+        "Kitakami Wilds"
+      ],
+      "ko": [
+        "북신 원생지"
+      ],
+      "locations": [
+        164
+      ],
+      "encounters": [
+        "4dbaa9a91896be4c",
+        "0c319e7be89e4ba0",
+        "899b66a2eb8caace",
+        "9b08db75195d2eff",
+        "b770d9b02085d164",
+        "859c60bf48a1eadf",
+        "6ba54059bccc0612",
+        "ffd5e1f907ca0934",
+        "c908659cf299d262",
+        "6f1f3b400cbbe924"
+      ]
+    },
+    {
+      "id": "sv-166",
+      "region": "kitakami",
+      "en": [
+        "Timeless Woods"
+      ],
+      "ko": [
+        "영겁의 숲"
+      ],
+      "locations": [
+        166
+      ],
+      "encounters": [
+        "4dbaa9a91896be4c",
+        "0c319e7be89e4ba0",
+        "899b66a2eb8caace",
+        "9b08db75195d2eff",
+        "6ba54059bccc0612",
+        "ffd5e1f907ca0934",
+        "c908659cf299d262",
+        "6f1f3b400cbbe924"
+      ]
+    },
+    {
+      "id": "sv-32",
+      "region": "paldea",
+      "en": [
+        "East Province (Area Three)"
+      ],
+      "ko": [
+        "동부 에리어 3"
+      ],
+      "locations": [
+        32
+      ],
+      "encounters": [
+        "93136f61dccf62f6",
+        "822d0b3226b2df49",
+        "3e9e608a1c7b705f",
+        "e82066a98183be96",
+        "c0600ff1f4b2412d"
+      ]
+    },
+    {
+      "id": "sv-67",
+      "region": "paldea",
+      "en": [
+        "Alfornada Cavern"
+      ],
+      "ko": [
+        "베이크 공동"
+      ],
+      "locations": [
+        67
+      ],
+      "encounters": [
+        "28485cc5ecd4c6b2",
+        "fc6bc8739aabaab4"
+      ]
+    },
+    {
+      "id": "sv-96",
+      "region": "paldea",
+      "en": [
+        "Alfornada"
+      ],
+      "ko": [
+        "베이크마을"
+      ],
+      "locations": [
+        96
+      ],
+      "encounters": [
+        "28485cc5ecd4c6b2"
+      ]
+    },
+    {
+      "id": "sv-194",
+      "region": "paldea",
+      "en": [
+        "Torchlit Labyrinth"
+      ],
+      "ko": [
+        "등불의 미로"
+      ],
+      "locations": [
+        194
+      ],
+      "encounters": [
+        "7c9e0ea25f5b8f17",
+        "8d7dbb0b3bd2cbbd",
+        "5355b6640e88cafa",
+        "58e85efe7287d17c",
+        "a9c2f4dfe7c9d80a",
+        "a8f634902dab7a77",
+        "dfc67f3e89c1b495"
+      ]
+    },
+    {
+      "id": "sv-50",
+      "region": "paldea",
+      "en": [
+        "Great Crater of Paldea"
+      ],
+      "ko": [
+        "팔데아의 대공"
+      ],
+      "locations": [
+        50
+      ],
+      "encounters": [
+        "0abb4af99ce8a0f4",
+        "62be30d97249e3f8",
+        "5c388450f8f3e68b"
+      ]
+    },
+    {
+      "id": "sv-69",
+      "region": "paldea",
+      "en": [
+        "Dalizapa Passage"
+      ],
+      "ko": [
+        "푸르피케 산길"
+      ],
+      "locations": [
+        69
+      ],
+      "encounters": [
+        "0abb4af99ce8a0f4",
+        "62be30d97249e3f8",
+        "8523f0cdf870922f",
+        "21524ca93c83f0be",
+        "dbc99fbdf0558b8d"
+      ]
+    },
+    {
+      "id": "sv-28",
+      "region": "paldea",
+      "en": [
+        "West Province (Area Three)"
+      ],
+      "ko": [
+        "서부 에리어 3"
+      ],
+      "locations": [
+        28
+      ],
+      "encounters": [
+        "62be30d97249e3f8",
+        "14c70f055e5054e1",
+        "9ff62778afead435",
+        "76721008542ec958"
+      ]
+    },
+    {
+      "id": "sv-168",
+      "region": "kitakami",
+      "en": [
+        "Infernal Pass"
+      ],
+      "ko": [
+        "지옥골"
+      ],
+      "locations": [
+        168
+      ],
+      "encounters": [
+        "3adae334da7e5c20",
+        "e9f5a29a78d39cb7",
+        "4a96b21e05ee9a0a",
+        "d17216cab47f46ec",
+        "238fc575e86e33de",
+        "5063d7c1713d169a"
+      ]
+    },
+    {
+      "id": "sv-46",
+      "region": "paldea",
+      "en": [
+        "North Province (Area One)"
+      ],
+      "ko": [
+        "북부 에리어 1"
+      ],
+      "locations": [
+        46
+      ],
+      "encounters": [
+        "5d62cc9cd8a1b915",
+        "1e8ec85cbc263c21",
+        "c0600ff1f4b2412d",
+        "063dd5ad2e57249a",
+        "913c76d3ec52b564"
+      ]
+    },
+    {
+      "id": "sv-162",
+      "region": "kitakami",
+      "en": [
+        "Paradise Barrens"
+      ],
+      "ko": [
+        "낙원의 황무지"
+      ],
+      "locations": [
+        162
+      ],
+      "encounters": [
+        "c1eb0b8627c0c8c4",
+        "696dbb4917e7233b",
+        "96422759987554c9",
+        "d4274937d2264860"
+      ]
+    },
+    {
+      "id": "sv-124",
+      "region": "paldea",
+      "en": [
+        "Area Zero"
+      ],
+      "ko": [
+        "에리어 제로"
+      ],
+      "locations": [
+        124
+      ],
+      "encounters": [
+        "9ff62778afead435"
+      ]
+    },
+    {
+      "id": "sv-132",
+      "region": "kitakami",
+      "en": [
+        "Kitakami Road"
+      ],
+      "ko": [
+        "북신 가도"
+      ],
+      "locations": [
+        132
+      ],
+      "encounters": [
+        "6a195e91779e3f34",
+        "f071829049fdf362",
+        "d00c3dcbc444dabd",
+        "f92f0d7a1420adfd"
+      ]
+    },
+    {
+      "id": "sv-136",
+      "region": "kitakami",
+      "en": [
+        "Apple Hills"
+      ],
+      "ko": [
+        "애플 힐스"
+      ],
+      "locations": [
+        136
+      ],
+      "encounters": [
+        "6a195e91779e3f34",
+        "f071829049fdf362",
+        "d00c3dcbc444dabd",
+        "f92f0d7a1420adfd"
+      ]
+    },
+    {
+      "id": "sv-160",
+      "region": "kitakami",
+      "en": [
+        "Fellhorn Gorge"
+      ],
+      "ko": [
+        "도깨비뿔 협곡"
+      ],
+      "locations": [
+        160
+      ],
+      "encounters": [
+        "7b782beaf08a36ab",
+        "c1ce2faa0a27760f"
+      ]
+    },
+    {
+      "id": "sv-44",
+      "region": "paldea",
+      "en": [
+        "North Province (Area Three)"
+      ],
+      "ko": [
+        "북부 에리어 3"
+      ],
+      "locations": [
+        44
+      ],
+      "encounters": [
+        "22f26639e5307a45",
+        "59ebc3c1809d05cb"
+      ]
+    },
+    {
+      "id": "sv-60",
+      "region": "paldea",
+      "en": [
+        "East Paldean Sea"
+      ],
+      "ko": [
+        "동팔데아해"
+      ],
+      "locations": [
+        60
+      ],
+      "encounters": [
+        "a7d63b457b0dd81b"
+      ]
+    },
+    {
+      "id": "sv-109",
+      "region": "paldea",
+      "en": [
+        "Socarrat Trail"
+      ],
+      "ko": [
+        "누룽지 숲길"
+      ],
+      "locations": [
+        109
+      ],
+      "encounters": [
+        "2bf96f1574acc3ee"
+      ]
+    },
+    {
+      "id": "sv-24",
+      "region": "paldea",
+      "en": [
+        "Asado Desert"
+      ],
+      "ko": [
+        "로스트 사막"
+      ],
+      "locations": [
+        24
+      ],
+      "encounters": [
+        "4b98d0cefd23c869",
+        "22307ebec77cdb65"
+      ]
+    },
+    {
+      "id": "sv-99",
+      "region": "paldea",
+      "en": [
+        "Caph Squad’s Base"
+      ],
+      "ko": [
+        "팀 카프 아지트"
+      ],
+      "locations": [
+        99
+      ],
+      "encounters": [
+        "46ca41761e0a4801"
+      ]
+    },
+    {
+      "id": "sv-30",
+      "region": "paldea",
+      "en": [
+        "Tagtree Thicket"
+      ],
+      "ko": [
+        "표식의 나무숲"
+      ],
+      "locations": [
+        30
+      ],
+      "encounters": [
+        "c0600ff1f4b2412d"
+      ]
+    },
+    {
+      "id": "sv-152",
+      "region": "kitakami",
+      "en": [
+        "Crystal Pool"
+      ],
+      "ko": [
+        "태라수호"
+      ],
+      "locations": [
+        152
+      ],
+      "encounters": [
+        "238fc575e86e33de",
+        "5063d7c1713d169a"
+      ]
+    },
+    {
+      "id": "sv-6",
+      "region": "paldea",
+      "en": [
+        "South Province (Area One)"
+      ],
+      "ko": [
+        "남부 에리어 1"
+      ],
+      "locations": [
+        6
+      ],
+      "encounters": [
+        "d368b10c71abf3dd"
+      ]
+    }
+  ]
+}

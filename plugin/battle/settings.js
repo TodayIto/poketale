@@ -2,13 +2,14 @@ import { mountLoading } from './loading.js'; // preparing Poke Ball (same as the
 import { UI_VARS, CARD_FRAME, crossIcon, ringCss, ringOnKeys } from './ui-css.js'; // our UI look (same colours as the battle window)
 import { isRecord, isUnreadable, unreadableLine } from '../../story/stored.mjs';
 import { THEMES as THEME_IDS, DEFAULT_THEME } from '../../view/ui/theme.js'; // battle view colour ids are owned by the view
-import { DIFFICULTIES as DIFFICULTY_IDS } from '../../ai/index.js'; // opponent AI difficulty ids are owned by the AI
+import { DIFFICULTIES as DIFFICULTY_IDS } from '../../ai/index.js';
 import { GAME_SPEEDS, DEFAULT_SPEED } from '../../view/game-speed.js'; // speed steps are owned by the view
 import { QUALITIES as QUALITY_IDS } from '../../view/quality.js'; // quality ids too
 import { SPRITE_STYLES as SPRITE_STYLE_IDS, DEFAULT_SPRITE_STYLE } from '../../view/sprites/styles.js'; // Pokemon picture styles too
 import { RULE_IDS, DEFAULT_RULE, GENS } from '../../engine/rules.mjs'; // rule ids and their engine formats are owned by the rules
+import { BATTLE_STYLES } from '../../engine/switch-style.mjs';
 import { BATTLE_RULES, GEN_OPTIONS } from '../../story/battle-rule.mjs';
-import { PRESETS, PRESET_IDS, presetOf, chatStartOf, LEVEL_IDS, levelIn, GIMMICK_MODE_IDS } from '../../story/chat-rules.mjs';
+import { PRESETS, PRESET_IDS, presetOf, chatStartOf, battleAiOf, LEVEL_IDS, levelIn, GIMMICK_MODE_IDS, FOE_GIMMICK_MODE_IDS } from '../../story/chat-rules.mjs';
 import { EXP_RATES, RATES, DEFAULT_EXP_RATE, EXP_RATE_DIGITS, EXP_RATE_MIN, EXP_RATE_MAX, isExpRate, isExpRateSetting } from '../../engine/exp.mjs'; // experience rates are owned by the experience formula
 import { TRADE_EVOLUTIONS as TRADE_EVOLUTION_IDS, DEFAULT_TRADE_EVOLUTION_SETTING } from '../../engine/evolution.mjs'; // trade evolution modes are owned by the evolution rules
 import { FOE_GIMMICK_VALUES, DEFAULT_FOE_GIMMICKS } from '../../story/gimmicks.mjs';
@@ -77,6 +78,8 @@ const LEARN_MOVES = labelled(GEN_OPTIONS.learnMoves.ids, 'settings.learnMoves');
 export const TRADE_EVOLUTIONS = labelled(TRADE_EVOLUTION_IDS, 'settings.tradeEvolution');
 
 export const GIMMICK_CHOICES = labelled(GIMMICK_MODE_IDS, 'settings.gimmicks');
+
+export const FOE_GIMMICK_CHOICES = labelled(FOE_GIMMICK_MODE_IDS, 'settings.gimmicks');
 
 export const PRESET_CHOICES = labelled(PRESET_IDS, 'settings.preset');
 const rateChoices = rates => perLang(t => Object.freeze(rates.map(rate => Object.freeze([rate, t('settings.expRate', { rate })]))));
@@ -185,8 +188,11 @@ export const SETTING_TABS = perLang((t, lang) => {
         helpOf: values => [t('settings.help.difficulty'), ...(values.strength === true && values.difficulty !== 'normal' ? [t(`settings.help.difficulty.${values.difficulty}`)] : [])].join('\n') }),
       row('level', LEVELS(lang), { ...ownRow, help: '', choicesOf: values => values.levels ?? LEVEL_IDS, get: levelShown, helpOf: values => t(`settings.help.level.${levelShown(values)}`) }),
       row('details', null, { ...ownRow, control: 'fold' }),
+      row('battleAi', DIFFICULTIES(lang), { ...detail, ...ordered, get: battleAiOf, help: t('settings.help.battleAi') }),
       row('myGimmicks', GIMMICK_CHOICES(lang), { ...detail, helpOf: gimmickHelp('myGimmicks') }),
-      row('foeGimmicks', GIMMICK_CHOICES(lang), { ...detail, helpOf: gimmickHelp('foeGimmicks') }),
+
+      row('myHeldGimmicks', onOff, { ...detail, helpOf: values => t(`settings.help.myHeldGimmicks.${values.myHeldGimmicks === false ? 'off' : 'on'}`) }),
+      row('foeGimmicks', FOE_GIMMICK_CHOICES(lang), { ...detail, helpOf: gimmickHelp('foeGimmicks') }),
 
       row('eraGimmicks', onOff, { ...detail, get: values => values.eraGimmicks === 'disable', set: on => ({ eraGimmicks: on ? 'disable' : 'enable' }),
         helpOf: values => t(`settings.help.eraGimmicks.${values.eraGimmicks === 'disable' ? 'on' : 'off'}`) }),
@@ -198,6 +204,7 @@ export const SETTING_TABS = perLang((t, lang) => {
       row('friendshipRate', RATE_CHOICES(lang), { ...ease, ...ordered, typed: EXP_RATE_TYPED(lang) }), row('hatchRate', RATE_CHOICES(lang), { ...ease, ...ordered, typed: EXP_RATE_TYPED(lang) }),
       row('iron', onOff, ease),
       row('effectItems', onOff, ease),
+      row('battleStyle', BATTLE_STYLES.map(id => [id, t(`settings.battleStyle.${id}`)]), ownRow),
       row('speed', SPEEDS(lang), ordered), row('typeHints', onOff)] },
     { id: 'screen', rows: [
       ...(LANG_OPEN ? [row('lang', LANGS, { help: LANG_HELP })] : []),
@@ -408,10 +415,10 @@ export function importSummary({ time, count, names = [] }, lang) {
   return `${when} · ${what}`;
 }
 
-export function mountSettings({ parent = document.body, settings, bot = null, persona = null, notice = '', picture = null, imports = null, battlesOff = null, gameWorld = null, chatRules = null,
+export function mountSettings({ parent = document.body, settings, bot = null, persona = null, notice = '', picture = null, imports = null, battlesOff = null, gameWorld = null, chatRules = null, progressRecovery = '',
   voicePacks = [], inUse = {}, lang, onChange = () => {}, onPicture = async () => {}, onPermission = async () => false, onImport = async () => {}, onCancelImport = async () => imports, onSlots = async () => {},
   onBattlesOff = async () => battlesOff, onGameWorld = async () => gameWorld, onChatRules = async () => chatRules, onVoicePackAdd = async () => ({ packs: voicePacks, results: [] }), onVoicePackRemove = async () => ({ packs: voicePacks, removed: true }),
-  copy = copyText, onClose = () => {} }) {
+  copy = copyText, onRebuildProgress = async () => false, onClose = () => {} }) {
   const t = sayer(lang);
   let current = normalizeSettings(settings);
   loadFont(SHEET_FONT).catch(error => console.warn('[poke-battle] 설정 창 글꼴을 올리지 못함 — 대체 글꼴로', error));
@@ -435,6 +442,8 @@ export function mountSettings({ parent = document.body, settings, bot = null, pe
     .pkb-settings .hd button svg { width:12px; height:12px; }
     ${noteRule('.pkb-settings .notice', 'error')}
     .pkb-settings .notice { flex:none; margin:8px 10px 0; font-size:13px; }
+    .pkb-settings .progress-recovery { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; }
+    .pkb-settings .progress-recovery[hidden] { display:none; }
     /* Tabs: coloured tabs, the current one joins the panel below */
     .pkb-settings .tabs { flex:none; display:flex; gap:4px; padding:8px 10px 0; background:linear-gradient(#cfdfeb,#e3eef6); border-bottom:2.5px solid var(--navy); }
     .pkb-settings .tab { flex:1; min-width:0; display:flex; align-items:center; justify-content:center; gap:6px; height:34px; padding:0 4px; border:2.5px solid var(--navy); border-bottom:none;
@@ -700,6 +709,7 @@ export function mountSettings({ parent = document.body, settings, bot = null, pe
     drawSlots();
     drawBattles();
     drawGame();
+    drawRecovery();
   };
   const chip = (name, off) => {
     const c = document.createElement('span'); c.className = `chip${off ? ' off' : ''}`;
@@ -749,21 +759,45 @@ export function mountSettings({ parent = document.body, settings, bot = null, pe
     } finally { importBusy = false; drawImports(); drawHelp(); }
   };
 
-  function askCancel(imp) {
+  function ask(label, confirm, detail) {
     closeAsk();
-    const yes = button(t('import.yes'), () => cancelPast(imp.id)); yes.classList.add('yes');
+    const yes = button(t('import.yes'), confirm); yes.classList.add('yes');
     const no = button(t('import.no'), closeAsk); no.classList.add('no');
-    const question = document.createElement('p'); question.append(`${t('settings.histAsk')}\n`);
-    const what = document.createElement('small'); what.textContent = importSummary(imp, lang); question.append(what);
+    const question = document.createElement('p'); question.textContent = label;
+    if (detail) {
+      const what = document.createElement('small'); what.textContent = detail; question.append('\n', what);
+    }
     const buttons = document.createElement('div'); buttons.className = 'btns'; buttons.append(yes, no);
     const box = document.createElement('div'); box.className = 'box'; box.append(question, buttons);
-    asking = document.createElement('div'); asking.className = 'ask'; asking.setAttribute('role', 'alertdialog'); asking.setAttribute('aria-label', t('settings.histAsk'));
+    asking = document.createElement('div'); asking.className = 'ask'; asking.setAttribute('role', 'alertdialog'); asking.setAttribute('aria-label', label);
     asking.append(box);
     asking.addEventListener('pointerdown', e => { if (e.target === asking) closeAsk(); });
     card.append(asking);
     no.focus?.();
   }
   function closeAsk() { asking?.remove(); asking = null; }
+
+  let rebuilding = false;
+  const recovery = document.createElement('div'); recovery.className = 'notice progress-recovery';
+  const recoveryText = document.createElement('span'); recoveryText.setAttribute('role', 'alert');
+  recoveryText.textContent = progressRecovery;
+  const rebuild = button(t('settings.progressRebuild'), () => ask(t('settings.progressAsk'), async () => {
+    closeAsk();
+    rebuilding = true; drawRecovery();
+    try {
+      if (await onRebuildProgress()) progressRecovery = '';
+      else recoveryText.textContent = t('settings.progressFailed');
+    } catch (error) {
+      console.warn('[poke-battle] 게임 기록을 다시 만들지 못함', error);
+      recoveryText.textContent = t('settings.progressFailed');
+    } finally { rebuilding = false; drawRecovery(); }
+  }));
+  recovery.append(recoveryText, rebuild);
+  if (progressRecovery) tabBar.before(recovery);
+  function drawRecovery() {
+    recovery.hidden = !progressRecovery || !enabledNow();
+    rebuild.disabled = rebuilding;
+  }
 
   function drawHistory(list) {
     histList.replaceChildren(...[...list].reverse().map((imp, n) => {
@@ -773,7 +807,7 @@ export function mountSettings({ parent = document.body, settings, bot = null, pe
       if (n === 0) {
         const x = document.createElement('button'); x.type = 'button'; x.className = 'hist-x'; x.innerHTML = crossIcon(3); x.disabled = importBusy;
         x.setAttribute('aria-label', t('settings.histCancel')); x.title = t('settings.histCancel');
-        x.onclick = () => askCancel(imp);
+        x.onclick = () => ask(t('settings.histAsk'), () => cancelPast(imp.id), importSummary(imp, lang));
         r.append(x);
       }
       return r;
@@ -1066,6 +1100,7 @@ export function mountSettings({ parent = document.body, settings, bot = null, pe
   drawSlots();
   drawBattles();
   drawGame();
+  drawRecovery();
   drawChat();
   drawUnder();
   showTab(SETTING_TABS(lang)[0].id);
@@ -1079,7 +1114,8 @@ export function mountSettings({ parent = document.body, settings, bot = null, pe
   root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); back(); } });
   root.addEventListener('pointerdown', e => { if (e.target === root) close(); }); // pressing outside the card closes
   root.querySelector('.hd .x').focus();
-  return { close, get settings() { return current; }, setImports(next) { pastImports = next; closeAsk(); drawImports(); drawHelp(); } };
+  return { close, get settings() { return current; }, setImports(next) { pastImports = next; closeAsk(); drawImports(); drawHelp(); },
+    setChatRules(next, chatStart) { chatNow = next; current = { ...current, chatStart }; drawChat(); drawHelp(); } };
 }
 
 export function mountPreparing({ parent = document.body, lang }) {

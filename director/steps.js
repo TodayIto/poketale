@@ -8,12 +8,13 @@ import { createExpSteps, EXP_KINDS } from './steps-exp.js';
 import { RUN_KINDS } from './run.js';
 import { createRaidSteps, RAID_KINDS } from './steps-raid.js'; // Max Raid lines and status (engine/raid.mjs)
 import { winnerSide } from '../engine/core.mjs'; // winning side id (correct even when both trainers share a name)
+import { displayName } from '../engine/mon.mjs';
 import { text as baseText, ownText, nameWithAffix } from './text.js';
 import { DEFAULT_LANG } from './lang.js';
 
 const IGNORED = ['', 't:', 'gametype', 'player', 'gen', 'tier', 'rule', 'debug', 'raw', 'teamsize', 'start', 'upkeep', 'turn'];
 /** Lines this file handles */
-const CORE_KINDS = ['switch', 'drag', 'replace', 'swap', 'move', '-crit', '-ohko', '-supereffective', '-resisted', '-immune', '-miss', 'faint', 'win', 'tie'];
+const CORE_KINDS = ['switch', 'drag', '-story-switch-offer', 'replace', 'swap', 'move', '-crit', '-ohko', '-supereffective', '-resisted', '-immune', '-miss', 'faint', 'win', 'tie'];
 
 export function createSteps({ battle, view, names, warn, bag, options, run, mode = {}, onInput, wild = false, lang = DEFAULT_LANG }) {
   const text = (key, values) => baseText(key, values, lang);
@@ -137,6 +138,12 @@ export function createSteps({ battle, view, names, warn, bag, options, run, mode
   async function present(event) {
     const { kind, args: a, kwArgs: kw } = event;
     switch (kind) {
+    case '-story-switch-offer': {
+
+      if (mode.silent) await view.message(ownText('own.switchStyleQuestion', { trainerName: battle.sides[1].name,
+        pokemonName: displayName(battle.dex, names, a[1], a[2]) }, lang), { hold: 0 });
+      break;
+    }
     case 'switch':
     case 'drag': {
       const side = positionOf(a[0]), previous = event.previous;

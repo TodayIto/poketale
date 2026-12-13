@@ -30,7 +30,7 @@ export function createZoneCards(host) {
     return { battleLine, ...(pictures ? { picture: slot => pictures.src(slot) } : {}) };
   }
 
-  const denOptions = pass => ({ raids: !!host.raids?.(pass), dex: host.sim?.Dex ?? null });
+  const denOptions = pass => ({ raids: host.raids?.(pass) ?? false, teraZones: host.teraZones?.(pass) ?? false, dex: host.sim?.Dex ?? null });
   const zoneKeyAt = (pass, at) => zonesIn(pass.chat.message?.[at], at, pass.readAt(at)).at(-1)?.key ?? null;
   async function viewOf(pass, at, { free = false } = {}) {
     const key = zoneKeyAt(pass, at);

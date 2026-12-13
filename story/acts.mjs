@@ -1,6 +1,6 @@
 import { findBlocks, findTags, parseChange, hashKey, stripForPrompt, messageId, hasBlocks, readsBlockEdges, MARK_RE, TAG_RE } from './blocks.mjs';
 import { readTable, writeTable, computeState, isReflected, heldChanges, changeAt, applyOps, findMon, hpPercentOf, movePp, toID, hatchedParty, storyTick, isEgg, stateFormat, liveActions,
-  labSet, rngFor, ownTime } from './state.mjs';
+  labSet, rngFor, ownTime, stateHistory } from './state.mjs';
 import { pointsOf } from './points.mjs';
 import { STATS } from '../engine/mon.mjs';
 import { revivalOf, labOf } from './fossil.mjs';
@@ -198,9 +198,9 @@ function withUids(state, op, ctx, key) {
 }
 
 export function pendingState(chat, ctx, { uptoIndex, survey } = {}) {
-  const { state, table, changed, counted, reflected, imported, status } = computeState(chat, ctx, { uptoIndex, survey });
+  const { state, table, changed, counted, reflected, imported, status, history } = computeState(chat, ctx, { uptoIndex, survey });
 
-  const at = { ...chatNowCtx(chat, ctx), status };
+  const at = { ...chatNowCtx(history ?? chat, ctx), status };
   const added = readQueue(chat).actions.filter(action => !isReflected(action, reflected, counted));
   let cur = state;
   const errors = [], holds = [];
@@ -381,20 +381,23 @@ function netQueue(actions, pending, at, final, fresh) {
 }
 
 export function limitedBought(chat, { survey } = {}) {
-  const actions = new Map([...liveActions(chat, { survey })].map(([id, live]) => [id, live.action]));
+  const game = stateHistory(chat).chat;
+  const actions = new Map([...liveActions(game, { survey: game === chat ? survey : undefined })].map(([id, live]) => [id, live.action]));
   for (const action of readQueue(chat).actions) if (!actions.get(action.id)) actions.set(action.id, action);
   return new Set([...actions.values()].flatMap(a => (a?.ops ?? []).filter(op => op?.op === 'item' && op.limited && op.delta > 0)
     .map(op => limitedKey(op.limited, itemId(op.item)))));
 }
 
 export function fishCasts(chat, { survey } = {}) {
-  const actions = new Map([...liveActions(chat, { survey })].map(([id, live]) => [id, live.action]));
+  const game = stateHistory(chat).chat;
+  const actions = new Map([...liveActions(game, { survey: game === chat ? survey : undefined })].map(([id, live]) => [id, live.action]));
   for (const action of readQueue(chat).actions) if (!actions.get(action.id)) actions.set(action.id, action);
   return [...actions.values()].filter(action => action?.type === 'fish');
 }
 
 export function zoneActions(chat, { survey } = {}) {
-  const actions = new Map([...liveActions(chat, { survey })].map(([id, live]) => [id, live.action]));
+  const game = stateHistory(chat).chat;
+  const actions = new Map([...liveActions(game, { survey: game === chat ? survey : undefined })].map(([id, live]) => [id, live.action]));
   for (const action of readQueue(chat).actions) if (!actions.get(action.id)) actions.set(action.id, action);
   return [...actions.values()].filter(action => action?.type === 'zone' || action?.type === 'fish');
 }
@@ -430,6 +433,12 @@ function unheard(chat, index, acted) {
 }
 
 export function shopBalance(chat, { upto, survey, unsent: given = null } = {}) {
+  const game = stateHistory(chat);
+  if (game.chat !== chat) {
+    if (upto !== undefined) upto = game.indexOf(upto);
+    chat = game.chat;
+    survey = undefined;
+  }
   const base = statusMoneyAt(chat, upto ?? Infinity);
   if (!base) return null;
   const queue = readQueue(chat), before = toldBefore(chat);

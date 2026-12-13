@@ -1,6 +1,6 @@
 import { tween, delay } from './lifetime.js';
 import { fixed } from './game-speed.js';
-import { raidTextures, RAID_THEME, CRYSTAL } from './ui/raid-art.js';
+import { raidTextures, RAID_THEME, CRYSTAL, TERA_CRYSTAL } from './ui/raid-art.js';
 import { boxFrame } from './ui/cut-box.js';
 import { themeOf, themeColors } from './ui/theme.js';
 import { RED_TINT } from './ui/compact-box.js';
@@ -16,6 +16,13 @@ const STARS = { x: 5, y: 4, step: 8, count: 5 };
 const TICKS = { x: 5, y: 13, step: 4, width: 3, height: 6, most: 10 };
 const BAND = { x: 3, y: 12, width: 43, height: 8 }; // the wind stripes, behind the ticks
 const BALLS = { x: 5, y: 21, step: 9, count: 4 };
+const TERA_ICON_SCALE = 0.75;
+const TERA_ROW = {
+  balls: { ...BALLS, x: 18, y: 13.5, step: 7, scale: TERA_ICON_SCALE },
+  turns: { x: 3, y: 13, step: 6, count: 2 },
+  cheers: { x: 5, y: 22.5, step: 6.5, count: 3, scale: TERA_ICON_SCALE },
+  orb: { x: 27, y: 23, step: 6.5, count: 3, scale: TERA_ICON_SCALE },
+};
 
 const STORM = [null, 'MOVE_PP_NEAR_EMPTY', 'MOVE_PP_EMPTY'];
 const FLOW = [0, 100, 60];
@@ -37,21 +44,31 @@ async function shake(scene, target, key = 'x') {
   target[key] = base;
 }
 
-/** Stars, turn ticks with the storm, faint balls (spec 3) */
 export class RaidInfoBox {
-  constructor(scene, parent, { x, y }) {
-    this.scene = scene;
+  constructor(scene, parent, { x, y }, { tera = false } = {}) {
+    this.scene = scene; this.tera = tera;
     raidTextures(scene);
     const c = this.container = scene.add.container(x, TOP + y);
     this.x = x;
     const frame = boxFrame(scene, INFO.width, INFO.height);
     this.frame = frame ? scene.add.image(0, 0, frame.key).setOrigin(0) : scene.add.rectangle(0, 0, INFO.width, INFO.height, hex(this.colors.E)).setOrigin(0);
-    this.wind = scene.add.graphics();
-    this.ticks = scene.add.graphics();
-    this.stars = range(STARS.count).map(i => scene.add.image(STARS.x + STARS.step * i, STARS.y, 'raid_star', 'off').setOrigin(0));
+    const icons = ({ x, y, step, count, scale = 1 }, key, frame) =>
+      range(count).map(i => scene.add.image(x + step * i, y, key, frame).setOrigin(0).setScale(scale));
+    this.stars = icons(tera ? { ...STARS, count: 7 } : STARS, 'raid_star', 'off');
     const ball = scene.textures.exists('pb_tray_ball');
-    this.balls = ball ? range(BALLS.count).map(i => scene.add.image(BALLS.x + BALLS.step * i, BALLS.y, 'pb_tray_ball', 'ball').setOrigin(0)) : [];
-    c.add([this.frame, this.wind, this.ticks, ...this.stars, ...this.balls]);
+    this.balls = ball ? icons(tera ? TERA_ROW.balls : BALLS, 'pb_tray_ball', 'ball') : [];
+    c.add(this.frame);
+    if (tera) {
+      this.turns = icons(TERA_ROW.turns, 'numbers', '0').map(digit => digit.setScale(0.75));
+      this.cheers = icons(TERA_ROW.cheers, 'raid_cheer', 'off');
+      this.orb = icons(TERA_ROW.orb, 'raid_orb', 'off');
+      c.add([...this.turns, ...this.cheers, ...this.orb]);
+    } else {
+      this.wind = scene.add.graphics();
+      this.ticks = scene.add.graphics();
+      c.add([this.wind, this.ticks]);
+    }
+    c.add([...this.stars, ...this.balls]);
     parent.add(c);
     this.state = null; this.stage = 0; this.offset = 0; this.blink = 0; this.flashing = null; this.timers = [];
   }
@@ -60,11 +77,24 @@ export class RaidInfoBox {
   async update(next, { instant = false } = {}) {
     const prev = this.state;
     this.state = { ...next };
-    this.stars.forEach((star, i) => star.setFrame(i < next.stars ? 'on' : 'off'));
-    const stage = stormStage(next.turnsLeft, next.faints), jobs = [];
-    if (!prev || instant) {
+    const count = Math.max(STARS.count, next.stars), compact = this.tera && count > STARS.count;
+    this.stars.forEach((star, i) => {
+      star.setFrame(i < next.stars ? 'on' : 'off');
+      if (this.tera) star.setVisible(i < count).setPosition(compact ? 4 + 6 * i : STARS.x + STARS.step * i, compact ? 5 : STARS.y).setScale(compact ? 0.75 : 1);
+    });
+    const jobs = [];
+    if (!prev || instant || this.tera) {
       this.balls.forEach((ball, i) => ball.setFrame(i < next.faints ? 'faint' : 'ball'));
-    } else {
+    }
+    if (this.tera) {
+      const digits = String(next.turnsLeft).padStart(this.turns.length);
+      this.turns.forEach((digit, i) => digit.setVisible(digits[i] !== ' ').setFrame(digits[i] === ' ' ? '0' : digits[i]));
+      this.cheers.forEach((icon, i) => icon.setFrame(i < next.cheersLeft ? 'on' : 'off'));
+      this.orb.forEach((cell, i) => cell.setFrame(next.teraUsed ? 'used' : i < next.teraCharge ? 'on' : 'off'));
+      return;
+    }
+    const stage = stormStage(next.turnsLeft, next.faints);
+    if (prev && !instant) {
       if (next.turnsLeft < prev.turnsLeft) jobs.push(this.dropTicks(next.turnsLeft, prev.turnsLeft));
       if (next.faints > prev.faints) jobs.push(...range(next.faints - prev.faints).map(i => this.faintBall(prev.faints + i)));
       if (stage > this.stage) jobs.push(shake(this.scene, this.container));
@@ -149,8 +179,8 @@ export function barCells(width, n) {
 }
 
 export class BarrierGauge {
-  constructor(scene, boss = () => scene.info?.enemy) {
-    this.scene = scene; this.boss = boss;
+  constructor(scene, boss = () => scene.info?.enemy, { tera = false } = {}) {
+    this.scene = scene; this.boss = boss; this.tera = tera;
     this.bars = 0; this.max = 0; this.ratio = null; this.parts = null; this.flashing = new Set();
     this.follow = () => this.place();
     raidTextures(scene);
@@ -163,8 +193,8 @@ export class BarrierGauge {
     this.detach();
     const bar = s.add.graphics();
     info.container.add(bar);
-    const floor = s.add.image(0, 0, 'raid_floor', 'mark').setOrigin(0).setVisible(false);
-    info.container.add(floor);
+    const floor = this.tera ? null : s.add.image(0, 0, 'raid_floor', 'mark').setOrigin(0).setVisible(false);
+    if (floor) info.container.add(floor);
     this.parts = { info, bar, floor };
     s.events?.on?.('postupdate', this.follow);
     this.place();
@@ -173,7 +203,7 @@ export class BarrierGauge {
 
   detach() {
     this.scene.events?.off?.('postupdate', this.follow);
-    if (this.parts) { this.parts.bar.destroy(); this.parts.floor.destroy(); }
+    if (this.parts) { this.parts.bar.destroy(); this.parts.floor?.destroy(); }
     this.parts = null;
   }
 
@@ -191,10 +221,23 @@ export class BarrierGauge {
     if (!p?.bar.scene) return;
     const g = p.bar.clear();
     barCells(this.width ?? 0, this.max).forEach(({ x, w }, i) => {
-      const color = this.flashing.has(i) ? BAR_COLORS.flash : i < this.bars ? BAR_COLORS.live : BAR_COLORS.broken;
-      g.fillStyle(hex(color)).fillRect(x, 0, w, BAR.height);
-      if (i < this.bars && !this.flashing.has(i)) g.fillStyle(hex(BAR_COLORS.edge)).fillRect(x, BAR.height - 1, w, 1);
+      const flash = this.flashing.has(i), live = i < this.bars;
+      const fill = this.tera ? Math.max(1, Math.round(w * this.shieldRatio)) : flash || live ? w : 0;
+      if (fill < w) g.fillStyle(hex(BAR_COLORS.broken)).fillRect(x, 0, w, BAR.height);
+      if (!fill) return;
+      const color = this.tera ? TERA_CRYSTAL.t : flash ? BAR_COLORS.flash : BAR_COLORS.live;
+      const edge = this.tera ? TERA_CRYSTAL.u : BAR_COLORS.edge;
+      g.fillStyle(hex(color)).fillRect(x, 0, fill, BAR.height);
+      if (!flash) g.fillStyle(hex(edge)).fillRect(x, BAR.height - 1, fill, 1);
     });
+  }
+
+  updateShield(shield, shieldMax) {
+    this.shieldRatio = shield > 0 && shieldMax > 0 ? Math.min(1, shield / shieldMax) : 0;
+    this.max = this.shieldRatio > 0 ? 1 : 0;
+    if (!this.max) { this.detach(); return; }
+    const parts = this.attach();
+    if (parts) { parts.bar.setVisible(true); this.draw(); }
   }
 
   async update(bars, { instant = false } = {}) {
@@ -251,22 +294,25 @@ export class BarrierGauge {
   destroy() { this.detach(); }
 }
 
+/** The raid status box and the gauge attached to the boss's info box. */
 export class RaidStatus {
-  constructor(scene, { corner = 'right' } = {}) {
-    this.scene = scene;
+  constructor(scene, { corner = 'right', tera = false } = {}) {
+    this.scene = scene; this.tera = tera;
     this.container = scene.add.container(0, 0).setDepth(5);
     scene.ui.add(this.container);
-    this.info = new RaidInfoBox(scene, this.container, INFO_SPOTS[corner] ?? INFO_SPOTS.right);
-    this.gauge = new BarrierGauge(scene);
+    this.info = new RaidInfoBox(scene, this.container, INFO_SPOTS[tera ? 'left' : corner] ?? INFO_SPOTS.right, { tera });
+    this.gauge = new BarrierGauge(scene, undefined, { tera });
   }
 
-  async show({ stars = this.scene.raid?.stars ?? 0, turnLimit = this.scene.raid?.turnLimit ?? 10, turnsLeft = turnLimit, bars = 0, faints = 0 } = {}, { instant = false } = {}) {
-    this.state = { stars, turnLimit, turnsLeft, bars, faints };
+  /** instant: no animation when restoring a battle. */
+  async show({ stars = this.scene.raid?.stars ?? (this.tera ? 1 : 0), turnLimit = this.scene.raid?.turnLimit ?? (this.tera ? 15 : 10),
+    turnsLeft = turnLimit, bars = 0, faints = 0, cheersLeft = 3, teraCharge = 0, teraUsed = false, shield = 0, shieldMax = 0 } = {}, { instant = false } = {}) {
+    this.state = { stars, turnLimit, turnsLeft, bars, faints, ...(this.tera && { cheersLeft, teraCharge, teraUsed, shield, shieldMax }) };
     this.container.setVisible(true);
     this.scene.ui.bringToTop?.(this.container);
-    await Promise.all([this.info.update({ stars, turnLimit, turnsLeft, faints }, { instant }), this.gauge.update(bars, { instant })]);
+    await Promise.all([this.info.update(this.state, { instant }), this.tera ? this.gauge.updateShield(shield, shieldMax) : this.gauge.update(bars, { instant })]);
   }
 
-  hide() { this.container.setVisible(false); }
+  hide() { this.container.setVisible(false); if (this.tera) this.gauge.parts?.bar.setVisible(false); }
   destroy() { this.gauge.destroy(); this.info.destroy(); this.container.destroy(); }
 }

@@ -1,0 +1,64 @@
+{
+  "teraFinder": {
+    "repository": "https://github.com/Manu098vm/Tera-Finder",
+    "commit": "f9544dd860aff6a5d7d20fd03f68db8ac371ad11",
+    "license": "GPL-3.0"
+  },
+  "raidCrawler": {
+    "repository": "https://github.com/LegoFigure11/RaidCrawler",
+    "commit": "6beb6601e95fcd220807eb2bb9b0698dc20d2226",
+    "license": "GPL-3.0"
+  },
+  "subareas": {
+    "boundaries": [
+      {
+        "place": "socarrat-trail",
+        "map": "https://archives.bulbagarden.net/media/upload/3/36/Paldea_Socarrat_Trail_Map.png",
+        "sha256": "484671ddcc84a68dcc527ff0a9ebe4eccb11fc2a0e14be71c7d75e10f550cdf5"
+      },
+      {
+        "place": "timeless-woods",
+        "map": "https://archives.bulbagarden.net/media/upload/8/8b/Kitakami_Timeless_Woods_Map.png",
+        "sha256": "44178933fe1bb46694b50971c504343129bfa26e1361d31b0c81efc2b5be92f2"
+      }
+    ],
+    "projection": "https://raw.githubusercontent.com/Manu098vm/Tera-Finder/f9544dd860aff6a5d7d20fd03f68db8ac371ad11/TeraFinder.Plugins/Utils/ImagesUtil.cs",
+    "rule": "지도 경계 안쪽으로 확인한 SpawnPointID만 하위 장소에 연결. 상위 AreaID와 지방 전체의 지점 수는 그대로 유지한다."
+  },
+  "derived": {
+    "groups.json": {
+      "from": [
+        "https://raw.githubusercontent.com/Manu098vm/Tera-Finder/f9544dd860aff6a5d7d20fd03f68db8ac371ad11/TeraFinder.Core/Resources/raid_default/paldea_locations.json",
+        "https://raw.githubusercontent.com/Manu098vm/Tera-Finder/f9544dd860aff6a5d7d20fd03f68db8ac371ad11/TeraFinder.Core/Resources/raid_default/kitakami_locations.json",
+        "https://raw.githubusercontent.com/Manu098vm/Tera-Finder/f9544dd860aff6a5d7d20fd03f68db8ac371ad11/TeraFinder.Core/Resources/raid_default/blueberry_locations.json",
+        "https://raw.githubusercontent.com/Manu098vm/Tera-Finder/f9544dd860aff6a5d7d20fd03f68db8ac371ad11/TeraFinder.Core/Misc/AreaNames.cs",
+        "https://raw.githubusercontent.com/Manu098vm/Tera-Finder/f9544dd860aff6a5d7d20fd03f68db8ac371ad11/TeraFinder.Plugins/Forms/EditorForm.cs",
+        "https://raw.githubusercontent.com/Manu098vm/Tera-Finder/f9544dd860aff6a5d7d20fd03f68db8ac371ad11/TeraFinder.Plugins/Utils/ImagesUtil.cs",
+        "https://raw.githubusercontent.com/Manu098vm/Tera-Finder/f9544dd860aff6a5d7d20fd03f68db8ac371ad11/TeraFinder.Plugins/Resources/paldea.jpg",
+        "https://raw.githubusercontent.com/Manu098vm/Tera-Finder/f9544dd860aff6a5d7d20fd03f68db8ac371ad11/TeraFinder.Plugins/Resources/kitakami.jpg",
+        "https://raw.githubusercontent.com/LegoFigure11/RaidCrawler/6beb6601e95fcd220807eb2bb9b0698dc20d2226/RaidCrawler.Tests/Blocks/newt_56_761_Calm_4_7_4_3_31_25_VL/base",
+        "https://raw.githubusercontent.com/LegoFigure11/RaidCrawler/6beb6601e95fcd220807eb2bb9b0698dc20d2226/RaidCrawler.Tests/Blocks/lisa_30_449_Gentle_21_31_25_21_8_31_SL/base"
+      ],
+      "sha256_of_source": {
+        "TeraFinder.Core/Resources/raid_default/paldea_locations.json": "dfbf520dc251e2bc404c35cbfd05b14914a6ae9040d510a098e67f08afdc3bfe",
+        "TeraFinder.Core/Resources/raid_default/kitakami_locations.json": "bd895ebc472afcaac869ac1d61fdbafbee4080e9a9c0163d22010b9935a1e1a9",
+        "TeraFinder.Core/Resources/raid_default/blueberry_locations.json": "088f3e54c388c1e882ec9ce0ce3175c54c745829880b2a31d1c1606c7cec2a0d",
+        "TeraFinder.Core/Misc/AreaNames.cs": "a5a9b4d7e30b9db96d3dd847fb9322ce87dda4f1b971643afcb1e10861df243e",
+        "TeraFinder.Plugins/Forms/EditorForm.cs": "2cb52a60b2bbb05d6cd87ed5a281d46ddfd545844fc4f945689be16b88927e96",
+        "TeraFinder.Plugins/Utils/ImagesUtil.cs": "220e6afdae2d206a1a94830584d5363d5a3c1db81ffa426ec406553a6e9e368e",
+        "TeraFinder.Plugins/Resources/paldea.jpg": "0c7c06d5380747ba561e1191c3f07beee7ae60cd4ee6825c690aa5d329f038e9",
+        "TeraFinder.Plugins/Resources/kitakami.jpg": "576cfd8180b2fbffbd46ae5f853c54af1a4850a0fd6fa0e6ed0016f47d0baac0",
+        "RaidCrawler.Tests/Blocks/newt_56_761_Calm_4_7_4_3_31_25_VL/base": "941351accce81360d1c73457849671bdfb89d73babd7b303a9621a81f04e4d9b",
+        "RaidCrawler.Tests/Blocks/lisa_30_449_Gentle_21_31_25_21_8_31_SL/base": "4d106d2b654e12d1796b690472a4b1ca8e523111cc79446fa77cafb2939d31fc"
+      },
+      "rule": "지점 JSON의 AreaID-LotteryGroup-SpawnPointID를 AreaNames로 읽고 그룹마다 지점을 센다. 일일 수는 Tera-Finder의 지방별 레이드 목록 크기. 팔데아 그룹별 추첨 수는 RaidCrawler의 두 판 저장 데이터에서 활성 슬롯을 센 값."
+    }
+  },
+  "normalization": "JSON UTF-8, LF. SHA-256 of upstream uses raw bytes.",
+  "files": [
+    "groups.json"
+  ],
+  "sha256": {
+    "groups.json": "6974499fa94e1b5d0034ab2397fe44a1d16ba292aa90c405c8235602a4104fce"
+  }
+}

@@ -3,7 +3,7 @@ import { say } from './screen-text.mjs';
 import { regionName, itemPicture } from './shop-card.mjs';
 import { PR_BASE, panelSpriteUrl } from './panel-html.mjs';
 import { itemIcon, namesFor } from './panel.mjs';
-import { withParticle } from './diary.mjs';
+import { withParticle, typeName } from './diary.mjs';
 import { BIOMES } from '../view/arena.js';
 import { spriteIdOf } from '../engine/mon.mjs';
 import { ZONE_MS, ZONE_ART_CSS, ZONE_EDGES, sceneOf, fieldArt, coverArt, dropSpotCss, fieldTime } from './zone-art.mjs';
@@ -39,7 +39,7 @@ export function zoneCardView(zone, { lang, sim, mem = {}, buttonsOff = false, ba
 
     const live = !past && !buttonsOff && !zone.waiting;
     return { n: r.n, got: r.got, status, outcome, told: r.told,
-      mon: r.species ? { species: r.species, name: speciesName(r.species), spriteId: spriteId(r.species), level: r.level } : null,
+      mon: r.species ? { species: r.species, name: speciesName(r.species), spriteId: spriteId(r.species), level: r.level, ...teraOf(r.teraType, lang) } : null,
       item: r.item ? { id: r.item, name: names.item(r.item), icon: itemIcon(r.item, sim) } : null,
       canTell: live && status !== 'cancelled', canRedo: live && !iron && status === 'done' && !!r.redo, cancels: r.redo?.cancels.length ?? 0, wait: fighting,
       act: buttonsOff || status === 'cancelled' ? null : status === 'ready' ? 'open' : status === 'progress' ? 'resume' : null };
@@ -58,6 +58,8 @@ export function zoneCardView(zone, { lang, sim, mem = {}, buttonsOff = false, ba
   const scene = sceneOf(zone.terrain);
   return { key: zone.key, phase: past ? 'past' : 'open', place, sub, look: lookOf(zone), scene, time: fieldTime(scene, zone.time), arena: arenaOf(zone.terrain), water: zone.water, rows,
     tries: zone.tries, ended: zone.ended, locked: zone.locked, why: zone.why,
+
+    ...(zone.tera?.available && !past && !zone.ended ? { tera: say(lang, 'zone.tera.ready') } : {}),
     search: zone.search ? { species: zone.search, spriteId: spriteId(zone.search) } : null,
     last: last ? lastTry(last, { lang, names, sim, speciesName, spriteId, row: lastRow?.n === last.n ? lastRow : null }) : null,
     history, histOpen: !!mem.history && history.length > 0, slide: !!mem.slide, ask: asked ? { n: asked.n, cancels: asked.cancels } : null,
@@ -77,7 +79,10 @@ function denView(zone, { lang, battleNow, open, buttonsOff, busy, elsewhere }) {
   const unfinished = !!d.battle && (d.phase === 'ready' || d.phase === 'open');
   const act = unfinished ? (d.phase === 'open' || now?.status === 'progress' ? 'resume' : 'open') : null;
   const mine = !!open && open === d.battle;
-  return { stars: d.stars, rare: !!d.rare, line: say(lang, d.rare ? 'zone.den.rare' : 'zone.den'), action: act ? 'zonedenbtl' : 'zoneden', act,
+
+  const tera = d.kind === 'tera';
+  return { stars: d.stars, rare: !!d.rare, ...(tera ? { tera: true } : {}), ...(d.black ? { black: true } : {}),
+    line: say(lang, tera ? (d.black ? 'zone.crystal.black' : 'zone.crystal') : d.rare ? 'zone.den.rare' : 'zone.den'), action: act ? 'zonedenbtl' : 'zoneden', act,
     label: say(lang, act ? (act === 'open' ? 'card.open' : 'card.resume') : 'zone.den.go'), off: busy || (act ? elsewhere && !mine : !!zone.locked || !!open || !!zone.waiting) };
 }
 
@@ -97,7 +102,7 @@ function lastTry(z, { lang, names, sim, speciesName, spriteId, row = null }) {
   const item = z.item ? names.item(z.item) : null;
   switch (z.got) {
   case 'item': return { got: 'item', item: { id: z.item, icon: itemIcon(z.item, sim) }, line: say(lang, 'zone.item', { item: withParticle(lang, item, '을/를') }) };
-  case 'battle': return { got: 'battle', mon: { species: z.species, name: speciesName(z.species), spriteId: spriteId(z.species) }, status: row?.status ?? null, outcome: row?.outcome ?? null,
+  case 'battle': return { got: 'battle', mon: { species: z.species, name: speciesName(z.species), spriteId: spriteId(z.species), ...teraOf(z.teraType, lang) }, status: row?.status ?? null, outcome: row?.outcome ?? null,
     line: row?.status === 'done' ? outcomeLine(lang, speciesName(z.species), row.outcome) : null };
   default: return { got: 'none', line: say(lang, 'zone.none') };
   }
@@ -124,11 +129,15 @@ function listRows(view, lang, picture) {
   }).join('');
 }
 
+const teraOf = (type, lang) => (type ? { tera: say(lang, 'zone.tera.type', { type: typeName(type, lang) }) } : {});
+
 function denRow(view) {
   const d = view.den, w = view.wish;
   if (d) {
-    const stars = `<span class="x-risu-pkb-zndens" aria-label="${d.stars}★">${'★'.repeat(d.stars)}<span class="x-risu-pkb-zndeno">${'★'.repeat(5 - d.stars)}</span></span>`;
-    return `<div class="x-risu-pkb-znden${d.rare ? ' x-risu-pkb-zndenr' : ''}"><i class="x-risu-pkb-zndenb"></i><span class="x-risu-pkb-zndent">${esc(d.line)}</span>${stars}`
+    const stars = `<span class="x-risu-pkb-zndens" aria-label="${d.stars}★">${'★'.repeat(d.stars)}<span class="x-risu-pkb-zndeno">${'★'.repeat(Math.max(0, 5 - d.stars))}</span></span>`;
+
+    const mark = d.tera ? `<i class="x-risu-pkb-zncrys${d.black ? ' x-risu-pkb-zncrysk' : ''}" data-placeholder="tera-crystal"></i>` : '<i class="x-risu-pkb-zndenb"></i>';
+    return `<div class="x-risu-pkb-znden${d.rare ? ' x-risu-pkb-zndenr' : ''}${d.tera ? ' x-risu-pkb-zndenc' : ''}">${mark}<span class="x-risu-pkb-zndent">${esc(d.line)}</span>${stars}`
       + `${btn(view.key, d.action, esc(d.label), { cls: `x-risu-pkb-zndengo${d.off ? ' x-risu-pkb-znoff' : ''}`, off: d.off })}</div>`;
   }
 
@@ -171,7 +180,7 @@ function resultLine(view, lang, picture, battleLine) {
     : last.got === 'battle' ? '<span class="x-risu-pkb-znex"></span>'
     : last.got === 'item' ? itemPicture(last.item.icon, picture) : '<span class="x-risu-pkb-zndot"></span>';
   const quiet = last.got !== 'battle' && last.got !== 'item';
-  return `<div class="x-risu-pkb-znres${quiet ? ' x-risu-pkb-znres-quiet' : ''}">${icon}<span>${esc(line)}</span></div>`;
+  return `<div class="x-risu-pkb-znres${quiet ? ' x-risu-pkb-znres-quiet' : ''}">${icon}<span>${esc(line)}${last.mon?.tera ? ` · ${esc(last.mon.tera)}` : ''}</span></div>`;
 }
 
 const note = n => (n ? `<div class="x-risu-pkb-note x-risu-pkb-note-${n.kind}">${esc(n.text).replaceAll('\n', '<br>')}</div>` : '');
@@ -194,7 +203,7 @@ function rowChip(r, lang) {
 
 function historyRow(view, r, lang, picture) {
   const icon = r.mon ? img(picture({ spriteId: r.mon.spriteId }), 'x-risu-pkb-znhip') : r.item ? itemPicture(r.item.icon, picture) : '<span class="x-risu-pkb-zndot"></span>';
-  const name = r.mon ? `<span class="x-risu-pkb-znhnm">${esc(r.mon.name)}</span><span class="x-risu-pkb-znhlv">Lv${esc(r.mon.level)}</span>`
+  const name = r.mon ? `<span class="x-risu-pkb-znhnm">${esc(r.mon.name)}</span><span class="x-risu-pkb-znhlv">Lv${esc(r.mon.level)}${r.mon.tera ? ` · ${esc(r.mon.tera)}` : ''}</span>`
     : r.item ? `<span class="x-risu-pkb-znhnm">${esc(r.item.name)}</span>`
       : `<span class="x-risu-pkb-znhnm x-risu-pkb-znhq">${esc(say(lang, 'zone.none'))}</span>`;
   const item = `n${r.n}`;
@@ -240,6 +249,7 @@ export function renderZoneInside(view, lang, { picture = directPicture, battleLi
   }
 
   const main = `<div class="x-risu-pkb-znmain">${top}<div class="x-risu-pkb-znlist">${listRows(view, lang, picture)}</div>${denRow(view)}`
+    + (view.tera ? `<div class="x-risu-pkb-znden x-risu-pkb-zntera"><span class="x-risu-pkb-zndent">${esc(view.tera)}</span></div>` : '')
     + `${resultLine(view, lang, picture, battleLine)}${note(view.note)}${fieldWindow(view, lang, picture)}</div>`;
   const hist = view.histOpen ? `<div class="x-risu-pkb-znhcell">${historyPanel(view, lang, picture)}</div>` : '';
   return `<div class="x-risu-pkb-box x-risu-pkb-l-${look}${view.histOpen ? ' x-risu-pkb-znopen' : ''}${view.slide ? ' x-risu-pkb-znslide' : ''}">${head}`
@@ -289,11 +299,15 @@ export const ZONE_CSS = [
   `.x-risu-pkb-zndenb{flex:none;width:7px;height:22px;border-radius:4px;background:linear-gradient(180deg,#ffd9d3,#e8483f 55%,#b8261d);box-shadow:0 0 6px #f07a70;animation:pkb-zndenb 1.6s ease-in-out infinite alternate;}`,
   `.x-risu-pkb-zndenr .x-risu-pkb-zndenb{background:linear-gradient(180deg,#eadcff,#8b4fd8 55%,#5a2aa0);box-shadow:0 0 6px #a77ae6;}`,
   `@keyframes pkb-zndenb{from{opacity:.75;}to{opacity:1;}}`,
+
+  `.x-risu-pkb-zndenc{border-color:${RAID_LOOKS.tera.band};background:${RAID_LOOKS.tera.fill};color:${RAID_LOOKS.tera.ink};box-shadow:0 2px 0 ${RAID_LOOKS.tera.edge};}`,
+  `.x-risu-pkb-zncrys{flex:none;width:16px;height:16px;border-radius:3px;background:${RAID_LOOKS.tera.band};box-shadow:inset 0 0 0 2px ${RAID_LOOKS.tera.edge},0 0 6px #6fd3e8;animation:pkb-zndenb 1.6s ease-in-out infinite alternate;}`,
+  `.x-risu-pkb-zncrysk{background:#2a2f3a;box-shadow:inset 0 0 0 2px #0e1117,0 0 6px #7f6fd8;}`,
   `.x-risu-pkb-zndent{flex:1 1 auto;min-width:0;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}`,
   `.x-risu-pkb-zndens{flex:none;color:#e0a100;letter-spacing:-1px;font-size:12px;}`,
   `.x-risu-pkb-zndeno{color:#e3d9c7;}`,
   `.x-risu-pkb-btn.x-risu-pkb-zndengo{flex:none;width:auto;padding:5px 12px 4px;font-size:12.5px;white-space:nowrap;}`,
-  `@media (prefers-reduced-motion: reduce){.x-risu-pkb-zndenb{animation:none;}}`,
+  `@media (prefers-reduced-motion: reduce){.x-risu-pkb-zndenb,.x-risu-pkb-zncrys{animation:none;}}`,
 
   `.x-risu-pkb-znfield{position:relative;aspect-ratio:320 / 140;overflow:hidden;}`,
 

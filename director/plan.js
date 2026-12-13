@@ -12,6 +12,7 @@ import { gimmickSuffix, specGimmicks, maxEntries, maxDeniedSource } from './step
 import { formatRules } from '../engine/rules.mjs';
 import { battleRuleGen } from '../engine/generation.mjs'; // the battle's rule generation (0.1.0 G2 - steps-mega.js specGimmicks)
 import { commitChoice } from '../ai/commit.js';
+import { twinSeat } from '../engine/seats.mjs';
 import { positionAt } from './read.js';
 import { screenLog, recordingView } from './text.js';
 import { sameName, sideParts } from '../story/blocks.mjs';
@@ -105,7 +106,45 @@ function resolveMine(ctx, request, me) {
   return { reason: 'noMove' };
 }
 
-function resolveFoe(battle, request, foe, i = 0, side = battle.sides[1]) {
+const AI_WORDS = Object.freeze({ terastallize: 'tera', zmove: 'z' }); // the AI's gimmick names (ai/index.js) as command words
+const KIND_OF = Object.freeze({ tera: 'terastallize' }); // a command word as the kind in a choice
+
+const raidBoss = (battle, side) => !!battle.storyRaid && side.n === 1; // engine/raid.mjs
+
+const SPENT = Object.freeze({
+  mega: ['-mega', p => p.species.isMega], ultra: ['-burst', p => p.species.name === 'Necrozma-Ultra'], tera: ['-terastallize', p => !!p.terastallized] });
+
+function twinSpent(side, gimmick) {
+  const twin = twinSeat(side);
+  if (!twin) return false;
+  if (gimmick === 'z') return !!twin.zMoveUsed;
+  const [line, now] = SPENT[gimmick] ?? [];
+  return !!line && (twin.pokemon.some(now) || twin.battle.log.some(entry => entry.startsWith(`|${line}|${twin.id}`)));
+}
+
+function foeGimmick(battle, request, foe, i, index, side, used, aiGimmick) {
+  const pokemon = side.active[i], option = request.active[i].moves[index], z = request.active[i].canZMove?.[index];
+
+  const at = () => (z ? Number(targetLoc(battle, pokemon, { ...option, target: z.target }, foe.at)) || null : wantedLoc(pokemon, foe.at));
+  const fit = word => {
+    if (!word || twinSpent(side, word)) return '';
+    if (raidBoss(battle, side)) {
+
+      const entry = request.active[i].maxMoves?.maxMoves?.[index];
+      return word === 'dynamax' && entry && !entry.disabled && entry.move !== 'maxguard' ? ' dynamax' : '';
+    }
+
+    if (word === 'dynamax' && !pokemon?.m.dynamaxAce) return '';
+
+    const marked = pokemon?.m.trainerGimmicks;
+    const limit = marked && word !== 'z' ? { z: used.z, gimmick: !!used.kinds?.has(KIND_OF[word] ?? word) } : used;
+    return gimmickWord(word, request, {}, i, index, limit);
+  };
+  const written = fit(foe.gimmick);
+  return written || (aiGimmick ? fit((g => AI_WORDS[g] ?? g)(aiGimmick(i, index + 1, used, at()))) : '');
+}
+
+function resolveFoe012(battle, request, foe, i = 0, side = battle.sides[1]) {
   if (!foe || !plain(request)) return null;
   const pokemon = side.active[i];
   if (!request.active[i] || !pokemon || pokemon.fainted) return null;
@@ -115,6 +154,30 @@ function resolveFoe(battle, request, foe, i = 0, side = battle.sides[1]) {
     const index = request.active[i].moves.findIndex(option => option.id === foe.move && !option.disabled && (option.pp ?? 1) > 0);
     if (index >= 0 && tools.includes('taunt') && battle.dex.moves.get(foe.move).category === 'Status') return null;
     return index < 0 ? null : `move ${index + 1}${targetLoc(battle, pokemon, request.active[i].moves[index], foe.at)}`;
+  }
+  return resolveFoe(battle, request, foe, i, side, { gimmicks: false });
+}
+
+function resolveFoe(battle, request, foe, i = 0, side = battle.sides[1], { used = {}, aiGimmick = null, gimmicks = true } = {}) {
+  if (!foe || !plain(request)) return null;
+  const pokemon = side.active[i];
+  if (!request.active[i] || !pokemon || pokemon.fainted) return null;
+  const tools = toolsOn(battle, pokemon);
+  if (tools.length && foe.kind !== 'move') return null;
+  if (foe.kind === 'move') {
+    const active = request.active[i];
+    const index = active.moves.findIndex(option => option.id === foe.move && (option.pp ?? 1) > 0);
+    if (index < 0 || (tools.includes('taunt') && battle.dex.moves.get(foe.move).category === 'Status')) return null;
+    const option = active.moves[index];
+    const suffix = gimmicks ? foeGimmick(battle, request, foe, i, index, side, used, aiGimmick) : '';
+
+    const maxed = raidBoss(battle, side) ? (suffix === ' dynamax' ? active.maxMoves?.maxMoves?.[index] : null) : maxEntries(request, pokemon, i, suffix === ' dynamax')?.[index];
+    if (suffix !== ' zmove' && (maxed ? maxed.disabled : option.disabled)) return null;
+    const z = suffix === ' zmove';
+    const aimed = z ? { ...option, target: active.canZMove[index].target } : maxed ? { ...option, target: maxed.target } : option;
+    const choice = `move ${index + 1}${targetLoc(battle, pokemon, aimed, foe.at)}${suffix}`;
+    spend(used, choice);
+    return choice;
   }
   if (foe.kind === 'switch') {
     const slot = slotOf(side, foe.target);
@@ -159,11 +222,13 @@ function placeTurn(battle, turn) {
   return { turn: placed, from };
 }
 
+const wantedLoc = (user, at) => (at ? (at.startsWith(user.side.n % 2 ? 'foe' : 'me') ? -1 : 1) * (at.endsWith('2') ? 2 : 1) : null);
+
 function targetLoc(battle, user, option, at) {
   if (battle.activePerHalf === 1) return '';
   const where = moveTargets(battle, user, option.target ?? battle.dex.moves.get(option.id).target);
   if (!where.choose) return '';
-  const wanted = at ? (at.startsWith(user.side.n % 2 ? 'foe' : 'me') ? -1 : 1) * (at.endsWith('2') ? 2 : 1) : null;
+  const wanted = wantedLoc(user, at);
   const target = where.targets.find(t => t.loc === wanted) ?? where.targets.find(t => !t.ally) ?? where.targets[0];
   return target ? ` ${target.loc}` : '';
 }
@@ -242,12 +307,34 @@ async function resolveDouble(ctx, request, turn) {
   return { choice: joinParts(picks) };
 }
 
-async function foeDouble(battle, side, turn, enemy, keys) {
+async function foeDouble012(battle, side, turn, enemy, keys) {
   const request = side.activeRequest;
-  const parts = keys.slice(0, request.active?.length ?? 0).map((key, i) => resolveFoe(battle, request, turn[key], i, side));
+  const parts = keys.slice(0, request.active?.length ?? 0).map((key, i) => resolveFoe012(battle, request, turn[key], i, side));
   if (!parts.some(Boolean)) return null;
   const ai = (await enemy(parts)).split(', ');
   return parts.map((part, i) => part ?? ai[i]).join(', ');
+}
+
+async function foeDouble(battle, side, turn, enemy, keys, how) {
+  const request = side.activeRequest;
+  const slots = keys.slice(0, request.active?.length ?? 0);
+
+  const parts = [];
+  for (const i of slots.map((_, i) => i).sort((a, b) => !!turn[slots[b]]?.gimmick - !!turn[slots[a]]?.gimmick)) parts[i] = resolveFoe(battle, request, turn[slots[i]], i, side, how);
+  if (!parts.some(Boolean)) return null;
+  const ai = (await enemy(parts)).split(', ');
+  const extras = ai.slice(slots.length);
+
+  const bare = parts.map((part, i) => (part ? resolveFoe(battle, request, turn[slots[i]], i, side, { gimmicks: false }) : ai[i]));
+  return { choice: [...parts.map((part, i) => part ?? ai[i]), ...extras].join(', '), bare: bare.every(Boolean) ? [...bare, ...extras].join(', ') : null };
+}
+
+function spend(used, choice) {
+  for (const part of String(choice).split(',')) {
+    const kind = / (mega|terastallize|ultra|dynamax)$/.exec(part.trim())?.[1];
+    if (/ zmove$/.test(part.trim())) used.z = true;
+    else if (kind) { used.gimmick = true; (used.kinds ??= new Set()).add(kind); }
+  }
 }
 
 const breaks = (battle, from) => battle.ended || battle.log.slice(from).some(line => line.startsWith('|faint|'))
@@ -279,11 +366,13 @@ export async function planTurns(sim, snapshot, turns, { options = {}, enemyAI, n
     };
     await readOn();
     const logFrom = battle.log.length;
-    const ctx = { battle, bag, run, names, lang, wild, gimmicks: specGimmicks(snapshot.spec, { champions: formatRules(sim, battle.format).champions, gen: battleRuleGen(battle) }) };
+    const ctx = { battle, bag, run, names, lang, wild, gimmicks: specGimmicks(snapshot.spec, { champions: formatRules(sim, battle.format).champions, gen: battleRuleGen(battle), battle }) };
     const double = battle.activePerHalf > 1;
     const entries = [], results = [];
 
-    const ai = async (id, given) => enemyAI(battle, id, given);
+    const ai = async (id, given, spent) => enemyAI(battle, id, given, spent);
+
+    const words = !!snapshot.spec?.writtenAll013;
     const others = () => battle.sides.slice(1).filter(side => side.activeRequest && !side.activeRequest.wait);
     const keysOf = side => (side.n === 3 ? ['foe2'] : battle.sides.length > 2 ? ['foe'] : FOES);
     const p1 = () => battle.sides[0].activeRequest;
@@ -312,13 +401,35 @@ export async function planTurns(sim, snapshot, turns, { options = {}, enemyAI, n
       }
       const logFrom = battle.log.length, turn = battle.turn, given = inputs.length;
 
-      const theirs = [];
-      for (const side of others()) {
-        const enemy = given => ai(side.id, given);
-        let choice = side.id === 'p3' ? null : double ? await foeDouble(battle, side, command, enemy, keysOf(side)) : resolveFoe(battle, side.activeRequest, command.foe);
-        if (!choice) choice = await enemy();
-        theirs.push([side.id, choice]);
+      const decided = new Map(), usedBy = new Map(), sides = others();
+      if (!words) {
+        for (const side of sides) {
+          const enemy = given => ai(side.id, given, { legacy: true });
+          let choice = side.id === 'p3' ? null : double ? await foeDouble012(battle, side, command, enemy, keysOf(side)) : resolveFoe012(battle, side.activeRequest, command.foe);
+          if (!choice) choice = await enemy();
+          decided.set(side, [side.id, choice, null]);
+        }
       }
+
+      const order = [...sides], [first, second] = [order.find(s => s.n === 1), order.find(s => s.n === 3)];
+      if (first && second && twinSeat(first) === second && keysOf(second).some(key => command[key]?.gimmick) && !keysOf(first).some(key => command[key]?.gimmick)) {
+        order.splice(order.indexOf(first), 1);
+        order.splice(order.indexOf(second) + 1, 0, first);
+      }
+      for (const side of words ? order : []) {
+        const enemy = given => ai(side.id, given);
+        const used = usedBy.get(twinSeat(side)) ?? { gimmick: false, z: false, kinds: new Set() };
+        usedBy.set(side, used);
+        const aiGimmick = (i, slot, now, at) => { try { return enemyAI.gimmickFor?.(battle, side.id, i, slot, now, at) ?? ''; } catch { return ''; } };
+        const how = { used, aiGimmick };
+        const single = () => { const choice = resolveFoe(battle, side.activeRequest, command.foe, 0, side, how);
+          return choice && { choice, bare: resolveFoe(battle, side.activeRequest, command.foe, 0, side, { gimmicks: false }) }; };
+        const written = side.id === 'p3' ? null : double ? await foeDouble(battle, side, command, enemy, keysOf(side), how) : single();
+        const choice = written?.choice ?? await enemy();
+        spend(used, choice);
+        decided.set(side, [side.id, choice, written?.bare ?? null]);
+      }
+      const theirs = sides.map(side => decided.get(side));
       if (!input(['p1', mine.choice])) {
 
         const retried = p1()?.active ?? [];
@@ -336,11 +447,34 @@ export async function planTurns(sim, snapshot, turns, { options = {}, enemyAI, n
         continue;
       }
       commitChoice(battle, 'p1', mine.choice);
-      if (!run.ends(mine.choice)) {
+      if (!run.ends(mine.choice) && !words) {
         for (let [id, choice] of theirs) {
           let accepted = input([id, choice]);
           if (!accepted) { choice = await ai(id); accepted = input([id, choice]); }
           if (!accepted) throw new Error(`Engine rejected ${id} choice: ${choice}`);
+          commitChoice(battle, id, choice);
+        }
+      } else if (!run.ends(mine.choice)) {
+
+        const tried = (id, choice) => {
+          const at = inputs.length;
+          if (input([id, choice])) return true;
+          inputs.length = at;
+          battle.getSide(id)?.clearChoice();
+          return false;
+        };
+        const played = new Map(theirs.map(([id, choice]) => [id, choice]));
+        for (let [id, choice, bare] of theirs) {
+          let accepted = tried(id, choice);
+          if (!accepted && bare && bare !== choice) accepted = tried(id, choice = bare); // the written moves still played, without the gimmick
+          if (!accepted) {
+
+            const twin = twinSeat(battle.getSide(id)), spent = {};
+            if (twin && played.has(twin.id)) spend(spent, played.get(twin.id));
+            accepted = tried(id, choice = await ai(id, undefined, spent));
+          }
+          if (!accepted) throw new Error(`Engine rejected ${id} choice: ${choice}`);
+          played.set(id, choice);
           commitChoice(battle, id, choice);
         }
       }

@@ -1,5 +1,5 @@
 // from pokerogue src/ui/handlers/command-ui-handler.ts @ 7d7da4a8 (AGPL-3.0-only)
-// Modified for PokeTale on 2026-11-22. See view/LICENSE-NOTE.md.
+// Modified for PokeTale on 2026-12-13. See view/LICENSE-NOTE.md.
 // from pokerogue src/ui/handlers/fight-ui-handler.ts @ 7d7da4a8 (AGPL-3.0-only)
 
 import { zTextures } from './z-art.js';
@@ -117,6 +117,7 @@ class GimmickButtons {
   draw(container, fight) {
     const m = this.menu, s = this.scene;
     this.stop();
+    if (m.mode === 'cheer') return; // a Tera raid's cheers (action-menu.js): no gimmick button
     if (this.buttons.some(button => PAINTED.has(button.kind))) zTextures(s); // our pictures, painted once (z-art.js)
     if (fight) {
       const lit = this.lit;

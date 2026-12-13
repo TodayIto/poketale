@@ -1,0 +1,37 @@
+{
+  "bulbapedia": {
+    "title": "Pokémon Den",
+    "url": "https://bulbapedia.bulbagarden.net/w/index.php?title=Pok%C3%A9mon_Den&oldid=4676568",
+    "revision": 4676568,
+    "section": "Mechanics / Active and inactive dens, 굴 목록"
+  },
+  "pkhex": {
+    "repository": "https://github.com/kwsch/PKHeX",
+    "commit": "a95509648a4e74fc6bb1cc906e7c89f45a491d64",
+    "license": "GPL-3.0"
+  },
+  "research": "사용자 조사 — Bulbapedia Pokémon Den 굴 목록과 PKHeX RaidSpawnList8의 본편·Armor·Crown 세 블록에 같은 규칙 적용. 갑옷섬 90곳과 왕관설원 86곳에서도 각각 하루 8곳을 독립 추첨한다. PKHeX에서는 블록 구분과 크기를 확인했다.",
+  "exclusions": "감시탑 유적지의 Watchtower Lair(특수 굴)와 거인의 침소 레지기가스 굴 제외. PokeAPI 일반·레어 별 등급 표에 남는 일반 굴은 각각 2곳과 21곳.",
+  "derived": {
+    "daily.csv": {
+      "from": [
+        "https://bulbapedia.bulbagarden.net/w/index.php?title=Pok%C3%A9mon_Den&oldid=4676568&action=raw",
+        "https://raw.githubusercontent.com/kwsch/PKHeX/a95509648a4e74fc6bb1cc906e7c89f45a491d64/PKHeX.Core/Saves/Substructures/Gen8/SWSH/RaidSpawnList8.cs",
+        "https://raw.githubusercontent.com/kwsch/PKHeX/a95509648a4e74fc6bb1cc906e7c89f45a491d64/PKHeX.Core/Saves/Access/SaveBlockAccessor8SWSH.cs"
+      ],
+      "sha256_of_source": {
+        "Pokémon Den": "4a6022be1fc337a4b173c14c7629c2ca5ced063739c80e60f099bc787b633609",
+        "RaidSpawnList8.cs": "e193b405d6fd2c7724266e2ed0a260e1c11db784f8d7082a37b1cb3cd89fcb87",
+        "SaveBlockAccessor8SWSH.cs": "b08fbac956eaff2c9c78bd3abfc12234f95561bd33e89dfc5cba6d455feb632a"
+      },
+      "rule": "와일드에리어 일반 굴 99곳과 가득 찬 자연 활성 굴 8곳. DLC는 R1·R2별 일반 굴 수와 사용자 조사 일일 수를 사용하고 각 합계를 PokeAPI와 대조한다."
+    }
+  },
+  "normalization": "CSV UTF-8, LF. SHA-256 of upstream uses raw bytes.",
+  "files": [
+    "daily.csv"
+  ],
+  "sha256": {
+    "daily.csv": "ad7bed32545cee60481a14813df1d00a9b760801af7f7cc11b9d5f24f95c8737"
+  }
+}

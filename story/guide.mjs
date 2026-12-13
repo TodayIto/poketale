@@ -25,7 +25,7 @@ export function guideShows(read, { raid = false } = {}) {
     else if (e.type === 'move' && e.z) found.add('zmove');
     else if (['mega', 'burst', 'dynamax', 'tera'].includes(e.type)) found.add(e.type);
   }
-  if (raid) found.add('raid');
+  if (raid) found.add(raid === 'tera' ? 'teraRaid' : 'raid'); // a Tera raid (public PR #85): its own line
   return SHOWS.filter(key => found.has(key)).join(' ');
 }
 

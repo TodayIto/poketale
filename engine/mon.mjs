@@ -44,7 +44,7 @@ function levelUpMoves(learnset, level, known = () => true) {
 	return moves.length ? moves : [...new Set(learnset.filter(([at, move]) => at === 0 && known(move)).map(([, move]) => move))].slice(-MAX_MOVES);
 }
 
-export function completeSet(dex, set, rng, { levelUp, label = set.species, tera = true, oneSpecial = false, movesUpTo = null, requiredMove = null } = {}) {
+export function completeSet(dex, set, rng, { levelUp, label = set.species, tera = true, oneSpecial = false, movesUpTo = null, requiredMove = null, shinyRolls = 0 } = {}) {
 	const out = { ...set };
 	const species = dex.species.get(out.species);
 	const known = move => !movesUpTo || (requiredMove && toID(move) === requiredMove) || inGen(dex, 'moves', move, movesUpTo);
@@ -89,6 +89,7 @@ export function completeSet(dex, set, rng, { levelUp, label = set.species, tera 
 	}
 	if (out.shiny === undefined) out.shiny = rng.random(SHINY_ODDS) === 0;
 	if (!out.teraType && tera) out.teraType = species.requiredTeraType || species.types[rng.random(species.types.length)];
+	if (set.shiny === undefined) for (let i = 0; !out.shiny && i < shinyRolls; i++) out.shiny = rng.random(SHINY_ODDS) === 0;
 	return out;
 }
 

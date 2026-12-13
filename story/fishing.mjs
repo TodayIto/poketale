@@ -4,7 +4,8 @@ import { sceneAt, latestScene } from './scene.mjs';
 import { placeMatcher, routeOf } from './shop.mjs';
 import { norm } from './norm.mjs';
 import { OUTSIDE_ITEMS, isRod, rodGrade } from './items.mjs';
-import { SHINY_ODDS, STATS, MAX_IV } from '../engine/mon.mjs';
+import { STATS, MAX_IV } from '../engine/mon.mjs';
+import { shinyAt, shinyField, sparkleRolls } from './sparkle.mjs';
 import { forgeAt, appendBlock } from './forge.mjs';
 import { battlesOff } from './battles-off.mjs';
 import { rulesAt } from './setting-changes.mjs';
@@ -148,15 +149,16 @@ export function evolvedWeights(weights, level, region = null, { evolutions = lev
   return [...w].filter(([, x]) => x > 0);
 }
 
-export function chainShiny(chain, seed) {
-  const rolls = SHINY_ROLLS * Math.min(Math.max(0, chain), CHAIN_MAX);
-  return rolls > 0 && roll(`${seed}:shiny`) < 1 - (1 - 1 / SHINY_ODDS) ** rolls;
+export function chainShiny(chain, seed, sparkle = 0) {
+
+  const rolls = SHINY_ROLLS * Math.min(Math.max(0, chain), CHAIN_MAX) + (sparkle ? 1 + sparkle : 0);
+  return shinyAt(roll(`${seed}:shiny`), rolls);
 }
 
-export function castResult({ seed, rod, where, levels, chain = 1, band = null, junkOnly = false, wild = null }) {
+export function castResult({ seed, rod, where, levels, chain = 1, band = null, junkOnly = false, junkCaught = false, wild = null, sparkle = 0 }) {
   const grade = rodGrade(rod) ?? 0;
 
-  if (roll(`${seed}:item`) * 100 < (junkOnly ? WILD_MISS_PERCENT : FISH_ITEM_PERCENT)) {
+  if (!junkCaught && roll(`${seed}:item`) * 100 < (junkOnly ? WILD_MISS_PERCENT : FISH_ITEM_PERCENT)) {
     if (junkOnly) return { item: pick(FISH_ITEMS.junk[grade], `${seed}:junk`) };
     const kind = roll(`${seed}:junk`) * 100 < JUNK_PERCENT[grade] ? 'junk' : 'good';
     return { item: pick(FISH_ITEMS_009[kind], `${seed}:${kind}`) };
@@ -167,17 +169,18 @@ export function castResult({ seed, rod, where, levels, chain = 1, band = null, j
   const level = !wild ? fishLevel(levels, seed) : table ? null : wildLevel({ mode: wild.mode, levels, seed, cap: wild.cap ?? Infinity });
   const pool = table ? fishWeights(list, grade, null) : evolvedWeights(fishWeights(list, grade, level), level, where?.region ?? null);
   const species = pick(pool, `${seed}:species`);
+  const shiny = chainShiny(chain, seed, sparkle);
   if (table) {
     const own = list.filter(r => r[0] === species), forRod = own.filter(r => r[1] === grade || r[1] === 3);
     const span = forRod.length ? forRod : own;
     const min = Math.min(...span.map(r => r[2])), max = Math.max(...span.map(r => r[3]));
     const total = pool.reduce((sum, [, w]) => sum + w, 0);
-    return { species, level: wildLevel({ mode: wild.mode, range: [min, max], levels, seed, cap: wild.cap ?? Infinity }), shiny: chainShiny(chain, seed), ivs: fishIvs(seed),
+    return { species, level: wildLevel({ mode: wild.mode, range: [min, max], levels, seed, cap: wild.cap ?? Infinity }), shiny, ivs: fishIvs(seed),
       share: total > 0 ? (pool.find(([s]) => s === species)?.[1] ?? 0) / total : 1 };
   }
   const total = pool.reduce((sum, [, w]) => sum + w, 0);
 
-  return { species, level, shiny: chainShiny(chain, seed), ivs: fishIvs(seed), share: total > 0 ? (pool.find(([s]) => s === species)?.[1] ?? 0) / total : 1 };
+  return { species, level, shiny, ivs: fishIvs(seed), share: total > 0 ? (pool.find(([s]) => s === species)?.[1] ?? 0) / total : 1 };
 }
 
 export const fishIvs = seed => Object.fromEntries(STATS.map(stat => [stat, seededIndex(`${seed}:iv:${stat}`, MAX_IV + 1)]));
@@ -198,23 +201,23 @@ const fishWater = place => (WATER.has(place) ? place : 'lake');
 
 const ivText = ivs => (ivs ? ` | ivs: ${STATS.map(stat => ivs[stat]).join('/')}` : '');
 
-export function fishBlock({ name, level, shiny, ivs = null }, place) {
-  return `<pkb-battle>\nopponent: wild\nplace: ${fishWater(place)}\npokemon: ${name} Lv${level}${shiny ? ' | shiny' : ''}${ivText(ivs)}\n</pkb-battle>`;
+export function fishBlock({ name, level, shiny, ivs = null }, place, decided = false) {
+  const field = shinyField(shiny, decided);
+  return `<pkb-battle>\nopponent: wild\nplace: ${fishWater(place)}\npokemon: ${name} Lv${level}${field ? ` | ${field}` : ''}${ivText(ivs)}\n</pkb-battle>`;
 }
 
 // -- Records: the casts and the chain ---------------------------------
 
-export const fishAction = (rod, at, item = null) => ({ type: 'fish', item: rod, ops: [
-  { op: 'item', item: rod, delta: 0, fish: { at, rod } }, ...(item ? [{ op: 'item', item, delta: 1 }] : []),
+export const fishAction = (rod, at, item = null, junkTry = null) => ({ type: 'fish', item: rod, ops: [
+  { op: 'item', item: rod, delta: 0, fish: { at, rod, ...(junkTry === null ? {} : { junkTry }) } }, ...(item ? [{ op: 'item', item, delta: 1 }] : []),
 ] });
-/** Where an action was cast (its first op's fish.at) | null - not a cast */
-const castAt = action => (action?.type === 'fish' ? action.ops?.[0]?.fish?.at ?? null : null);
+const castRecord = action => (action?.type === 'fish' ? action.ops?.[0]?.fish : null);
 
 export function castCounts(chat, actions, { counts = () => true } = {}) {
   const index = new Map((chat?.message ?? []).map((m, i) => [messageId(m, i), i]));
   const out = new Map();
   for (const action of actions) {
-    const id = castAt(action);
+    const id = castRecord(action)?.at ?? null;
     if (id === null || !index.has(id) || !counts(index.get(id), action)) continue;
     out.set(id, (out.get(id) ?? 0) + 1);
   }
@@ -250,17 +253,28 @@ export function fishCast(chat, { rod, bag = {}, quiet = true, levels = [], actio
   const at = forgeAt(chat);
   if (at < 0) return { why: 'noScene' };
   const id = messageId(chat.message[at], at);
-  const n = castCounts(chat, actions).get(id) ?? 0;
+  const reading = rulesAt(chat);
+
+  const retryJunk = reading(at).fishRetry013;
+  const n = castCounts(chat, actions, { counts: (_, action) => !retryJunk || !Number.isInteger(castRecord(action)?.junkTry) }).get(id) ?? 0;
+  const junkCaught = retryJunk && actions.some(action => {
+    const record = castRecord(action);
+    return record?.at === id && record.junkTry === n;
+  });
   const where = fishPlace(chat, at);
   const chain = fishChain(chat, at, castCounts(chat, actions, { counts: chainCounts(chat) }));
   const seed = fishSeed(id, n);
-  const rules = rulesAt(chat)(at, now);
+  const rules = reading(at, now);
 
   const wild = rules.wildLevel011 ? { cap: state ? badgeCap(state, where.region) : Infinity, mode: wildModeAt(chat, at, { masked, now }) } : null;
-  const result = castResult({ seed, rod, where, levels, chain, band: fishBand(chat, at, where, state, now), junkOnly: rules.fishJunk011, wild });
+
+  const sparkle = sparkleRolls(state, reading(at), { inMessage: true });
+  const result = castResult({ seed, rod, where, levels, chain, band: fishBand(chat, at, where, state, now), junkOnly: rules.fishJunk011, junkCaught, wild, sparkle });
   const place = fishWater(latestScene(chat, at)?.place);
-  const block = result.species ? fishBlock({ name: speciesName(result.species), level: result.level, shiny: result.shiny, ivs: result.ivs }, place) : null;
-  return { at, id, n, where, chain, result, place, hook: fishHook(result, { levels, bstOf }), action: fishAction(rod, id, result.item ?? null), block };
+  const block = result.species ? fishBlock({ name: speciesName(result.species), level: result.level, shiny: result.shiny, ivs: result.ivs }, place, !!sparkle) : null;
+  const item = result.item ?? null;
+  const junkTry = retryJunk && item ? n : null;
+  return { at, id, n, where, chain, result, place, hook: fishHook(result, { levels, bstOf }), action: fishAction(rod, id, item, junkTry), block };
 }
 
 export function appendCast(chat, cast) {

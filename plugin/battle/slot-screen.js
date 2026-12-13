@@ -60,7 +60,7 @@ const CSS = `
   .pkb-slots .said.err { padding:5px 10px; font-size:12.5px; }
   /* the yes / no box over the window */
   .pkb-slots .ask { position:absolute; inset:0; z-index:2; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(15,24,34,.45); }
-  .pkb-slots .ask .box { width:min(340px, 100%); padding:12px 14px 12px; ${CARD_FRAME} background:#fff; }
+  .pkb-slots .ask .box { width:min(340px, 100%); max-height:100%; overflow:auto; padding:12px 14px 12px; ${CARD_FRAME} background:#fff; }
   .pkb-slots .ask p { margin:0; font-size:14px; white-space:pre-line; word-break:keep-all; overflow-wrap:anywhere; }
   ${rowButtonsCss('.pkb-slots .ask .row')}
   .pkb-slots input[type=file] { display:none; }
@@ -76,7 +76,7 @@ const fillWith = (node, ...children) => node.replaceChildren(...children.flat(In
 let seq = 0;
 
 export function mountSlotScreen({ parent = document.body, mode, lang, views: first, records = false, settings: settingsOk = true, onCheck = null,
-  onSave = async () => first, onLoad = async () => first, onExport = async () => null, onFile = async () => first, onDelete = async () => first, onClose = () => {} }) {
+  onRepairCheck = null, onRepair = null, onSave = async () => first, onLoad = async () => first, onExport = async () => null, onFile = async () => first, onDelete = async () => first, onClose = () => {} }) {
   loadFont(SHEET_FONT).catch(error => console.warn('[poke-battle] 저장 화면 글꼴을 올리지 못함 — 대체 글꼴로', error));
   const t = sayer(lang);
   const id = `pkb-slot-${++seq}`;
@@ -120,7 +120,8 @@ export function mountSlotScreen({ parent = document.body, mode, lang, views: fir
       const next = await work();
       if (next === null) { busy = false; draw(); return; } // asked and answered no
       if (Array.isArray(next)) views = next;
-      said = success ? t(success) : '';
+      said = success ? t(typeof success === 'function' ? success(next) : success) : '';
+      if (next?.unsure) bad = true;
     } catch (error) {
       console.warn('[poke-battle] 저장 슬롯', error);
       said = failureText(what, error, lang); bad = true;
@@ -153,7 +154,7 @@ export function mountSlotScreen({ parent = document.body, mode, lang, views: fir
       const next = await onLoad(n, withSettings && !!view.settings, seen);
       if (next !== SLOT_CHANGED) records = true;
       return next;
-    }), 'slot.loaded');
+    }), next => (next?.unsure ? 'slot.loadUnsure' : 'slot.loaded'));
   const exportOf = view => run(WHAT.slotExport, async () => {
     const file = await onExport(view.n);
     if (!file) return null;
@@ -214,7 +215,19 @@ export function mountSlotScreen({ parent = document.body, mode, lang, views: fir
     const box = el('input', { type: 'checkbox', checked: withSettings, disabled: busy || !settingsOk });
     box.onchange = () => { withSettings = box.checked; };
     const opt = el('label', { className: `opt${settingsOk ? '' : ' off'}` }, box, el('span', { textContent: t(`slot.settings.${mode}`) }));
-    fillWith(body, opt, views.map(slotCard), el('p', { className: `said${bad ? ' err' : ''}`, textContent: said, role: 'status' }));
+    const repair = el('button', { type: 'button', className: 'btn do-repair', textContent: t('slot.repair'), disabled: busy || !onRepair });
+    repair.onclick = () => run(WHAT.slotLoad, async () => {
+      const offer = await onRepairCheck?.();
+      let line = t('slot.ask.repair');
+      if (offer) {
+        const { savedAt, party } = offer.view;
+        const names = party.map(mon => mon.egg ? t('panel.egg') : `${mon.name} Lv${mon.level}`);
+        line = t('slot.ask.restore', { time: slotTime(savedAt), party: names.join(' · ') || t('slot.noParty') });
+      }
+      if (!await question(line)) return null;
+      return onRepair(offer);
+    }, ok => ok ? 'slot.repaired' : 'slot.noLoad');
+    fillWith(body, opt, views.map(slotCard), repair, el('p', { className: `said${bad ? ' err' : ''}`, textContent: said, role: 'status' }));
   }
 
   let closed = false;

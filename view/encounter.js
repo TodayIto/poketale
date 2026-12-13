@@ -1,5 +1,5 @@
 // from pokerogue src/phases/encounter-phase.ts (doEncounter, doEncounterCommon) @ 7d7da4a8 (AGPL-3.0-only)
-// Modified for PokeTale on 2026-12-01. See view/LICENSE-NOTE.md.
+// Modified for PokeTale on 2026-12-13. See view/LICENSE-NOTE.md.
 // from pokerogue src/phases/battle-phase.ts (hideEnemyTrainer) @ 7d7da4a8 (AGPL-3.0-only)
 // from pokerogue src/phases/summon-phase.ts (preSummon's player ball throw) @ 7d7da4a8 (AGPL-3.0-only)
 // from pokerogue src/field/trainer.ts (sprites, tint/untint, playAnim) @ 7d7da4a8 (AGPL-3.0-only)
@@ -181,7 +181,7 @@ export class BattleEncounter {
       wild.forEach(({ position, mon }, i) => {
         s.pokemon[position]?.destroy(); s.info[position]?.destroy();
         const pokemon = s.pokemon[position] = new PokemonSprite(s, position, mon, assets[i]);
-        (s.info[position] = new BattleInfo(s, false, infoLayout(s.double, position))).init(mon);
+        (s.info[position] = new BattleInfo(s, false, infoLayout(s.double, position, s.raid))).init(mon);
         pokemon.container.setVisible(true); pokemon.container.x -= ENTER_DISTANCE;
         pokemon.playAnim(); pokemon.tint(0, 0.5);
         enemyTargets.push(pokemon.container);

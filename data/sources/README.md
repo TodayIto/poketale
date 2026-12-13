@@ -32,6 +32,8 @@ CSV 내용은 그대로 두고 CRLF 줄바꿈만 LF로 정규화했다. `source.
 도구마다 가장 최근 판 한 줄만 남겼다 (규칙과 원본 체크섬은 `source.json` 의 `derived`). 같은 규칙으로 영어(`language_id=9`) 줄만 남긴
 `item_flavor_text.en.csv` 는 같은 도구들의 영어 공식 설명용이다.
 
+가방의 지니는 도구, 볼, 진화 도구, 중요한 도구에도 개별 설명을 붙인다. 도구마다 확인한 원작과 문구의 출처는 [가방 도구 설명 출처](items-descriptions.md)에 남겼다.
+
 `pokemon_stats.csv`(같은 고정 커밋)는 노력치(기초포인트) 지급량(`effort` 열)용이다. Showdown·PokeRogue 데이터에는 없다.
 `tools/build-exp.mjs` 가 체크섬을 확인하고 `pokemon.csv` 로 종·폼을 맞춰 `data/exp.json` 의 `effort`(전국도감 번호 → 기본 폼 지급량 6자리,
 `effortStats` 차례 hp·atk·def·spa·spd·spe — PokeAPI `stats.csv` 의 stat id 1~6)와 `effortForms`(기본 폼과 다른 폼만, Showdown 종 id)를 만든다.

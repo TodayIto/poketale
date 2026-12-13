@@ -14,14 +14,15 @@ import { ringSvg, RING_ICON, RING_COLOR } from './gauge-ring.mjs';
 import { ENJOY_MAX } from './amie.mjs';
 import { discMarkSvg, toolMarkSvg } from './disc-mark.mjs';
 import { SHORTCUT_ART, shortcutArt } from './panel-art.mjs';
-import { PICKS, TALE_ROWS } from './panel.mjs';
+import { PICKS, TALE_ROWS, TALE_BATTLE_ROWS } from './panel.mjs';
 
 export const panelSpriteUrl = (id, shiny) => (id === EGG_SPRITE ? `${POKEAPI_BASE}egg.png`
   : `https://play.pokemonshowdown.com/sprites/gen5${shiny ? '-shiny' : ''}/${encodeURIComponent(id)}.png`);
 
 const directPicture = slot => slot.url ?? panelSpriteUrl(slot.spriteId, slot.shiny);
 
-const monImg = src => `<img${src === null ? '' : ` src="${esc(src)}"`} alt="" loading="lazy">`;
+const monImg = (src, scale) => `<img${src === null ? '' : ` src="${esc(src)}"`} alt="" loading="lazy"`
+  + (Number.isFinite(scale) && scale > 0 && scale < 1.5 ? ` style="--pkbp-box-scale:${scale}"` : '') + '>';
 
 export const PR_BASE = 'https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/37789817134f881da0a038af21991ccc93a66372/';
 export const PR_ITEMS = `${PR_BASE}images/items.png`;
@@ -337,7 +338,7 @@ const CSS = [
   `${C}-boxat{flex:none;font-size:${z(11)};color:#5d7486;}`,
   `${C}-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:6px;border:2px solid #789db7;border-radius:9px;background:linear-gradient(160deg,#eef5fa,#dbe8f2);}`,
   `${C}-bc{display:block;aspect-ratio:1;width:100%;padding:0;border:1.5px solid #a9c2d4;border-radius:7px;background:#fff;overflow:hidden;cursor:pointer;}`,
-  `${C}-bc img{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;transform:scale(1.5);transform-origin:50% 62%;}`,
+  `${C}-bc img{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;transform:scale(var(--pkbp-box-scale,1.5));transform-origin:50% 62%;}`,
   `${C}-bce{background:rgba(255,255,255,.45);border-style:dashed;cursor:default;}`,
   `${C}-bc${C}-fnt img{filter:grayscale(1);opacity:.55;}`,
 
@@ -438,6 +439,8 @@ const CSS = [
 
   `${C}-sec{margin:0 0 9px;padding:7px 10px 8px;border:2px solid #a9c2d4;border-radius:10px;background:#fff;box-shadow:0 2px 0 #c3d4e1;}`,
   `${C}-sech{margin:0 0 4px;font-size:${z(11.5)};color:#2f7d5c;letter-spacing:.03em;}`,
+  `${C}-buffs{display:flex;flex-wrap:wrap;gap:4px 8px;margin:0 0 8px;}`,
+  `${C}-buff{white-space:nowrap;padding:2px 6px;border:1px solid #a8c1b0;border-radius:6px;background:#eaf5eb;color:#234937;}`,
   `${C}-guide{font-size:${z(13)};color:#14304a;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;}`,
   `${C}-goal{display:flex;gap:7px;margin-top:6px;padding-top:5px;border-top:1.5px dashed #dbe5ec;font-size:${z(12)};color:#14304a;word-break:keep-all;overflow-wrap:anywhere;}`,
   `${C}-goal b{flex:none;font-weight:400;color:#2f9a6e;}`,
@@ -468,6 +471,11 @@ const CSS = [
   `${C}-bset ${C}-sech{color:#4a6378;}`,
 
   `${C}-tlr{padding:4px 1px 6px;color:#14304a;font-size:${z(13)};}`,
+  `${C}-tsteprow{display:flex;align-items:center;justify-content:space-between;gap:8px;}`,
+  `${C}-tstep{display:grid;grid-template-columns:36px minmax(4em,1fr) 36px;align-items:center;text-align:center;`
+    + `border:2px solid #789db7;border-radius:9px;background:#fff;box-shadow:0 2px 0 #466c87;font-size:${z(12.5)};}`,
+  `${C}-tstep button{min-height:32px;padding:0;border:0;border-radius:6px;background:transparent;color:#23435f;cursor:pointer;}`,
+  `${C}-tstep button:disabled{opacity:.38;cursor:default;}`,
   `${C}-tseg{display:flex;margin:5px 0 0;padding:2px;border:2px solid #789db7;border-radius:9px;background:#fff;box-shadow:0 2px 0 #466c87;}`,
   `${C}-tseg > *{flex:1 1 0;min-width:0;padding:4px 0 3px;border:0;border-radius:6px;background:transparent;color:#5d7486;font-size:${z(12.5)};text-align:center;cursor:pointer;}`,
   `${C}-tseg > ${C}-on{background:${TAB_COLOR.settings};color:#fff;box-shadow:0 2px 0 #3e5468;cursor:default;}`,
@@ -534,7 +542,7 @@ export const sheetArt = css => (css ? `<div><style>${css}</style></div>` : '');
 
 export const panelShell = () => shell('', '', [PANEL_STATES.gone]);
 
-export function renderPanel(model, { aux = null, picture = directPicture, shift = SIZE.shift.default, below = null, room = null, rested = null, drag = false, tale = null } = {}) {
+export function renderPanel(model, { aux = null, picture = directPicture, boxScale = null, shift = SIZE.shift.default, below = null, room = null, rested = null, drag = false, tale = null } = {}) {
   const { lang } = model;
   const t = key => esc(say(lang, key));
   const hits = [];
@@ -610,7 +618,7 @@ export function renderPanel(model, { aux = null, picture = directPicture, shift 
       out.push(`<div class="${cls('x-risu-pkbp-bd', sub === 'badge' && !model.badges.open && 'x-risu-pkbp-bdg')}">`);
 
       if (model.tab === 'party') out.push(partyHtml(model, hit, picture, rested), `<div class="x-risu-pkbp-tail">${debugRow(model, hit)}${goRow(model, hit)}</div>`);
-      else if (model.tab === 'box') out.push(model.lab?.open ? labHtml(model, hit, picture) : boxHtml(model, hit, picture, hover));
+      else if (model.tab === 'box') out.push(model.lab?.open ? labHtml(model, hit, picture) : boxHtml(model, hit, picture, hover, boxScale));
       else if (model.tab === 'settings') out.push(model.setSub === 'bot' ? botSettingsHtml(model, hit) : taleHtml(model, hit, tale));
       else if (sub === 'trip') out.push(travelHtml(model, hit));
       else if (sub === 'badge') out.push(badgeCaseHtml(model.badges, lang, hit, { img: url => monImg(picture({ url })), icon: icon => iconHtml(icon, picture) }, { icon: ICON, swipe }));
@@ -778,8 +786,10 @@ function switchRow(lang, label, on, press, { off = false, sub = false } = {}) {
 const section = (lang, head, body) => `<div class="x-risu-pkbp-sec">${head ? `<div class="x-risu-pkbp-sech">${esc(say(lang, head))}</div>` : ''}${body}</div>`;
 
 function travelHtml(model, hit) {
-  const { travel, lang, locked } = model;
+  const { travel, lang, locked, buffs = [] } = model;
   const t = key => esc(say(lang, key));
+  const row = buffs.length ? `<div class="x-risu-pkbp-buffs">${buffs.map(({ name, left }) => `<span class="x-risu-pkbp-buff">${esc(name)} · ${left}</span>`).join('')}</div>` : '';
+  if (!travel) return row;
 
   const clearOf = `x-risu-pkbp-gclr x-risu-pkbp-emo`, clearName = `title="${t('panel.travel.clear')}" aria-label="${t('panel.travel.clear')}"`;
   const clear = () => (locked ? `<span class="${clearOf} x-risu-pkbp-off" aria-disabled="true" ${clearName}>❌</span>`
@@ -788,7 +798,7 @@ function travelHtml(model, hit) {
     : !travel.guide.text ? `<div class="x-risu-pkbp-guide x-risu-pkbp-muted">${t('panel.travel.none')}</div>`
       : `<div class="x-risu-pkbp-gtxt"><div class="x-risu-pkbp-guide">${esc(travel.guide.text)}</div>${clear()}</div>`;
   const goal = travel.guide?.goal ? `<div class="x-risu-pkbp-goal"><b>${t('panel.travel.goal')}</b><span>${esc(travel.guide.goal)}</span></div>` : '';
-  return section(lang, 'panel.travel.guide', guide + goal);
+  return row + section(lang, 'panel.travel.guide', guide + goal);
 }
 
 function botSettingsHtml(model, hit) {
@@ -807,6 +817,21 @@ function taleHtml(model, hit, tale) {
   const t = key => esc(say(lang, key));
   const row = key => {
     if (!tale) return '';
+
+    if (TALE_BATTLE_ROWS.includes(key)) {
+      const choices = tale.difficultyChoices ?? [];
+      const index = choices.findIndex(([id]) => id === tale[key]);
+      if (index < 0) return '';
+      const label = t(`settings.row.${key}`);
+      const arrow = (at, word, glyph) => {
+        const choice = choices[at];
+        const action = choice ? `class="${hit({ t: 'tale', key, value: choice[0] })}"` : 'disabled';
+        return `<button type="button" aria-label="${t(word)}" ${action}>${glyph}</button>`;
+      };
+      return `<div class="x-risu-pkbp-tlr x-risu-pkbp-tsteprow"><span>${label}</span>`
+        + `<span class="x-risu-pkbp-tstep" role="group" aria-label="${label}">${arrow(index - 1, 'settings.prev', '◀')}`
+        + `<span aria-live="polite">${esc(choices[index][1])}</span>${arrow(index + 1, 'settings.next', '▶')}</span></div>`;
+    }
 
     const options = tale[`${key}s`];
     if (Array.isArray(options)) {
@@ -858,7 +883,7 @@ function labHtml(model, hit, picture = directPicture) {
   return `<div class="x-risu-pkbp-lbm">${LAB_MACHINE}${place}${slot}</div>${list.join('')}`;
 }
 
-function boxHtml(model, hit, picture, hover) {
+function boxHtml(model, hit, picture, hover, boxScale) {
   const { box, lang } = model;
   const t = key => esc(say(lang, key));
   const nav = d => `<button type="button" class="x-risu-pkbp-nav ${hit({ t: 'boxnav', d })}" aria-label="${t(d < 0 ? 'panel.boxPrev' : 'panel.boxNext')}">${d < 0 ? ICON.prev : ICON.next}</button>`;
@@ -867,9 +892,13 @@ function boxHtml(model, hit, picture, hover) {
     + `<span class="x-risu-pkbp-boxat">(${box.index + 1}/${box.count})</span></button>`;
   const head = `<div class="x-risu-pkbp-boxhd">${nav(-1)}${name()}${nav(1)}</div>`;
 
+  const image = slot => {
+    const src = picture(slot), scale = boxScale?.(slot, src);
+    return monImg(src, scale);
+  };
   const cells = box.cells.map(slot => (slot
     ? `<button type="button" class="x-risu-pkbp-bc${slot.fainted ? ' x-risu-pkbp-fnt' : ''}${model.picked === slot.uid ? ' x-risu-pkbp-picked' : ''} ${hit({ t: 'slot', where: 'box', uid: slot.uid })}${slot.fresh ? ` ${hover({ t: 'seen', uid: slot.uid })}` : ''}" title="${esc(slot.egg ? slot.name : `${slot.name} Lv${slot.level}`)}">`
-      + `${monImg(picture(slot))}${slot.fresh ? '<span class="x-risu-pkbp-bcn">!</span>' : ''}</button>`
+      + `${image(slot)}${slot.fresh ? '<span class="x-risu-pkbp-bcn">!</span>' : ''}</button>`
     : '<span class="x-risu-pkbp-bc x-risu-pkbp-bce"></span>'));
   return `${head}<div class="x-risu-pkbp-grid">${cells.join('')}</div>`;
 }

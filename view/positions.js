@@ -7,6 +7,9 @@ export const POSITIONS = Object.freeze(['player', 'player2', 'enemy', 'enemy2'])
 const SINGLE = Object.freeze(['player', 'enemy']);
 
 export const QUAD = 'quad';
+/** A Titan battle (public PR #85): two of ours, one boss in the middle */
+export const TITAN = 'titan';
+const TITAN_POSITIONS = Object.freeze(['player', 'player2', 'enemy']);
 export const QUAD_POSITIONS = Object.freeze(['player', 'player2', 'player3', 'player4', 'enemy']);
 /** Every position a view may be given */
 export const ALL_POSITIONS = Object.freeze([...POSITIONS, 'player3', 'player4']);
@@ -19,7 +22,7 @@ export const isPlayerSide = position => teamOf(position) === 'player';
 export const allyOf = position => ({ player: 'player2', player2: 'player', enemy: 'enemy2', enemy2: 'enemy' })[position];
 
 /** Positions used by a battle */
-export const fieldPositions = double => (double === QUAD ? QUAD_POSITIONS : double ? POSITIONS : SINGLE);
+export const fieldPositions = double => (double === TITAN ? TITAN_POSITIONS : double === QUAD ? QUAD_POSITIONS : double ? POSITIONS : SINGLE);
 
 export const QUAD_FEET = quadFeet();
 const SLOT_FEET = Object.freeze({ player: [106, 148], enemy: [236, 84] }); // view/sprites/placement.js SPRITE_SLOTS
@@ -31,13 +34,16 @@ export function checkPosition(double, position) {
 const LEFT = Object.freeze([-32, -8]), RIGHT = Object.freeze([32, 0]), CENTER = Object.freeze([0, 0]);
 
 export function fieldOffset(double, position) {
+  if (double === TITAN && position === 'enemy') return CENTER;
   if (double === QUAD) { const [x, y] = QUAD_FEET[position] ?? QUAD_FEET.enemy, [sx, sy] = SLOT_FEET[teamOf(position)]; return [x - sx, y - sy]; }
   if (!double) return CENTER;
   return position === 'player2' || position === 'enemy2' ? RIGHT : LEFT;
 }
 
-export function infoLayout(double, position) {
+export function infoLayout(double, position, raid = null) {
+  if (double === TITAN && position === 'enemy') return { mini: false, dx: 0, dy: 0 };
 
+  if (raid?.kind === 'tera' && position === 'enemy') double = QUAD;
   if (double === QUAD) return isPlayerSide(position) ? { mini: true, dx: 0, dy: 0 } : { mini: false, dx: 42, dy: -22.5 };
   if (!double) return { mini: false, dx: 0, dy: 0 };
   const player = isPlayerSide(position), right = position === 'player2' || position === 'enemy2';

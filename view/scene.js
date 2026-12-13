@@ -1,5 +1,5 @@
 // from pokerogue src/battle-scene.ts @ 7d7da4a8 (AGPL-3.0-only)
-// Modified for PokeTale on 2026-12-01. See view/LICENSE-NOTE.md.
+// Modified for PokeTale on 2026-12-13. See view/LICENSE-NOTE.md.
 // from pokerogue src/field/arena.ts @ 7d7da4a8 (AGPL-3.0-only)
 // from pokerogue src/field/arena-base.ts @ 7d7da4a8 (AGPL-3.0-only)
 // from pokerogue src/phases/summon-phase.ts @ 7d7da4a8 (AGPL-3.0-only)
@@ -35,7 +35,7 @@ import { installGameSpeed } from './game-speed.js'; // game speed
 import { fitCamera } from './quality.js'; // render quality
 import { viewWords } from './words.js'; // the frame's words in the view's language
 import BAG_ICONS from '../data/bag-icons.json' with { type: 'json' }; // pb_particles atlas
-import { fieldPositions, checkPosition, isPlayerSide, infoLayout, QUAD } from './positions.js'; // single / double / 4-slot raid field positions
+import { fieldPositions, checkPosition, isPlayerSide, infoLayout, QUAD, TITAN } from './positions.js'; // single / double / 4-slot raid field positions
 import { RaidStatus } from './raid-status.js';
 
 const COMMON_ANIMS = ['burn', 'confusion', 'frozen', 'health-up', 'paralysis', 'poison', 'sleep', 'use-item'];
@@ -79,9 +79,10 @@ export class BattleScene extends Phaser.Scene {
     this.encounter = new BattleEncounter(this); // battle start sequence (view/encounter.js)
     this.stopTapBack = installTapBack(this); // view/ui/tap-back.js
   }
-  async prepare({ mons, moves = [], biome, biomeProps, enemyTrainer, enemyBlack, playerTrainer, playerBlack, enemyTrainer2, enemyBlack2, double = false, tag = false, raid = null }) {
+  async prepare({ mons, moves = [], biome, biomeProps, enemyTrainer, enemyBlack, playerTrainer, playerBlack, enemyTrainer2, enemyBlack2, double = false, tag = false, raid = null, titan = false }) {
     this.raid = raid ?? null;
-    this.double = double && raid?.slots > 2 ? QUAD : !!double; // more than two of ours: the 4-slot raid layout (positions.js QUAD)
+
+    this.double = titan ? TITAN : double && raid?.slots > 2 ? QUAD : !!double; // more than two of ours: the 4-slot raid layout (positions.js QUAD)
 
     this.tag = this.double && !!tag;
 
@@ -120,7 +121,7 @@ export class BattleScene extends Phaser.Scene {
 
   dropInfo(side) { this.info[side]?.destroy(); delete this.info[side]; }
   makeInfo(side) {
-    const info = new BattleInfo(this, isPlayerSide(side), infoLayout(this.double, side));
+    const info = new BattleInfo(this, isPlayerSide(side), infoLayout(this.double, side, this.raid));
     this.dynamax?.applyInfo(info, side);
     return info;
   }
@@ -173,7 +174,8 @@ export class BattleScene extends Phaser.Scene {
 
   raidStatus(state, { instant = false } = {}) {
     this.requireReady();
-    return (this.raidBox ??= new RaidStatus(this, { corner: this.double === QUAD ? 'left' : 'right' })).show(state, { instant });
+    const tera = state?.kind === 'tera' || this.raid?.kind === 'tera';
+    return (this.raidBox ??= new RaidStatus(this, { corner: this.double === QUAD ? 'left' : 'right', tera })).show(state, { instant });
   }
 
   async restore({ stages = {}, substitute = {}, hidden = {}, trainer = false, dynamax = {}, raid = null, ...mons } = {}) {
@@ -217,7 +219,7 @@ export class BattleScene extends Phaser.Scene {
     for (const side of [a, b]) {
       if (!this.pokemon[side]) { delete this.pokemon[side]; delete this.info[side]; continue; }
       const info = this.info[side];
-      if (info) boxes.push(info.slideAround(() => info.place(infoLayout(this.double, side)), 1000));
+      if (info) boxes.push(info.slideAround(() => info.place(infoLayout(this.double, side, this.raid)), 1000));
       this.pokemon[side].keepDrawOrder();
     }
     await Promise.all([...slides, ...boxes]);

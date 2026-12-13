@@ -13,10 +13,10 @@ export function readBattlesOff(chat) {
 
 export const battlesOff = chat => readBattlesOff(chat).changes.at(-1)?.off === true;
 
-export function setBattlesOff(chat, off, { now = Date.now() } = {}) {
+export function setBattlesOff(chat, off, { now = Date.now(), active = chat } = {}) {
   const { status, changes } = readBattlesOff(chat);
   if (isUnreadable(status)) throw failed('unreadable');
-  if ((changes.at(-1)?.off === true) === off) return false;
+  if ((changes.at(-1)?.off === true) === off && battlesOff(active) === off) return false;
   chat.scriptstate ??= {};
   chat.scriptstate[BATTLES_OFF_VAR] = JSON.stringify({ v: 1, changes: [...changes, { time: now, at: anchorAtEnd(chat?.message ?? []), off }] });
   return true;

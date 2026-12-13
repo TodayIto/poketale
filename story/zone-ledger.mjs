@@ -94,7 +94,7 @@ export function zonePrompt(chat, actions, { survey, table }) {
 
         if (!Number.isInteger(at) || !(at >= prev && prev >= 0 && at < latest) || !outcome || outcome === 'cancelled') continue;
         const record = zone.tries.find(r => r.n === n);
-        late.push({ key: zone.key, n, species: record?.species, level: record?.level, outcome, ...(record?.terrain ? { terrain: record.terrain } : {}),
+        late.push({ key: zone.key, n, species: record?.species, level: record?.level, outcome, ...(record?.teraType ? { teraType: record.teraType } : {}), ...(record?.terrain ? { terrain: record.terrain } : {}),
           ...(record?.surf ? { surf: true } : {}) });
       }
     }

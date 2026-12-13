@@ -14,7 +14,7 @@ Upstream revisions used for the build:
 | PokeRogue assets (`pagefaultgames/pokerogue-assets`) | `37789817134f881da0a038af21991ccc93a66372` |
 | PokeRogue locales (`pagefaultgames/pokerogue-locales`) | `485b48ebcd11b962b303875b9776fad9a844b6f7` |
 | PokéAPI (`PokeAPI/pokeapi`, CSV data) | `2bf639e5572812a67d2b94903fdcb9d095f5aeb2` |
-| PKHeX (`kwsch/PKHeX`, location name text only) | `6c9583883c7551ac74a4b74180cead249d4277b8` |
+| PKHeX (`kwsch/PKHeX`, location text and encounter data) | `6c9583883c7551ac74a4b74180cead249d4277b8` |
 | Phaser (npm `phaser`) | 3.90.0 |
 | eventemitter3 (npm, dependency of Phaser) | 5.0.4 |
 | ts-chacha20 (npm, dependency of Pokémon Showdown) | 1.2.0 |
@@ -154,6 +154,24 @@ Move animation data, by upstream `battle-anims/REUSE.toml`:
   at the same revision, stored trimmed in `data/sources/encounters-lgpe/`).
   `tools/build-zone.mjs` reads `data/encounters.json` into the wild zone tables of `data/zone.json`, which the
   plugin includes (the wild zone card of those games).
+- Also used, **in the plugin file** since 0.1.3 (public PR #85): Scarlet / Violet's fixed wild Tera encounters at the same
+  revision (`PKHeX.Core/Resources/legality/wild/Gen9/encounter_fixed_paldea.pkl`), decoded by this project's own
+  `tools/build-wild-tera.mjs` (no PKHeX code) into `data/sources/wild-tera/slots.csv` and `data/wild-tera.json`: the given
+  Tera Types (Stellar too), species and forms, levels, moves, ability and IV constraints and the met-location areas, with
+  the Scarlet / Violet location text above. Source and derived-data checksums are in `data/sources/wild-tera/source.json`.
+- Also used, **in the plugin file** since 0.1.3: Scarlet / Violet's own Tera Raid Battle encounters at the same revision
+  (`PKHeX.Core/Resources/legality/wild/Gen9/encounter_gem_paldea.pkl`, `encounter_gem_kitakami.pkl`, `encounter_gem_blueberry.pkl`), decoded by
+  this project's own `tools/build-tera-crystals.mjs` (no PKHeX code) into `data/sources/tera-crystals/slots.csv` and `data/tera-crystals.json`:
+  species and forms, stars, levels, moves, ability, gender and IV constraints and the versions that host each raid (no distribution raids). Source
+  and derived-data checksums are in `data/sources/tera-crystals/source.json`.
+- Also used, **in the plugin file** since 0.1.3 (the daily raid odds per place, rule `raidPlaceOdds013`): only counts — how many raid spawn points
+  or dens each area has and how many are drawn a day — from which this project computes one percentage per place
+  (`glow` in `data/dens.json` and `data/tera-crystals.json`, built by `tools/build-dens.mjs` and `tools/build-tera-crystals.mjs`). The counts
+  come from PKHeX's Sword / Shield den lists (`RaidSpawnList8`, `kwsch/PKHeX` @ `a95509648a4e74fc6bb1cc906e7c89f45a491d64`, GPL-3.0),
+  Tera-Finder (`Manu098vm/Tera-Finder` @ `f9544dd860aff6a5d7d20fd03f68db8ac371ad11`, GPL-3.0) and RaidCrawler (`LegoFigure11/RaidCrawler` @
+  `6beb6601e95fcd220807eb2bb9b0698dc20d2226`, GPL-3.0), Bulbapedia's "Pokémon Den" article (revision 4676568) and Bulbagarden Archives area maps
+  (used to tell sub-areas apart). No code, text or picture of theirs is copied; sources, revisions and checksums are in
+  `data/sources/den-odds/source.json` and `data/sources/tera-crystal-odds/source.json`.
 
 ### 1.8 Fonts (embedded as base64)
 

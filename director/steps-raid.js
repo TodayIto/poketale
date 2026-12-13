@@ -19,13 +19,38 @@ export function createRaidSteps({ battle, view, names, ledger, lang = DEFAULT_LA
     return { pokemonName: name, pokemonNameWithAffix: name };
   };
   let bars = 0, turn = 0, faints = 0;
-  const status = () => ({ bars, turnsLeft: Math.max(0, raid.turnLimit - Math.max(turn, 1) + 1), turnLimit: raid.turnLimit, stars: raid.stars, faints });
+
+  const tera = raid.kind === 'tera';
+  let shield = raid.shield ?? 0, shieldMax = raid.shieldMax ?? 0, cheersLeft = raid.cheersLeft ?? 0, teraCharge = raid.teraCharge ?? 0, teraUsed = !!raid.teraUsed;
+  const status = () => ({ ...(tera ? { kind: 'tera', shield, shieldMax, cheersLeft, teraCharge, teraUsed, orbCharges: raid.orbCharges, faintLimit: raid.faintLimit } : { bars }),
+    turnsLeft: Math.max(0, raid.turnLimit - Math.max(turn, 1) + 1), turnLimit: raid.turnLimit, stars: raid.stars, faints });
   const show = () => view.raidStatus?.(status());
+  async function teraLine(a) {
+    switch (a[0]) {
+    case 'tera': case 'checkpoint': await show(); return true;
+    case 'charge': teraCharge = Number(a[1]) || 0; if (a[2] === 'used') teraUsed = true; await show(); return true;
+    case 'shield': shield = Number(a[2]) || 0; shieldMax = Number(a[3]) || 0; await show(); await say('own.teraShield', named(a[1])); return true;
+    case 'shieldhp': shield = Number(a[2]) || 0; shieldMax = Number(a[3]) || shieldMax; await show(); return true;
+    case 'shieldbreak': shield = 0; await show(); await say('own.teraShieldBreak', named(a[1])); return true;
+    case 'reset': await say('own.teraBossReset', named(a[1])); return true;
+    case 'cleanse': await say('own.teraBossCleanse', named(a[1])); return true;
+    case 'steal': await say('own.teraBossSteal', named(a[1])); return true;
+    case 'cheer': cheersLeft = Number(a[3]) || 0; await show(); await say(`own.teraCheer${a[2]}`, named(a[1])); return true;
+    case 'block': await say('own.teraBlock', named(a[1])); return true;
+    case 'extra': await say('own.teraExtraMove', named(a[1])); return true;
+    case 'storm': // turns left (a line at 2 and 1), or one of ours fainted (the status only)
+      if (a[1] === 'turns') { turn = raid.turnLimit - Number(a[2]) + 1; await show(); await say('own.teraTurns', { n: Number(a[2]) }, { wait: true }); }
+      else { faints = Number(a[2]) || faints; await show(); }
+      return true;
+    default: return false;
+    }
+  }
 
   return {
     /** '|turn|N': the turns left */
     turn: event => { turn = Number(event.args[0]) || turn; return show(); },
     async present({ args: a }) {
+      if (tera && a[0] !== 'end' && await teraLine(a)) return;
       switch (a[0]) {
       case 'barrier': bars = Number(a[2]) || 0; await show(); await say('own.raidBarrier', named(a[1]), { wait: true }); break;
       case 'bars': bars = Number(a[2]) || 0; await show(); break;
@@ -46,7 +71,7 @@ export function createRaidSteps({ battle, view, names, ledger, lang = DEFAULT_LA
 
     endText(outcome) {
       if (outcome === 'win') return ownText('own.raidWin', { pokemonName: pokemonName(names, battle.sides[1].pokemon[0]) }, lang);
-      if (outcome === 'lose') return ownText('own.raidBlownOut', { trainerName: battle.sides[0].name }, lang);
+      if (outcome === 'lose') return tera ? ownText('own.teraRaidLost', {}, lang) : ownText('own.raidBlownOut', { trainerName: battle.sides[0].name }, lang);
       return null;
     },
     restoreState: () => status(),

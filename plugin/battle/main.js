@@ -9,6 +9,7 @@ import { createSounds } from '../panel/sounds.js';
 import { DEFAULT_ASSET_BASE } from '../../view/assets.js'; // the PokeRogue assets those sounds come from (the battle view's)
 import { probeImage, pokerogueStillUrl } from '../panel/picture-steps.js';
 import { defringeAddress } from '../panel/defringe.js'; // badge pictures' light edge off, for the badge case's dark stage
+import { measureBoxSprite } from '../panel/box-sprites.js';
 import { personaName } from './persona.js'; // OT = my persona
 import { useMainDocument } from './stage.js'; // window placement = chat area
 import { POKE_BALL_ICON } from './settings.js'; // menu icon = the Poke Ball in the settings window header
@@ -36,6 +37,7 @@ guardContextMenu(globalThis.document);
   } catch (error) { console.warn('[poke-battle] 입력창 메뉴 단추를 달지 못함', error); }
 
   const pictures = createPanelPictures({ route: () => currentSettings().panelPicture, probe: probeImage, fetchBytes, still: pokerogueStillUrl,
+    boxZoom: address => measureBoxSprite(address, fetchBytes, currentSettings().panelPicture),
     clean: (address, viaHost) => defringeAddress(address, viaHost ? fetchBytes : null) });
   // one sound player, in this page (not the host's), at the volume settings now
   const sound = createSounds({ assetBase: DEFAULT_ASSET_BASE, settings: currentSettings, volume: soundFeed, fetchBytes });

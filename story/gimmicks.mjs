@@ -8,9 +8,9 @@ import { norm } from './norm.mjs';
 import { seededIndex } from './blocks.mjs';
 import BADGES from '../data/badges.json' with { type: 'json' };
 import LEADER_NAMES from '../data/leader-names.json' with { type: 'json' };
-import { GIMMICK_MODE_IDS } from './chat-rules.mjs';
+import { FOE_GIMMICK_MODE_IDS } from './chat-rules.mjs';
 
-export const FOE_GIMMICK_VALUES = Object.freeze([...GIMMICK_MODE_IDS, 'pokerogue']);
+export const FOE_GIMMICK_VALUES = Object.freeze([...FOE_GIMMICK_MODE_IDS, 'pokerogue']);
 export const DEFAULT_FOE_GIMMICKS = 'region';
 
 const REGION_GIMMICKS = Object.freeze({ paldea: 'tera', kanto: 'mega', hoenn: 'mega', kalos: 'mega', alola: 'z', galar: 'dynamax' });
@@ -26,6 +26,7 @@ const EVERYWHERE = Object.freeze(['mega', 'z', 'ultra', 'tera']);
 const withUltra = list => (list.includes('z') && !list.includes('ultra') ? [...list, 'ultra'] : list);
 
 export function gimmicksFor(mode, { rule = null, region = null, dynamax = false } = {}) {
+  if (mode === 'none') return [];
   const regional = REGION_GIMMICKS[region] ?? null;
   const list = mode === 'region' ? (regional ? [regional] : []) : mode === 'gen' ? ruleGimmicks(rule) : [...EVERYWHERE, 'dynamax'];
   return withUltra(list.filter(g => (g !== 'dynamax' || dynamax) && engineHas(rule, g)));
@@ -78,6 +79,29 @@ export function heldGimmick(dex, set, rule = null) {
   const gimmick = item.megaStone ? 'mega' : item.zMove ? 'z' : null;
   return gimmick && engineHas(rule, gimmick) ? gimmick : null;
 }
+
+export function usableHeldGimmick(dex, set, rule = null) {
+  const held = heldGimmick(dex, set, rule);
+  if (held === 'mega') return megaFits(dex, set) ? held : null;
+
+  const battleDex = rule === 'champions' ? dex.mod('champions') : Number.isInteger(rule) && rule < DEFAULT_GEN ? dex.mod(`gen${rule}`) : dex;
+  return held === 'z' && zReady(battleDex, set) ? held : null;
+}
+
+function megaFits(dex, set) {
+  const item = dex.items.get(set.item);
+  if (stonesOf(dex, set).some(stone => stone.id === item.id)) return true;
+  const written = dex.species.get(set.species);
+
+  const ability = toID(set.ability || written.abilities?.[0]);
+  return usable(item) && Object.keys(item.megaStone).some(stoneFor => {
+    if (!written.isMega && stoneFor === written.name) return true;
+    const form = dex.species.get(stoneFor);
+    return [form.battleOnly ?? []].flat().includes(written.name) && (!form.requiredAbility || toID(form.requiredAbility) === ability);
+  });
+}
+
+export const heldGimmicksOf = (dex, sets, rule = null) => withUltra([...new Set(sets.map(set => usableHeldGimmick(dex, set, rule)).filter(Boolean))]);
 
 function seeded(seed, uid, n) {
   return seededIndex(`${seed ?? ''}|${uid}`, n);
@@ -359,12 +383,12 @@ function planGifts(list, candidates) {
   return best;
 }
 
-export function trainerGimmicks(dex, team, writtenSets, mode, { trainer, strong, region, rule, dynamax, seed, levelUp }) {
+export function trainerGimmicks(dex, team, writtenSets, mode, { trainer, strong, region, rule, dynamax, seed, levelUp, given = true }) {
   const permissions = writtenSets.map(set => writtenGimmicks(dex, set, rule));
   let result = team;
   const named = namedTrainer(trainer);
   const signature = signatureZ(trainer);
-  if ((strong || named || signature) && !permissions.some(list => list.length)) {
+  if (given && (strong || named || signature) && !permissions.some(list => list.length)) {
     const upTo = mode === 'gen' && Number.isInteger(rule) ? rule : null;
     let list = gimmicksFor(mode, { rule, region, dynamax }).filter(g => g !== 'ultra');
     if (mode === 'gen' && list.length > 1) {
