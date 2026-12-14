@@ -65,7 +65,7 @@ export function createZoneCards(host) {
     if (!view) return '';
     const lang = host.lang(pass.chat);
     remember(pass, view.key);
-    if (scope === current && scope?.id === pass.id) scope.html.set(view.key, renderZoneInside(view, lang, options(lang)));
+    if (scope === current && scope?.id === pass.id) scope.html.set(view.key, { html: renderZoneInside(view, lang, options(lang)) });
     return renderZoneCard(view, lang, options(lang));
   }
 
@@ -79,7 +79,7 @@ export function createZoneCards(host) {
     const lang = host.lang(pass.chat), html = renderZoneInside(view, lang, options(lang));
     await element.setInnerHTML(withIndex(html, found.at));
     remember(pass, view.key);
-    if (scope === current && scope?.id === pass.id) scope.html.set(view.key, html);
+    if (scope === current && scope?.id === pass.id) scope.html.set(view.key, { html });
     await host.bindButtons();
     return true;
   }
@@ -247,14 +247,14 @@ export function createZoneCards(host) {
       const view = await viewOf(pass, found.at);
       if (!view) continue;
       const lang = host.lang(pass.chat), html = renderZoneInside(view, lang, options(lang));
-      if (html === previous || current !== scope) continue;
+      if (html === previous?.html || current !== scope) continue;
       try {
         const doc = host.doc();
         const element = doc && await doc.querySelector(`.x-risu-pkbzn-${key}`);
         if (!element || current !== scope || mems.get(name)?.busy || scope.html.get(key) !== previous) continue;
         await element.setInnerHTML(withIndex(html, found.at));
         swapped = true;
-        if (current === scope && scope.html.get(key) === previous) scope.html.set(key, html);
+        if (current === scope && scope.html.get(key) === previous) scope.html.set(key, { html });
       } catch (error) { console.warn('[poke-battle] 구역 카드를 바꿔 끼우지 못함', error); }
     }
     if (!keys.size && drawn.get(pass.id) === keys) drawn.delete(pass.id);
