@@ -19,9 +19,20 @@ const FOUND_SOUND = { item: 'found' };
 
 export function createZoneCards(host) {
   const mems = new Map();
-  const drawn = new Map();
+  const drawn = new Map(); // chat -> card keys, including cards the host may reuse on return
+  let current = null; // comparison HTML belongs to the active chat only
   const nameOf = (pass, key) => `${pass.id}:${key}`;
   const sound = name => { try { if (name) host.sound?.(name); } catch { /* no sound */ } };
+
+  function remember(pass, key) {
+    if (!drawn.has(pass.id)) drawn.set(pass.id, new Set());
+    drawn.get(pass.id).add(key);
+  }
+
+  function clearHtml() {
+    current?.html.clear();
+    current = null;
+  }
 
   function options(lang) {
     const pictures = host.pictures?.();
@@ -49,22 +60,26 @@ export function createZoneCards(host) {
 
   /** The card of message at (display handler) - '' when it has none */
   async function draw(pass, at) {
+    const scope = current;
     const view = await viewOf(pass, at);
     if (!view) return '';
     const lang = host.lang(pass.chat);
-    drawn.set(nameOf(pass, view.key), { id: pass.id, key: view.key, html: renderZoneInside(view, lang, options(lang)) });
+    remember(pass, view.key);
+    if (scope === current && scope?.id === pass.id) scope.html.set(view.key, renderZoneInside(view, lang, options(lang)));
     return renderZoneCard(view, lang, options(lang));
   }
 
   /** Draws the card again in place (its element on the main screen) */
   async function swap(pass, found) {
+    const scope = current;
     const view = await viewOf(pass, found.at);
     const doc = host.doc();
     const element = view && doc && await doc.querySelector(`.x-risu-pkbzn-${view.key}`);
     if (!element) return false;
     const lang = host.lang(pass.chat), html = renderZoneInside(view, lang, options(lang));
     await element.setInnerHTML(withIndex(html, found.at));
-    drawn.set(nameOf(pass, view.key), { id: pass.id, key: view.key, html });
+    remember(pass, view.key);
+    if (scope === current && scope?.id === pass.id) scope.html.set(view.key, html);
     await host.bindButtons();
     return true;
   }
@@ -215,28 +230,38 @@ export function createZoneCards(host) {
   }
 
   async function refresh(pass) {
+    if (current?.id !== pass.id) {
+      clearHtml();
+      current = { id: pass.id, html: new Map() };
+    }
+    const scope = current, keys = drawn.get(pass.id);
+    if (!keys) return;
     let swapped = false;
-    for (const [name, card] of drawn) {
-      const found = card.id === pass.id ? findZone(pass.chat, card.key) : null;
-      if (!found) { if (card.id === pass.id) { drawn.delete(name); mems.delete(name); } continue; }
+    for (const key of keys) {
+      if (current !== scope) break;
+      const name = nameOf(pass, key);
+      const found = findZone(pass.chat, key);
+      if (!found) { keys.delete(key); scope.html.delete(key); mems.delete(name); continue; }
       if (mems.get(name)?.busy) continue;
+      const previous = scope.html.get(key);
       const view = await viewOf(pass, found.at);
       if (!view) continue;
       const lang = host.lang(pass.chat), html = renderZoneInside(view, lang, options(lang));
-      if (html === card.html) continue;
+      if (html === previous || current !== scope) continue;
       try {
         const doc = host.doc();
-        const element = doc && await doc.querySelector(`.x-risu-pkbzn-${card.key}`);
-        if (!element || mems.get(name)?.busy || drawn.get(name) !== card) continue;
+        const element = doc && await doc.querySelector(`.x-risu-pkbzn-${key}`);
+        if (!element || current !== scope || mems.get(name)?.busy || scope.html.get(key) !== previous) continue;
         await element.setInnerHTML(withIndex(html, found.at));
         swapped = true;
-        drawn.set(name, { ...card, html });
+        if (current === scope && scope.html.get(key) === previous) scope.html.set(key, html);
       } catch (error) { console.warn('[poke-battle] 구역 카드를 바꿔 끼우지 못함', error); }
     }
-    if (swapped) await host.bindButtons();
+    if (!keys.size && drawn.get(pass.id) === keys) drawn.delete(pass.id);
+    if (swapped && current === scope) await host.bindButtons();
   }
 
-  return { draw, press, refresh };
+  return { draw, press, refresh, clearHtml };
 }
 
 export const ZONE_ACTIONS = new Set(['zonego', 'zonesearch', 'zonehist', 'zonetell', 'zoneredo', 'zoneredook', 'zoneredono', 'zonebattle', 'zonepick', 'zoneden', 'zonedenbtl', 'zonewish']);

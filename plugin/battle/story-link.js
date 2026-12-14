@@ -291,6 +291,7 @@ function gateAt(where) {
 }
 async function judgeChat(where, key) {
   if (key !== gate.key) {
+    zones.clearHtml();
     gate.key = key; gate.where = where;
     const read = await gateBot(where), current = gate.key === key;
     if (current && !read) gate.key = undefined; // the card could not be read: asked again next time
@@ -1366,8 +1367,12 @@ function picturesCame() {
     picturesSoon = null;
     try {
       const open = await ourChatNow();
+      const selected = gate.where;
       const pass = open.ours ? await sharedPass(undefined, open.where) : null;
-      if (pass && isOn(pass)) { await shops.refresh(pass); await zones.refresh(pass); }
+      if (pass && isOn(pass)) {
+        await shops.refresh(pass);
+        if (gate.key === open.key && gate.where === selected) await zones.refresh(pass);
+      }
     } catch (error) { console.warn('[poke-battle] 상점·구역 카드 그림을 다시 그리지 못함', error); }
   }, DOM_QUIET_MS);
 }
@@ -3870,7 +3875,11 @@ async function watchNow() {
   try {
     settle();
     const open = await ourChatNow();
-    if (!open.ours) { await fitActive(); await offChat(open); return; }
+    const selected = gate.where;
+    if (!open.ours) {
+      if (gate.key === open.key && gate.where === selected) zones.clearHtml();
+      await fitActive(); await offChat(open); return;
+    }
     const reading = readPass(open.where); // the screen changed - read again (this turn's panel shares this read)
     gate.told = `${open.key}:on`;
     changed();
@@ -3883,7 +3892,10 @@ async function watchNow() {
 
     const held = watchHold(pass);
     if (held) watchLater(held);
-    if (!isOn(pass)) return held ? undefined : await catchUp(pass); // a chat of a bot that is off: our derived things are taken out, nothing else
+    if (!isOn(pass)) {
+      if (gate.key === open.key && gate.where === selected) zones.clearHtml();
+      return held ? undefined : await catchUp(pass); // a chat of a bot that is off: our derived things are taken out, nothing else
+    }
     seeReply(pass);
     await bindButtons();
     await checkActive(pass);
@@ -3894,7 +3906,7 @@ async function watchNow() {
     await refreshDrawn(pass);
     await refreshForge(pass);
     await shops.refresh(pass);
-    await zones.refresh(pass);
+    if (gate.key === open.key && gate.where === selected) await zones.refresh(pass);
   } catch (error) { console.error(error); }
   finally {
     watching = false;
