@@ -698,7 +698,7 @@ async function passingAt(pass, at, before) {
   if (!Number.isInteger(at) || at < 0 || !pass?.chat) return [];
   const ctx = await storyCtx();
   if (pass.chat.message?.[at]?.role !== 'char') return [];
-  return acts.passingIn(pass.chat, ctx, at, { survey: pass.survey, before });
+  return acts.passingIn(pass.chat, ctx, at, { get survey() { return pass.survey; }, before });
 }
 
 async function diaryHtml(text, pass, at) {
@@ -709,7 +709,7 @@ async function diaryHtml(text, pass, at) {
     const before = (ctx, index) => {
       const ours = otherBotChat(pass.chat);
       if (prior?.index === index && prior.ctx === ctx && prior.settings === settings && prior.ours === ours) return prior.value;
-      const value = computeState(pass.chat, ctx, { uptoIndex: index - 1, open: true, survey: pass.survey });
+      const value = computeState(pass.chat, ctx, { uptoIndex: index - 1, open: true, get survey() { return pass.survey; } });
       prior = { index, ctx, settings, ours, value };
       return value;
     };

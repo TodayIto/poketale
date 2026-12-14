@@ -783,10 +783,12 @@ export function changesIn(text, chat, ctx, lang, display = null) {
   return { events, errors };
 }
 
-export function passingIn(chat, ctx, index, { survey, before } = {}) {
+export function passingIn(chat, ctx, index, display = null) {
   const message = chat?.message?.[index];
   if (!ctx || message?.role !== 'char') return [];
-  const { state } = before?.(ctx, index) ?? computeState(chat, ctx, { uptoIndex: index - 1, open: true, survey });
+  const { state } = display?.before?.(ctx, index) ?? computeState(chat, ctx, {
+    uptoIndex: index - 1, open: true, get survey() { return display?.survey; },
+  });
   return storyTick(state, messageId(message, index), foldCtxAt(chat, ctx)(index)).events;
 }
 
