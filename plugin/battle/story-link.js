@@ -183,6 +183,7 @@ const unreadableChat = chat => [tableStatus(chat), saveStatus(chat), acts.queueS
 function makePass(charIndex, chatIndex, chat, character, seq) {
   const target = targetOf(charIndex, chatIndex, chat, character);
   const once = {};
+  let displayChecks;
   const memo = (name, make) => (name in once ? once[name] : (once[name] = make()));
   return {
     charIndex, chatIndex, chat, target, id: idOf(target), bot: character?.name ?? '', seq,
@@ -190,6 +191,13 @@ function makePass(charIndex, chatIndex, chat, character, seq) {
     lore: character?.lore,
     get table() { return memo('table', () => readTable(chat)); },
     get survey() { return memo('survey', () => surveyBattles(chat, this.table)); },
+    checkedDisplayFolds(ctx) {
+      const ours = otherBotChat(chat);
+      if (!displayChecks || displayChecks.ctx !== ctx || displayChecks.settings !== settings || displayChecks.ours !== ours) {
+        displayChecks = { ctx, settings, ours, folds: new WeakMap() };
+      }
+      return displayChecks.folds;
+    },
     get lastBattleKey() { return this.survey.lastBattleKey; },
     get save() { return memo('save', () => readSave(chat)); },
     get last() { return memo('last', () => readLast(chat)); },
@@ -694,13 +702,19 @@ function followedCard(pass, key, blocksHere) {
   return view.status === 'progress' ? renderBattleCard(view, view.lang) : '';
 }
 
-const passingAt = async (pass, at) => (Number.isInteger(at) && at >= 0 && pass?.chat ? acts.passingIn(pass.chat, await storyCtx(), at) : []);
+async function passingAt(pass, at) {
+  if (!Number.isInteger(at) || at < 0 || !pass?.chat) return [];
+  const ctx = await storyCtx();
+  return acts.passingIn(pass.chat, ctx, at, { checkedFolds: pass.checkedDisplayFolds(ctx) });
+}
 
 async function diaryHtml(text, pass, at) {
   try {
     const own = acts.actsIn(text, pass?.table);
     const lang = currentLang(pass?.chat);
-    const changes = hasBlocks(text) ? acts.changesIn(text, pass?.chat, await storyCtx(), lang) : null;
+    const has = hasBlocks(text);
+    const ctx = has ? await storyCtx() : null;
+    const changes = has ? acts.changesIn(text, pass?.chat, ctx, lang, { checkedFolds: pass?.checkedDisplayFolds(ctx) }) : null;
 
     const onZone = meta => { const z = pass && zoneBattlesOf(pass).get(meta.blockKey); return !!z && z.index === at && !z.raid; };
     const counts = t => { const meta = pass?.table?.meta?.[t.key]; return !meta?.blockKey || (pass.survey.battles.get(meta.blockKey)?.committed !== 'discarded' && !onZone(meta)); };

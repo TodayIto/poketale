@@ -482,16 +482,19 @@ export function computeState(chat, ctx, options = {}) {
   if (saved.status === 'ambiguous' || saved.status === 'corrupt') return computeLegacyState(chat, ctx, options);
   const appended = !open && uptoIndex === undefined && appendedProgress(history, value, saved);
   const result = computeLegacyState(history.game, ctx, { open, resume: appended || history.resume, ...(appended ? { survey: appended.survey } : {}),
-    ...(uptoIndex === undefined ? {} : { uptoIndex: history.indexOf(uptoIndex) }) });
+    ...(uptoIndex === undefined ? {} : { uptoIndex: history.indexOf(uptoIndex) }), checkedFolds: options.checkedFolds });
   return { ...result, history: history.game };
 }
 
-function computeLegacyState(chat, ctx, { uptoIndex, survey: given, open = false, onState, resume } = {}) {
+function computeLegacyState(chat, ctx, { uptoIndex, survey: given, open = false, onState, resume, checkedFolds } = {}) {
   const table = readTable(chat);
   const messages = chat?.message ?? [];
   const last = Math.min(uptoIndex ?? messages.length - 1, messages.length - 1);
   const keep = !resume && !onState && !!ctx?.folds;
   const folds = keep ? foldList(ctx.folds, chat) : [];
+  // A live chat and its replay history can share a fold list, but not its checks.
+  let checked = keep ? checkedFolds?.get(chat) : undefined;
+  if (keep && checkedFolds && !checked) checkedFolds.set(chat, checked = new WeakSet());
   const parts = messages.map(m => String(m?.data ?? ''));
   const survey = given ?? surveyBattles(chat, table);
   const { held } = survey;
@@ -629,7 +632,14 @@ function computeLegacyState(chat, ctx, { uptoIndex, survey: given, open = false,
     ? { ...next, wallet: true, money: (Number.isFinite(next.money) ? next.money : 0) + START_MONEY } : next);
   const keyOf = i => `${messageId(messages[i], i)}\u0001${messages[i]?.role}\u0001${parts[i]}\u0001${findTags(parts[i]).map(t => used(t.key)).filter(Boolean).join(',')}\u0001${heldIn(i)}\u0001${importKey(i)}\u0001${Object.values(settingsOf(i)).join('\u0001')}\u0001${leagueKey(i)}\u0001${partnerKey(i)}\u0001${worldKey(discOf(i))}\u0001${scene.ours ? 1 : 0}\u0001${tagKey(i)}`;
   let from = resume?.at ?? 0;
-  while (from <= last && from < folds.length && folds[from].key === keyOf(from)) from++;
+  while (from <= last && from < folds.length) {
+    const fold = folds[from];
+    if (!checked?.has(fold)) {
+      if (fold.key !== keyOf(from)) break;
+      checked?.add(fold);
+    }
+    from++;
+  }
   if (keep && from <= last) folds.length = from; // later ones are stale
   let changed = false;
   for (const fold of folds.slice(0, from)) {
@@ -875,7 +885,11 @@ function computeLegacyState(chat, ctx, { uptoIndex, survey: given, open = false,
     state = book(state, i);
 
     state = storyDiscs(state, withMachineStandard({ ...here, ...ruleValues(null), discNext011: ruleValues(here).discNext011, discOrigin011: ruleValues(here).discOrigin011 }, status?.region, discOf(i)));
-    if (keep) folds.push({ key: keyOf(i), after: state, fills, status, win });
+    if (keep) {
+      const fold = { key: keyOf(i), after: state, fills, status, win };
+      folds.push(fold);
+      checked?.add(fold);
+    }
     if (onState) noteState(i, state, status, mentions);
   }
 
