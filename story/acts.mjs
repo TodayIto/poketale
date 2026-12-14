@@ -4,7 +4,7 @@ import { readTable, writeTable, computeState, isReflected, heldChanges, changeAt
 import { pointsOf } from './points.mjs';
 import { STATS } from '../engine/mon.mjs';
 import { revivalOf, labOf } from './fossil.mjs';
-import { readStored } from './stored.mjs';
+import { isUnreadable, readStored } from './stored.mjs';
 import { rulesAt } from './setting-changes.mjs';
 import { foldCtxAt, chatNowCtx } from './battle-rule.mjs';
 import { refusal, ruleError, ruleText } from './failure.mjs';
@@ -457,6 +457,29 @@ export function shopBalance(chat, { upto, survey, unsent: given = null } = {}) {
 
 // When a send put the queue in its tag
 const sentAt = new Map();
+const sentTagsByChat = new Map();
+const draftSentAt = new WeakMap();
+
+export function noteSentTimes(chat, owner, saved = chat) {
+  const draft = draftSentAt.get(chat), previous = sentTagsByChat.get(owner);
+  if (!draft && !previous) return;
+  const { status, value } = readQueueRaw(saved);
+  if (isUnreadable(status)) return;
+
+  const retained = new Set();
+  for (const action of value?.actions ?? []) {
+    const tag = action?.sent;
+    if (draft?.has(tag)) {
+      sentAt.set(tag, { time: draft.get(tag), owner });
+      retained.add(tag);
+    } else if (previous?.has(tag)) retained.add(tag);
+  }
+  for (const tag of previous ?? []) {
+    if (!retained.has(tag) && sentAt.get(tag)?.owner === owner) sentAt.delete(tag);
+  }
+  if (retained.size) sentTagsByChat.set(owner, retained); else sentTagsByChat.delete(owner);
+  draftSentAt.delete(chat);
+}
 
 /** Puts the queued actions (or those of `ids`, told at `time`) in a tag */
 export function attachQueue(chat, ctx, { salt = '', uptoIndex, ids = null, time = null } = {}) {
@@ -479,7 +502,11 @@ export function attachQueue(chat, ctx, { salt = '', uptoIndex, ids = null, time 
   } };
   writeTable(chat, table);
   writeQueue(chat, { ...queue, actions: queue.actions.map(a => (sent.includes(a) ? { ...a, sent: tag } : a)) });
-  if (!ids) sentAt.set(tag, Date.now());
+  if (!ids) {
+    // The write in progress can read this time; other reads can only see committed times.
+    if (!draftSentAt.has(chat)) draftSentAt.set(chat, new Map());
+    draftSentAt.get(chat).set(tag, Date.now());
+  }
   return tag;
 }
 
@@ -487,7 +514,11 @@ const putTag = (message, tag) => { message.data = `${String(message.data ?? '').
 
 function tellings(chat) {
   const queue = new Map(readQueue(chat).actions.map(a => [a.id, a]));
-  const under = id => sentAt.get(queue.get(id).sent) > (requestAt.get(chat?.id ?? '') ?? 0);
+  const draft = draftSentAt.get(chat);
+  const under = id => {
+    const tag = queue.get(id).sent;
+    return (draft?.get(tag) ?? sentAt.get(tag)?.time) > (requestAt.get(chat?.id ?? '') ?? 0);
+  };
   return toldRows(chat).flatMap(({ index, ids, bubble }) => {
     const due = [...ids].filter(([id, time]) => queue.has(id) && answered(chat, index, time, bubble) && !under(id));
     return [...new Set(due.map(([, time]) => time))].map(time => ({ index, time: answered(chat, index, time) ? time : null, ids: new Set(due.filter(([, at]) => at === time).map(([id]) => id)) }));

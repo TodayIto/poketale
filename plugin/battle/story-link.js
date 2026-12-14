@@ -919,7 +919,11 @@ async function land(found, inLine) {
     }
     throw error;
   }
-  if (pending && (found.slotWrite === 'load' || found.slotWrite === 'repair')) {
+  const id = idOf(found.target);
+  const slotReadback = found.slotWrite === 'load' || found.slotWrite === 'repair';
+  // An uncertain slot readback must not retire a timestamp still in use.
+  let saved = slotReadback ? null : found.chat;
+  if (pending && slotReadback) {
     const actual = await chatAt(found.charIndex, found.chatIndex).catch(() => null);
 
     let verified = null;
@@ -928,11 +932,13 @@ async function land(found, inLine) {
       catch (error) { console.warn('[poke-battle] 저장 슬롯 복구 목록을 저장하지 못함', error); }
     }
 
-    if (found.slotWrite === 'load') slotLanding.set(idOf(found.target), verified !== false);
+    if (found.slotWrite === 'load') slotLanding.set(id, verified !== false);
+    if (verified === true) saved = actual;
   }
   if (found.progress) noteProgress(found);
   acts.notePlaced(found.chat);
-  observe(idOf(found.target), found.chat, { ours: true });
+  if (saved) acts.noteSentTimes(found.chat, id, saved);
+  observe(id, found.chat, { ours: true });
   varsAt = inLine;
   lastPass = Promise.resolve(makePass(found.charIndex, found.chatIndex, found.chat, found.character, ++readSeq));
   changed();
