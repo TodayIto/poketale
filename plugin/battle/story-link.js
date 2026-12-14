@@ -897,7 +897,7 @@ const handsBack = chat => importTurn(chat).moved && !unreadableChat(chat) && !is
 async function land(found, inLine) {
   const verify = async () => {
     try { await recheck(found); }
-    catch (error) { if (!found.recheck && error === STALE) throw failed('writeBlocked'); throw error; }
+    catch (error) { if (!found.retryStale && error === STALE) throw failed('writeBlocked'); throw error; }
   };
   let pending;
   const storage = risuai.pluginStorage;
@@ -908,7 +908,8 @@ async function land(found, inLine) {
   }
   try {
     await hostWrite(async () => {
-      if (found.recheck || found.progress || found.slotWrite || found.slotRepair) await verify();
+      // The retry limit must not skip verification of the final write.
+      if (found.base || found.progress || found.slotWrite || found.slotRepair) await verify();
       await risuai.setChatToIndex(found.charIndex, found.chatIndex, found.chat);
     });
   } catch (error) {
@@ -1032,7 +1033,7 @@ async function headWrite(target, work, wait, hold = null, sending = false, press
       if (found && quietIn(idOf(found.target), { sending })) return AGAIN;
       drawing = hold && found && !urgentQueued.has(hold.key) ? drawHold(idOf(found.target), found.chat, hold.since) : 0;
       if (drawing) return DRAWING;
-      if (target && found) Object.assign(found, { base: found.base ?? chatPrint(found.chat), recheck: stale < RECHECKS, mergeLore: stale >= RECHECKS - 1 });
+      if (target && found) Object.assign(found, { base: found.base ?? chatPrint(found.chat), retryStale: stale < WRITE_RETRIES, mergeLore: stale >= WRITE_RETRIES - 1 });
       wait.end();
       try {
         return await work(found);
@@ -1047,7 +1048,7 @@ async function headWrite(target, work, wait, hold = null, sending = false, press
   }
 }
 
-const RECHECKS = 3;
+const WRITE_RETRIES = 3;
 const STALE = Symbol('stale');
 
 const chatMessages = chat => chat?.message ?? [];
