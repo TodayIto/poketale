@@ -1,4 +1,4 @@
-import { zoneView, zoneAt } from '../../story/zone.mjs';
+import { zoneView, zoneAt, zoneTotals } from '../../story/zone.mjs';
 import { zoneCardView, renderZoneCard, renderZoneInside, ZONE_MS } from '../../story/zone-card.mjs';
 import { zonesIn } from '../../story/blocks.mjs';
 import { zoneActions } from '../../story/acts.mjs';
@@ -32,13 +32,15 @@ export function createZoneCards(host) {
 
   const denOptions = pass => ({ raids: host.raids?.(pass) ?? false, teraZones: host.teraZones?.(pass) ?? false, dex: host.sim?.Dex ?? null });
   const zoneKeyAt = (pass, at) => zonesIn(pass.chat.message?.[at], at, pass.readAt(at)).at(-1)?.key ?? null;
-  async function viewOf(pass, at, { free = false } = {}) {
+  async function viewOf(pass, at, { free = false, historyFor = null } = {}) {
     const key = zoneKeyAt(pass, at);
     if (!key) return null;
     const name = nameOf(pass, key), mem = free ? { ...mems.get(name), busy: false } : mems.get(name) ?? {};
 
     const live = host.virtual?.(pass) ?? pass;
-    const zone = zoneView(live.chat, { at, state: await live.state(), actions: zoneActions(live.chat, { survey: live.survey }), search: mem.search ?? null,
+    const state = await live.state();
+    const history = historyFor ? historyFor(live) : { actions: zoneActions(live.chat, { survey: live.survey }) };
+    const zone = zoneView(live.chat, { at, state, ...history, search: mem.search ?? null,
       survey: live.survey, replying: !!host.replying?.(pass), ctx: host.settings?.() ?? null, ...denOptions(live) });
     if (!zone) return null;
 
@@ -215,12 +217,23 @@ export function createZoneCards(host) {
   }
 
   async function refresh(pass) {
+    // Pending actions can replace the virtual pass while cards are being updated.
+    const histories = new Map();
+    const historyFor = live => {
+      let history = histories.get(live);
+      if (!history) {
+        const actions = zoneActions(live.chat, { survey: live.survey });
+        history = { actions, totals: zoneTotals(live.chat, actions) };
+        histories.set(live, history);
+      }
+      return history;
+    };
     let swapped = false;
     for (const [name, card] of drawn) {
       const found = card.id === pass.id ? findZone(pass.chat, card.key) : null;
       if (!found) { if (card.id === pass.id) { drawn.delete(name); mems.delete(name); } continue; }
       if (mems.get(name)?.busy) continue;
-      const view = await viewOf(pass, found.at);
+      const view = await viewOf(pass, found.at, { historyFor });
       if (!view) continue;
       const lang = host.lang(pass.chat), html = renderZoneInside(view, lang, options(lang));
       if (html === card.html) continue;

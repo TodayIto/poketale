@@ -306,9 +306,17 @@ export function zoneCounts(chat, actions) {
 }
 
 export function bagCasts(chat, actions, id) {
+  return bagCastCounts(chat, actions).get(id) ?? 0;
+}
+
+function bagCastCounts(chat, actions) {
   const casts = (actions ?? []).filter(a => a?.type === 'fish');
 
-  return castCounts(chat, casts, { counts: (index, action) => !hookedItem(action) }).get(id) ?? 0;
+  return castCounts(chat, casts, { counts: (index, action) => !hookedItem(action) });
+}
+
+export function zoneTotals(chat, actions) {
+  return { tries: zoneCounts(chat, actions), casts: bagCastCounts(chat, actions), ledger: zoneLedger(chat, actions) };
 }
 
 const hookedItem = action => (action?.ops ?? []).some(op => op?.op === 'item' && op.delta > 0);
@@ -337,7 +345,7 @@ function historyOf(chat, results, { ledger, survey }) {
 
 export const zoneView = (chat, options = {}) => zoneState(chat, options)?.view ?? null;
 
-function zoneState(chat, { at = null, state = null, actions = [], search = null, survey: surveyed = null, replying = false, raids = false, teraZones = false, dex = null, ctx = null } = {}) {
+function zoneState(chat, { at = null, state = null, actions = [], search = null, survey: surveyed = null, replying = false, raids = false, teraZones = false, dex = null, ctx = null, totals = null } = {}) {
   const messages = chat?.message ?? [];
   const i = at ?? messages.findLastIndex(m => m?.role === 'char');
   const message = messages[i];
@@ -363,10 +371,10 @@ function zoneState(chat, { at = null, state = null, actions = [], search = null,
     ...hidden.map(species => ({ species, freq: 'rare', seen: true, dexnav: true, searching: species === searching })),
     ...[...shares.keys()].filter(s => !seen.has(s)).map(() => ({ seen: false }))];
   const results = (actions ?? []).map(zoneOf).filter(z => z?.at === id && z.key === block.key).sort((a, b) => a.n - b.n);
-  const own = zoneCounts(chat, actions).get(block.key) ?? 0;
-  const used = own + bagCasts(chat, actions, id);
+  const { tries, casts, ledger: whole } = totals ?? zoneTotals(chat, actions);
+  const own = tries.get(block.key) ?? 0;
+  const used = own + (casts.get(id) ?? 0);
   const survey = surveyed ?? surveyBattles(chat);
-  const whole = zoneLedger(chat, actions);
   const ledger = whole.zones.get(block.key) ?? null;
   const history = historyOf(chat, results, { ledger, survey });
   const unfinished = battlesIn(message, i, reading).filter(b => UNFINISHED.has(survey.battles.get(b.key)?.phase));
