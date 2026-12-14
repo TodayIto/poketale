@@ -5,7 +5,7 @@ import { ruleGen } from '../engine/generation.mjs';
 import { STATS } from '../engine/mon.mjs';
 import { hashKey, messageId } from './blocks.mjs';
 import { isDen } from './zone-ledger.mjs';
-import { latestScene } from './scene.mjs';
+import { latestScene, sceneAt } from './scene.mjs';
 import { storyDay } from './shop.mjs';
 import { machinesOf } from './item-info.mjs';
 import { TR_STANDARD } from './machine-standards.mjs';
@@ -86,9 +86,40 @@ export function glowPercent(dens) {
 const aiCount = (chat, i) => (chat?.message ?? []).slice(0, i + 1).filter(m => m?.role === 'char').length;
 
 export function denDay(chat, i) {
-  const day = storyDay(latestScene(chat, i)?.date);
-  const ai = aiCount(chat, i);
+  return dayOf(latestScene(chat, i)?.date, aiCount(chat, i));
+}
+
+function dayOf(date, ai) {
+  const day = storyDay(date);
   return day !== null ? { key: `d${day}`, dated: true, ai } : { key: `w${Math.floor(Math.max(0, ai - 1) / DENS.windowMessages)}`, dated: false, ai };
+}
+
+function denDays(chat) {
+  const messages = chat?.message ?? [];
+  const scene = sceneAt(chat);
+  const counts = [0], days = new Map();
+  const statusDates = scene.ours ? null : new Array(messages.length);
+  const dateAt = i => {
+    if (scene.ours) return scene.latest(i)?.date;
+    // The latest status window replaces the old one even when it omits the date.
+    let at = i;
+    for (; at >= 0 && statusDates[at] === undefined; at--) {
+      const status = scene.in(at);
+      if (status) { statusDates[at] = status.date ?? null; break; }
+    }
+    const date = statusDates[at] ?? null;
+    statusDates.fill(date, at + 1, i + 1);
+    return date;
+  };
+  return i => {
+    if (!Number.isInteger(i) || i < -1) return denDay(chat, i);
+    const end = Math.min(i + 1, messages.length);
+    if (days.has(end)) return days.get(end);
+    for (let k = counts.length - 1; k < end; k++) counts.push(counts[k] + (messages[k]?.role === 'char' ? 1 : 0));
+    const day = dayOf(dateAt(end - 1), counts[end]);
+    days.set(end, day);
+    return day;
+  };
 }
 
 export function denStars(badges, top, seed) {
@@ -259,9 +290,10 @@ export function denAt(chat, i, { place, region, state = null, actions = [], top 
   if (!crystal && (region !== 'galar' || !denZone(place))) return null;
   if (spec && !raidOpen(spec, crystal ? 'tera' : 'max').ok) return null;
   const key = crystal ? crystalPlace(crystal, place) : place;
-  const day = denDay(chat, i);
   const { challenges, wishes } = denRecords(chat, actions, key);
-  const today = challenges.filter(c => denDay(chat, c.index).key === day.key);
+  const dayAt = challenges.length || (!crystal && wishes.length) ? denDays(chat) : at => denDay(chat, at);
+  const day = dayAt(i);
+  const today = challenges.filter(c => dayAt(c.index).key === day.key);
   const last = challenges.at(-1) ?? null;
   const readAt = rulesAt(chat);
   const cleared = challenge => {
@@ -271,8 +303,8 @@ export function denAt(chat, i, { place, region, state = null, actions = [], top 
   if (today.some(cleared)) return null;
 
   const lostStays = last && !cleared(last) && battleOf(last.record)?.phase !== 'discarded'
-    && (day.dated ? denDay(chat, last.index).key === day.key : day.ai - denDay(chat, last.index).ai < DENS.lostMessages);
-  const wished = !crystal && wishes.some(w => denDay(chat, w.index).key === day.key);
+    && (day.dated ? dayAt(last.index).key === day.key : day.ai - dayAt(last.index).ai < DENS.lostMessages);
+  const wished = !crystal && wishes.some(w => dayAt(w.index).key === day.key);
   const unlocked = !!crystal && !!state && crystalsUnlocked(state);
   const placeOdds = readAt(i).raidPlaceOdds013;
   const glows = crystal ? crystalGlows(crystal, key, day.key, unlocked, placeOdds) : denGlows(place, day.key, placeOdds);
