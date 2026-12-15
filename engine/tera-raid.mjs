@@ -41,9 +41,20 @@ export function teraShieldDamage(battle, damage, boss, source, effect) {
 		damage = checkpointDamage(battle, damage, boss);
 		raid.shield = Math.max(0, raid.shield - Math.min(damage, boss.hp));
 		battle.add('-story-raid', 'shieldhp', boss, raid.shield, raid.shieldMax);
-		if (!raid.shield) battle.add('-story-raid', 'shieldbreak', boss);
+		if (!raid.shield) {
+			battle.add('-story-raid', 'shieldbreak', boss);
+			if (raid.teraStun014) raid.restTurn = battle.turn + 1; // not on a spec saved before this rule
+		}
 	}
 	return damage;
+}
+
+/** A broken shield costs the next regular turn. Checkpoint moves still run. */
+export function teraRest(battle, boss) {
+	const raid = battle.storyRaid;
+	if (!isTera(battle) || raid.restTurn !== battle.turn || raid.scripted) return;
+	battle.add('cant', boss, 'terastun');
+	return false;
 }
 
 export function chargeTeraOrb(battle, damage, target, source, move) {
@@ -89,7 +100,7 @@ export function finishTeraCheckpoint(battle, extraMoves) {
 	if (action === 'extra') {
 
 		const moveid = extraMoves.length ? battle.sample(extraMoves).id : 'struggle';
-		battle.queue.list.unshift(...battle.queue.resolveAction({ choice: 'move', pokemon: boss, moveid, targetLoc: 0, order: 199, storyRaidExtra: true }, true));
+		battle.queue.list.unshift(...battle.queue.resolveAction({ choice: 'move', pokemon: boss, moveid, targetLoc: 0, order: 199, storyRaidExtra: true, storyRaidScripted: true }, true));
 		return;
 	}
 	battle.add('-story-raid', action, boss);

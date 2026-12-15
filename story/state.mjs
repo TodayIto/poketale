@@ -2577,7 +2577,7 @@ export function toEngineSpec(state, battle, ctx, { seed, formatid, picture, play
     },
     wild: !!battle.wild,
     ...(rules.switchStyle013 && battleStyle === 'switch' ? { battleStyle } : {}),
-    ...(wildTera ? { wildTera: true } : {}), ...(titan ? { titan: true } : {}),
+    ...(wildTera ? { wildTera: true, teraStun014: true } : {}), ...(titan ? { titan: true } : {}),
     boss: !battle.wild && !!battle.boss,
 
     ...(genOption('expShare', ctx.battleRule, expShare, apart) === 'gen' ? { expShare: 'gen', ...(ownsExpShare(state) ? { expShareOwned: true } : {}) } : {}),

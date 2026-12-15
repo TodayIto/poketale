@@ -738,7 +738,7 @@ export function mountImportScreen({ parent = document.body, mode: firstMode = 'i
       ivs: () => statInputs(m, 'ivs', range.iv),
       evs: () => statInputs(m, 'evs', range.ev),
       points: () => statInputs(m, 'points', DEBUG_STAT_MAX),
-      teraType: () => select([...(s.teraType ? [] : [['', t('import.notChosen')]]), ...lists.types.filter(([t]) => t !== 'Stellar' || s.teraType === 'Stellar')], s.teraType ?? '',
+      teraType: () => select([...(s.teraType ? [] : [['', t('import.notChosen')]]), ...lists.types.filter(([t]) => one || t !== 'Stellar' || s.teraType === 'Stellar')], s.teraType ?? '',
         fieldLabel.teraType, v => edit(m.key, 'teraType', v)),
     };
     const notes = {

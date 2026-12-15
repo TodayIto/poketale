@@ -356,7 +356,7 @@ export function raidSpec(spec, den, { myRows = null, rule = null } = {}) {
   const { partners: _, partner: __, double: ___, ...rest } = spec;
 
   const open = tera ? (spec.gimmicksOpen ?? []).filter(g => g !== 'dynamax') : spec.gimmicksOpen ?? [];
-  return { ...rest, raid: { ...(tera ? { kind: 'tera' } : {}), stars: den.stars, slots: RAID.slots.value, revive013: true }, wild: true, dynamaxHere: !tera,
+  return { ...rest, raid: { ...(tera ? { kind: 'tera' } : {}), stars: den.stars, slots: RAID.slots.value, revive013: true, ...(tera ? { teraStun014: true } : {}) }, wild: true, dynamaxHere: !tera,
     ...(tera ? { p2: { ...spec.p2, team: spec.p2.team.map(member => ({ ...member, noTera: false, trainerGimmicks: ['tera'], set: { ...member.set, teraType: den.teraType } })) } } : {}),
     ...(partners.length ? { partner: partners } : {}),
     ...(mine ? { myGimmicks: mine, gimmicksOpen: [...new Set([...open, ...mine, gimmick])] } : {}) };

@@ -33,7 +33,7 @@ export function createStoryBattle(sim, given, options = {}) {
 	});
 
 	const context = { spec: given, options, seats: shape.seats, sets: {}, whole: {}, raid: shape.kind === 'raid' ? { stars: given.raid.stars, slots: shape.slots,
-		...(given.raid.kind === 'tera' ? { kind: 'tera' } : {}), ...(given.raid.revive013 ? { revive013: true } : {}), ...(shape.owners ? { owners: shape.owners } : {}) } : null,
+		...(given.raid.kind === 'tera' ? { kind: 'tera' } : {}), ...(given.raid.revive013 ? { revive013: true } : {}), ...(given.raid.teraStun014 ? { teraStun014: true } : {}), ...(shape.owners ? { owners: shape.owners } : {}) } : null,
 		titan: shape.kind === 'titan' ? { owners: shape.owners } : null };
 	installExtensions(sim, battle, 'create', context);
 

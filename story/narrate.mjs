@@ -1170,7 +1170,7 @@ export const EVENT_EN = {
   cured: 'was cured',
   cant: { par: "was paralyzed and couldn't move", slp: 'was fast asleep', frz: 'was frozen solid', flinch: "flinched and couldn't move",
     recharge: 'had to recharge', attract: 'was immobilized by love', partiallytrapped: "was trapped and couldn't move", nopp: 'had no PP left',
-    focuspunch: "lost its focus and couldn't move", shelltrap: "couldn't set off its Shell Trap" },
+    focuspunch: "lost its focus and couldn't move", shelltrap: "couldn't set off its Shell Trap", terastun: "was stunned and couldn't move" },
   couldNot: (what, why) => `couldn't ${what}${why ? ` because of ${why}` : ''}`,
   confusionStart: 'became confused',
   confusionEnd: 'snapped out of its confusion',
