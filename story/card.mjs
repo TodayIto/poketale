@@ -36,6 +36,8 @@ export function battleTitle(spec, lang, { level = true, raid = !!spec?.raid } = 
     const mon = spec.team?.[0];
     if (!mon) return say(lang, 'card.title.wildNone');
     if (raid) return `${speciesName(mon.species, lang)}${level && mon.level ? ` Lv${mon.level}` : ''}`;
+    if (spec.terapagosBoss) return say(lang, 'card.title.terapagos') + (level && mon.level ? ` Lv${mon.level}` : '');
+    if (spec.ogerponBoss) return say(lang, 'card.title.ogerpon') + (level && mon.level ? ` Lv${mon.level}` : '');
     const pair = wildPair(spec, lang);
     if (pair) return `${pair.lead} ${pair.mons.map(m => `${m.name}${level && m.level ? ` Lv${m.level}` : ''}`).join(` ${pair.join} `)}`;
     return `${say(lang, 'card.title.wild', { species: speciesName(mon.species, lang) })}${level && mon.level ? ` Lv${mon.level}` : ''}`;
@@ -330,7 +332,7 @@ const raidStars = spec => (Number.isInteger(spec?.raid) ? spec.raid : 0);
 function header(lang, spec, left, right = '', discardKey = null) {
   // a raid from the block: its stars in the chip (its partners make no double)
   const chip = raidStars(spec) ? `<span class="x-risu-pkb-dbl x-risu-pkb-raid" aria-label="${esc(say(lang, spec.raidKind === 'tera' ? 'card.teraRaidStars' : 'card.raidStars', { n: raidStars(spec) }))}">${'★'.repeat(raidStars(spec))}</span>`
-    : spec?.double ? `<span class="x-risu-pkb-dbl">${esc(say(lang, spec.titan ? 'card.titan' : 'card.double'))}</span>` : '';
+    : spec?.double && !spec.terapagosBoss ? `<span class="x-risu-pkb-dbl">${esc(say(lang, spec.titan ? 'card.titan' : 'card.double'))}</span>` : '';
   return `<div class="x-risu-pkb-hd"><span class="x-risu-pkb-pb"></span><span class="x-risu-pkb-hdt">${esc(left)}</span>${chip}`
     + (right ? `<span class="x-risu-pkb-hdr">${esc(right)}</span>` : '')
     + (discardKey != null ? btn(discardKey, 'discard', ICON_X, { cls: 'x-risu-pkb-x', label: say(lang, 'card.discardLabel') }) : '') + '</div>';
@@ -357,7 +359,7 @@ function partnerRow(view, lang) {
   const partner = view.spec?.partner;
   if (!partner) return '';
 
-  const names = view.spec.partners?.length > 1 ? view.spec.partners.map(p => p.name).filter(Boolean).join(', ') : partner.name;
+  const names = view.spec.terapagosPartners?.map(p => `${p.phase} · ${p.name}`).join(', ') || (view.spec.partners?.length > 1 ? view.spec.partners.map(p => p.name).filter(Boolean).join(', ') : partner.name);
   const who = [say(lang, 'card.partner'), names].filter(Boolean).join(' ');
   const mons = partner.team.map(m => `<span class="x-risu-pkb-nw">${esc(`${speciesName(m.species, lang)} Lv${m.level}`)}</span>`).join(', ');
   return `<div class="x-risu-pkb-ally">${faceIn(trainerPicture(view.faces?.partner, partner.name), ALLY_IN, 'x-risu-pkb-allyface')}`

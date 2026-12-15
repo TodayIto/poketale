@@ -1,4 +1,4 @@
-import { TERA_RAID_FORMAT, TERA_RAID_LINE, TITAN_KIND_LABEL, TITAN_LINE, WILD_TERA_LINE } from './drafts-pr85.mjs';
+import { TERA_RAID_FORMAT, TERA_RAID_LINE, TITAN_KIND_LABEL, TITAN_LINE, WILD_TERA_LINE, TERA_LEGENDS_LINE } from './drafts-pr85.mjs';
 import { hashKey } from './blocks.mjs';
 import { hpPercentOf, trainersOf, isEgg, stateFormat, oneOfsOwned } from './state.mjs';
 import { createNamer, STATUS_EN, nicknamed, battleKind, ownLabel } from './ai-names.mjs';
@@ -123,7 +123,7 @@ const RAID_PART = `{{getvar::${RAID_VAR.slice(1)}}}`;
 export const PR85_GUIDE = true;
 
 export const raidTexts = on => {
-  const { max, tera, titanBattles013, wildTera013 } = on === true ? { max: true } : on || {};
+  const { max, tera, titanBattles013, wildTera013, teraLegends014 } = on === true ? { max: true } : on || {};
   const teraOn = tera && PR85_GUIDE;
   const formats = [], fields = [];
   if (max || teraOn) {
@@ -136,6 +136,7 @@ export const raidTexts = on => {
     fields.push(TITAN_LINE);
   }
   if (wildTera013) fields.push(WILD_TERA_LINE);
+  if (wildTera013 && teraLegends014) fields.push(TERA_LEGENDS_LINE);
   const lines = list => list.length ? `\n${list.join('\n')}` : '';
   return { raidFormat: lines(formats), raid: lines(fields) };
 };

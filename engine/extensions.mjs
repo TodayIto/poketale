@@ -16,7 +16,7 @@ import { runLaterMoves } from './later-moves.mjs';
 import { installRaid, raidResult } from './raid.mjs';
 import { installSwitchStyle } from './switch-style.mjs';
 import { installTitan } from './titan.mjs';
-import { installWildTera } from './wild-tera.mjs';
+import { installWildTera, wildTeraResult } from './wild-tera.mjs';
 import { installIllusions, illusionResult } from './illusions.mjs';
 import { formItems, teraForm, toID } from './mon.mjs';
 import { ruleGen, generationOf, battleHas } from './generation.mjs';
@@ -66,7 +66,8 @@ export const EXTENSIONS = [
 	{ name: 'switch-style', at: 'create', install: (sim, battle, { spec }) => installSwitchStyle(battle, spec), keys: ['storySwitchStyle'], copy: 'keep' },
 
 	{ name: 'titan', at: 'create', install: (sim, battle, { titan }) => installTitan(battle, titan), keys: ['storyTitan'], copy: 'reapply' },
-	{ name: 'wild-tera', at: 'create', install: (sim, battle, { spec }) => installWildTera(sim, battle, spec), keys: ['storyWildTera'], copy: 'reapply' },
+	{ name: 'wild-tera', at: 'create', install: (sim, battle, { spec }) => installWildTera(sim, battle, spec), keys: ['storyWildTera'], copy: 'reapply',
+		fields: ['wildTeraCatch'], result: wildTeraResult },
 
 	{ name: 'quiet-failures', at: 'create', install: (sim, battle) => sayQuietFailures(battle), keys: [], copy: 'reapply' },
 

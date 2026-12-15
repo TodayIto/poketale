@@ -2214,8 +2214,8 @@ const bagMoneyFor = (state, chat) => (otherBotChat(chat) && ownMoneyShown(state)
 
 const raidGuideFor = (chat, den) => {
   if (gameBattlesOff(chat)) return false;
-  const { titanBattles013, wildTera013 } = varsNowCtx(chat);
-  return { max: !den && raidsOpenIn(chat), tera: !den && raidsOpenIn(chat, null, 'tera'), titanBattles013, wildTera013 };
+  const { titanBattles013, wildTera013, teraLegends014 } = varsNowCtx(chat);
+  return { max: !den && raidsOpenIn(chat), tera: !den && raidsOpenIn(chat, null, 'tera'), titanBattles013, wildTera013, teraLegends014 };
 };
 const varsOf = (state, where) => {
   const battle = battleForVars(where), den = denFor(state, where);

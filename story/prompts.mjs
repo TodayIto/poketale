@@ -1,6 +1,7 @@
 import { TERA_RAID_FIELD, ZONE_TERA } from './drafts-pr85.mjs';
 import { createNamer, trainerName, secondName, partnerName, stageTrainer, ownLabel } from './ai-names.mjs';
 import { outcomeOf } from './outcome.mjs';
+import { OGERPON_MASKS } from '../engine/ogerpon.mjs';
 import { STATS } from '../engine/mon.mjs';
 import { keyLines, summaryLine, endFacts, turnSpan, endReveals, maskNotes } from './narrate.mjs';
 import { customText } from './custom-items.mjs';
@@ -49,6 +50,7 @@ export function resultLine({ outcome, battle, kind, caught = null, evolutions = 
   if (money) parts.push(money);
   else if (prize && outcome === 'win' && !battle?.wild) parts.push(`Prize Money: doubled by ${namer.items(prize)}`);
   if (caught?.species) parts.push(`Caught: ${namer.species(caught.species)} → ${caught.storage ? 'Storage' : 'Party'}`);
+  if (battle?.ogerponBoss && caught?.species) parts.push('Got: ' + OGERPON_MASKS.map(id => namer.items(id)).join(', '));
   const evolved = (evolutions ?? []).filter(e => e?.evolved === true);
   if (evolved.length) parts.push(`Evolved: ${evolved.map(e => `${namer.species(e.from)} → ${namer.species(e.to)}`).join(', ')}`);
   return `[Battle Result | ${parts.join(' | ')}]`;

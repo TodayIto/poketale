@@ -29,7 +29,7 @@ export function previewBattle(sim, spec, options, names = battleNames) {
 
       ...(preview.activePerHalf > 1 && preview.sides[0].allySide ? { tag: true } : {}),
 
-      ...(preview.storyTitan ? { titan: true } : {}),
+      ...(preview.storyTitan ? { titan: true, ...(spec.terapagosBoss ? { tag: true } : {}) } : {}),
       ...(preview.storyRaid ? { raid: { ...(preview.storyRaid.kind === 'tera' ? { kind: 'tera' } : {}), stars: preview.storyRaid.stars, slots: preview.storyRaid.slots, turnLimit: preview.storyRaid.turnLimit,
         ...(preview.storyRaid.owners ? { owners: [...preview.storyRaid.owners] } : {}) } } : {}),
     };

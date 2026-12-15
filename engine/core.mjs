@@ -9,6 +9,7 @@ import { checkSpec } from './input.mjs';
 import { startsFainted } from './initial-state.mjs';
 import { countsResult } from './counts.mjs';
 import { RAID, raidFormat, checkRaid, raidPartners, ownerSlots, raidKind } from './raid.mjs';
+import { wildTeraSet } from './wild-tera.mjs';
 import { titanFormat, titanShape } from './titan.mjs';
 
 // Format defaults and HP, PP and EV rules live in engine/rules.mjs
@@ -50,7 +51,8 @@ export function createStoryBattle(sim, given, options = {}) {
 
 	const complete = (m, key) => {
 		const requiredMove = m.trainerGimmicks?.includes('mega') && sim.Dex.species.get(m.set.species).id === 'rayquaza' ? 'dragonascent' : null;
-		const set = completeSet(sim.Dex, m.set, rng, {
+		const input = given.wildTera && key === 'p2' ? wildTeraSet(sim.Dex, m.set, given.ogerponBoss) : m.set;
+		const set = completeSet(sim.Dex, input, rng, {
 			levelUp: levelUpAt(options.levelUp, key === 'p1' ? m.learnGen : movesUpTo), label: m.uid, tera: !m.noTera,
 			...(hasOneSpecial(gen) ? { oneSpecial: true } : {}), ...((key === 'p2' || key === 'p4' || key === 'waiting') && movesUpTo ? { movesUpTo } : {}),
 			requiredMove,
@@ -61,8 +63,10 @@ export function createStoryBattle(sim, given, options = {}) {
 	for (const [key, seat] of Object.entries(shape.seats)) {
 		context.sets[key] = seat.team.map(m => complete(m, key));
 
+		// An explicitly written wild Tera boss keeps its mask even under older custom rules.
+		const formGen = key === 'p2' && battle.storyWildTera?.persistent ? null : generationOf(ruleGen(given));
 		const team = context.sets[key].map((set, i) => heldItemForm(sim.Dex, gmax(withDynamaxLevel(set, key === 'p1')),
-			{ own: key === 'p1', status: seat.team[i].status, gen: generationOf(ruleGen(given)), writtenForms: !!given.writtenForms, open: seat.team[i].trainerGimmicks ?? openFor(given, key), slot: seat.team[i].abilitySlot ?? null }));
+			{ own: key === 'p1', status: seat.team[i].status, gen: formGen, writtenForms: !!given.writtenForms, open: seat.team[i].trainerGimmicks ?? openFor(given, key), slot: seat.team[i].abilitySlot ?? null }));
 
 		const era = team.map(set => eraSet(gen, set));
 		if (era.some((set, i) => set !== team[i])) context.whole[key] = team;
@@ -78,7 +82,7 @@ const able = team => team.filter(member => !startsFainted(member)).length;
 
 export function battleShape(spec) {
 
-	if (spec.titan) return titanShape(spec);
+	if (spec.titan || (spec.terapagosBoss && spec.partner && hasDoubles(spec.formatid || DEFAULT_FORMAT))) return titanShape(spec);
 
 	if (spec.raid) {
 		checkRaid(spec);

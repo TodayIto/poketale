@@ -8,8 +8,9 @@ import { BAG_ITEMS, isBall, foodHeal } from '../engine/bag.mjs';
 import { ppUpCount } from '../engine/pp.mjs';
 import { DEFAULT_FORMAT, DEFAULT_RULE, DEFAULT_GEN, formatRules, ruleFormat, formatRule, hasDoubles } from '../engine/rules.mjs';
 import { waitingTrainer, battleShape } from '../engine/core.mjs';
+import { persistentWildTera } from '../engine/wild-tera.mjs';
+import { OGERPON_MASKS } from '../engine/ogerpon.mjs';
 import { startsFainted } from '../engine/initial-state.mjs';
-import { NO_TERA_BREAK } from '../engine/wild-tera.mjs';
 import { HYPER_TRAIN_LEVEL, OUTSIDE_ITEMS, REPELS, HERBA_MYSTICA, Z_RING_NAMES, DYNAMAX_BAND_NAMES, ITEM_NAMES_SINCE, isZCrystalId, steedBase, formMoveOwners, EXP_SHARE } from './items.mjs';
 import { SPARKLE_MESSAGES, sparkleRolls } from './sparkle.mjs';
 import { say } from './screen-text.mjs';
@@ -2263,9 +2264,10 @@ export function applyBattleResult(before, result, ctx, { battle = null, outcome 
     mon.status = foe.status || '';
     mon.pp = Object.fromEntries(foe.moves.filter(m => m.pp < m.maxpp).map(m => [m.id, m.pp]));
 
-    if (caught.raid) { mon.hp = null; mon.status = ''; mon.pp = {}; }
+    if (caught.raid || caught.wildTera) { mon.hp = null; mon.status = ''; mon.pp = {}; }
     const ppUps = ppUpsFromSlots(foe.moves, null); // opponents without it in the spec have 0
     if (ppUps) mon.ppUps = ppUps;
+    if (caught.ogerponBoss) for (const id of OGERPON_MASKS) state.bag[id] = (state.bag[id] ?? 0) + 1;
     ballIn(mon, caught.ball);
         // The actual box slot is decided here: last
     (caught.toBox || state.party.length >= PARTY_MAX ? state.box : state.party).push(mon);
@@ -2540,7 +2542,8 @@ export function toEngineSpec(state, battle, ctx, { seed, formatid, picture, play
     if (partner) partner.team = marked(partner.team);
   }
 
-  const wildTera = !!battle.wildTera && !NO_TERA_BREAK.test(sim.Dex.species.get(battle.team[0]?.species ?? '').name);
+  // Before teraLegends014 a written Tera Type on Ogerpon or Terapagos opens an ordinary wild battle (0.1.3).
+  const wildTera = !!battle.wildTera && (!!rules.teraLegends014 || !persistentWildTera(sim.Dex.species.get(battle.team[0]?.species ?? '')));
   if (wildTera) {
     for (const member of p2) { member.noTera = false; member.trainerGimmicks = ['tera']; }
     if (open && !open.includes('tera')) open.push('tera');
@@ -2577,6 +2580,8 @@ export function toEngineSpec(state, battle, ctx, { seed, formatid, picture, play
     },
     wild: !!battle.wild,
     ...(rules.switchStyle013 && battleStyle === 'switch' ? { battleStyle } : {}),
+    ...(battle.terapagosBoss ? { terapagosBoss: true, terapagosPartners: battle.terapagosPartners ?? [] } : {}),
+    ...(battle.ogerponBoss ? { ogerponBoss: true } : {}),
     ...(wildTera ? { wildTera: true, teraStun014: true } : {}), ...(titan ? { titan: true } : {}),
     boss: !battle.wild && !!battle.boss,
 
@@ -2627,7 +2632,7 @@ export function toEngineSpec(state, battle, ctx, { seed, formatid, picture, play
 }
 
 export function blockShape(battle, { formatid = null, mine = 2 } = {}) {
-  if (battle?.titan && hasDoubles(formatid || DEFAULT_FORMAT)) return 'titan';
+  if ((battle?.titan || (battle?.terapagosBoss && battle.partner)) && hasDoubles(formatid || DEFAULT_FORMAT)) return 'titan';
   const members = team => (team ?? []).map(({ hpPercent }) => (hpPercent === undefined ? {} : { hpPercent }));
   const side = group => ({ name: group.name, team: members(group.team) });
   return battleShape({ formatid, double: !!battle?.double, p1: { team: Array.from({ length: mine }, () => ({})) }, p2: { team: members(battle?.team) },

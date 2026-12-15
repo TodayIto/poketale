@@ -108,6 +108,7 @@ export const readsWrittenAll = reading => reading?.writtenAll013 !== false;
 const readsWildTera = reading => reading?.wildTera013 !== false;
 const readsTeraRaids = reading => reading?.teraRaids013 !== false;
 const readsTitans = reading => reading?.titanBattles013 !== false;
+const readsTeraLegends = reading => reading?.teraLegends014 !== false;
 
 export const readsBattleShape = reading => reading?.battleShape011 !== false;
 
@@ -698,6 +699,7 @@ const BATTLE_KEYS = words({
   region: ['region', '지방', '지역'],
 
   weather: ['weather', '날씨', '기상'], date: ['date', 'day', '날짜', '일자'],
+  boss: ['boss', '보스'],
   // a Titan partner battle (public PR #85 - read only with readsTitans)
   titan: ['titan', 'titanbattle', '타이탄', '주인포켓몬', '주인포켓몬배틀'],
   // a Max Raid's stars (read only with readsRaidBlock)
@@ -705,6 +707,8 @@ const BATTLE_KEYS = words({
   format: ['format', 'battleformat', 'battlestyle', 'style', '형식', '배틀형식', '방식'],
   lead: ['lead', 'leadpokemon', 'first', 'sendout', '선두', '첫포켓몬', '내보낸포켓몬'],
   partner: ['partner', 'ally', 'partnername', 'allyname', '동료', '파트너', '동료이름'],
+  partner1: ['partner1', 'ally1', '동료1', '파트너1'],
+  partner3: ['partner3', 'ally3', '동료3', '파트너3'],
   partnerPokemon: ['partnerpokemon', 'allypokemon', 'partnermon', 'allymon', '동료포켓몬', '파트너포켓몬'],
 
   foePartner: ['foepartner', 'opponent2', 'trainer2', 'name2', 'secondtrainer', '상대동료', '상대2', '둘째상대', '이름2'],
@@ -985,6 +989,7 @@ export function parseBattle(body, reading) {
     const k = (!foeLooks && (read === 'foePartnerLook' || read === 'foePartnerGender')) || (!colorFields && COLOR_KEYS.has(read))
       || (!styleFields && STYLE_KEYS.has(read)) || (!regionField && read === 'region') || (!raidField && read === 'raid')
       || (!sceneField && (read === 'weather' || read === 'date')) || (read === 'lead' && reading?.lead013 === false) || (read === 'titan' && !readsTitans(reading))
+      || ((read === 'boss' || read === 'partner1' || read === 'partner3') && !readsTeraLegends(reading))
       ? null : battlePlaceKey(read, key, reading);
     if (!k) { errors.push(note('unknownKey', { line })); continue; }
     if (k === 'pokemon' || k === 'partnerPokemon' || k === 'foePartnerPokemon') {
@@ -1005,6 +1010,10 @@ export function parseBattle(body, reading) {
     } else if (k === 'look') {
       const l = readLook(value, styleFields);
       if (l) spec.look = l; else errors.push(note('unknownLook', { value }));
+    } else if (k === 'boss') {
+      if (['ogerpon', '오거폰', 'オーガポン'].includes(norm(value))) spec.ogerponBoss = true;
+      else if (['terapagos', '테라파고스', 'テラパゴス'].includes(norm(value))) spec.terapagosBoss = true;
+      else errors.push(note('bossWord', { value }));
     } else if (k === 'rank') {
       const r = RANK.get(norm(value));
       if (r) spec.boss = r === 'boss'; else errors.push(note('rankWord', { value }));
@@ -1044,6 +1053,9 @@ export function parseBattle(body, reading) {
 
       const read = readStyles(value);
       if (read.length) foePartnerStyle = read;
+    } else if (k === 'partner1' || k === 'partner3') {
+      partnerName = value;
+      partnerGroups.push({ name: value, phase: k === 'partner1' ? 1 : 3, team: [] });
     } else if (k === 'partner') { partnerName = value; partnerGroups.push({ name: value, team: [] }); }
     else if (k === 'foePartner') foePartnerName = value;
     else if (k === 'foePartnerGender') {
@@ -1117,6 +1129,36 @@ export function parseBattle(body, reading) {
     else { spec.titan = true; spec.boss ??= true; }
   }
 
+  // This explicit encounter is independent of trainer rank and the old wild Tera rule.
+  if (spec.ogerponBoss && !fatal) {
+    if (!spec.wild || n !== 1 || double || spec.raid || titan || foePartnerTeam.length || !/^Ogerpon(?:-|$)/.test(spec.team[0].species)) {
+      errors.push(note('ogerponShape'));
+      fatal = true;
+    } else {
+      spec.boss = true;
+      spec.wildTera = 'Grass';
+      spec.team[0].teraType = 'Grass';
+    }
+  }
+  if (!fatal && (spec.terapagosBoss || partnerGroups.some(g => g.phase))) {
+    // One shared team for the engine and replay. Keep the two trainers' rosters separate.
+    const groups = partnerGroups.map(({ name, phase, team }, i) => ({ name, phase: phase ?? (i ? 3 : 1), count: team.length }));
+    if (!spec.terapagosBoss || !spec.wild || n !== 1 || spec.raid || titan || foePartnerName || foePartnerTeam.length
+        || format === 'double' || !/^Terapagos(?:-|$)/.test(spec.team[0].species)
+        || groups.some(g => !g.name || !g.count || g.count > (g.phase === 1 ? 1 : 5))
+        || new Set(groups.map(g => g.phase)).size !== groups.length || new Set(groups.map(g => g.name)).size !== groups.length) {
+      errors.push(note('terapagosShape'));
+      fatal = true;
+    } else {
+      spec.boss = true;
+      spec.wildTera = spec.team[0].teraType = 'Stellar';
+      if (groups.length) {
+        spec.terapagosPartners = groups;
+        spec.partner.name = (groups.find(g => g.phase === 1) ?? groups[0]).name;
+        delete spec.partners;
+      }
+    }
+  }
   const teraType = spec.team[0]?.teraType;
   if (readsWildTera(reading) && !fatal && spec.wild === true && n === 1 && teraType && !double && !spec.raid && !spec.titan) spec.wildTera = teraType;
 

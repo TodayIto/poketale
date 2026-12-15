@@ -72,6 +72,11 @@ const KO = {
   'own.raidWin': '신난다~!\n{{pokemonName}}[[를]] 쓰러뜨렸다!', // _Boss_08
   'own.raidAppeared': '{{pokemonName}}[[가]] 튀어나왔다!',
 
+  'own.terapagosPhase': '실드 {{phase}}/3\n테라파고스는 {{type}}타입이 되었다!',
+  'own.terapagosBreak': '테라파고스의 실드가 깨졌다!',
+  'own.terapagosBlock': '실드가 기술을 막았다!',
+  'own.terapagosReady': '테라스탈오브에 에너지가 가득 찼다!',
+  'own.ogerponMask': '가면 배틀 {{phase}}/4\n{{pokemonNameWithAffix}}[[는]] {{mask}}[[를]] 썼다!',
   'own.teraShield': '{{pokemonNameWithAffix}}[[는]]\n실드를 펼쳤다!',
   'own.teraShieldBreak': '{{pokemonNameWithAffix}}의\n실드가 깨졌다!',
   'own.teraBlock': '{{pokemonNameWithAffix}}[[는]]\n기술의 영향을 받지 않는다!',
@@ -226,6 +231,11 @@ const EN = {
   'own.raidBlownOut': '{{trainerName}} was blown out of the den!',
   'own.raidWin': 'Victory!\n{{pokemonName}} was defeated!',
   'own.raidAppeared': '{{pokemonName}} appeared!',
+  'own.terapagosPhase': 'Shield {{phase}}/3\nTerapagos is now {{type}} type!',
+  'own.terapagosBreak': 'The shield shattered!',
+  'own.terapagosBlock': 'The shield blocked the move!',
+  'own.terapagosReady': 'The Tera Orb is fully charged!',
+  'own.ogerponMask': 'Phase {{phase}}/4\n{{pokemonNameWithAffix}} put on the {{mask}}!',
   'own.teraShield': '{{pokemonNameWithAffix}} raised\na shield!',
   'own.teraShieldBreak': '{{pokemonNameWithAffix}}\'s\nshield shattered!',
   'own.teraBlock': '{{pokemonNameWithAffix}}\nis unaffected by the move!',
