@@ -40,6 +40,8 @@ export function createNamer({ lang = 'ko', en = null, ko = tableKo } = {}) {
   return { species, moves: name('moves'), items: name('items'), abilities: name('abilities'), zStatus, seen, plainSpecies };
 }
 
+export const battleItemName = (namer, id) => namer.items(id).replace(/^Poke Ball/, 'Poké Ball');
+
 function formNames(value) {
   let id = toID(typeof value === 'object' && value !== null ? value.id ?? value.name : value);
   if (!Object.hasOwn(aiForms, id)) return null;
@@ -65,4 +67,9 @@ export const partnerName = battle => battle?.partner?.name || 'Partner';
 
 export const stageTrainer = (battle, stage = 1) => (stage > 1 ? secondName(battle) : trainerName(battle));
 
-export const battleKind = result => (result?.titan ? 'titan' : !result?.double ? 'single' : result.partner?.length ? 'tag' : 'double');
+export function battleKind(result) {
+  // Terapagos borrows the Titan slots when a partner joins.
+  if (result?.terapagos) return result.partner?.length ? 'tag' : 'single';
+  if (result?.titan) return 'titan';
+  return !result?.double ? 'single' : result.partner?.length ? 'tag' : 'double';
+}

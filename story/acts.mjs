@@ -4,14 +4,15 @@ import { readTable, writeTable, computeState, isReflected, heldChanges, changeAt
 import { pointsOf } from './points.mjs';
 import { STATS } from '../engine/mon.mjs';
 import { revivalOf, labOf } from './fossil.mjs';
-import { readStored } from './stored.mjs';
+import { isUnreadable, readStored } from './stored.mjs';
+import { readChatRules } from './chat-rules.mjs';
 import { rulesAt } from './setting-changes.mjs';
 import { foldCtxAt, chatNowCtx } from './battle-rule.mjs';
 import { refusal, ruleError, ruleText } from './failure.mjs';
 import { findOocs, unwrapOocs, surveyBattles } from './chat.mjs';
 import { pkbLog, zoneAfterLog, RESULT_LINE_RE } from './prompts.mjs';
 import { zonePrompt } from './zone-ledger.mjs';
-import { coveredMarks } from './save.mjs';
+import { coveredMarks, readSave } from './save.mjs';
 import { boxOf } from './diary.mjs';
 import { itemId, customInfo, withItemTags } from './custom-items.mjs';
 import { say } from './screen-text.mjs';
@@ -155,7 +156,7 @@ export function runAction(state, action, ctx, { normalize = false } = {}) {
   (action.ops ?? []).forEach((raw, i) => {
     const key = `act:${action.id ?? 'x'}:${i}`;
     const op = normalize ? withUids(cur, raw, ctx, key) : raw;
-    const result = applyOps(cur, [op], ctx, key, null, { trace: true });
+    const result = applyOps(cur, [op], ctx, key, null, { trace: true, readOnlyBefore: true });
     cur = result.state;
     ops.push(op);
     steps.push(...result.steps);
@@ -411,11 +412,24 @@ const shopNet = action => {
 function toldElsewhere(chat) {
   const messages = chat?.message ?? [], { acts } = readTable(chat), out = new Map();
   if (!Object.values(acts ?? {}).some(acted => acted?.told || Number.isFinite(acted?.time))) return out;
+  const positions = new Map();
+  let scanned = 0;
+  const firstAt = chatId => {
+    if (positions.has(chatId)) return positions.get(chatId);
+    // Continue from the last lookup, keeping the first occurrence of each ID.
+    while (scanned < messages.length) {
+      const at = scanned++;
+      const id = messages[at]?.chatId;
+      if (!positions.has(id)) positions.set(id, at);
+      if (id === chatId) return at;
+    }
+    return -1;
+  };
   messages.forEach((m, index) => {
     for (const { key } of findTags(m?.data ?? '')) {
       const acted = acts[key];
       for (const [id, chatId] of Object.entries(acted?.told ?? {})) {
-        const at = messages.findIndex(one => one?.chatId === chatId);
+        const at = firstAt(chatId);
         if (at >= 0) out.set(id, at);
       }
       if (!unheard(chat, index, acted)) continue;
@@ -457,6 +471,29 @@ export function shopBalance(chat, { upto, survey, unsent: given = null } = {}) {
 
 // When a send put the queue in its tag
 const sentAt = new Map();
+const sentTagsByChat = new Map();
+const draftSentAt = new WeakMap();
+
+export function noteSentTimes(chat, owner, saved = chat) {
+  const draft = draftSentAt.get(chat), previous = sentTagsByChat.get(owner);
+  if (!draft && !previous) return;
+  const { status, value } = readQueueRaw(saved);
+  if (isUnreadable(status)) return;
+
+  const retained = new Set();
+  for (const action of value?.actions ?? []) {
+    const tag = action?.sent;
+    if (draft?.has(tag)) {
+      sentAt.set(tag, { time: draft.get(tag), owner });
+      retained.add(tag);
+    } else if (previous?.has(tag)) retained.add(tag);
+  }
+  for (const tag of previous ?? []) {
+    if (!retained.has(tag) && sentAt.get(tag)?.owner === owner) sentAt.delete(tag);
+  }
+  if (retained.size) sentTagsByChat.set(owner, retained); else sentTagsByChat.delete(owner);
+  draftSentAt.delete(chat);
+}
 
 /** Puts the queued actions (or those of `ids`, told at `time`) in a tag */
 export function attachQueue(chat, ctx, { salt = '', uptoIndex, ids = null, time = null } = {}) {
@@ -479,7 +516,11 @@ export function attachQueue(chat, ctx, { salt = '', uptoIndex, ids = null, time 
   } };
   writeTable(chat, table);
   writeQueue(chat, { ...queue, actions: queue.actions.map(a => (sent.includes(a) ? { ...a, sent: tag } : a)) });
-  if (!ids) sentAt.set(tag, Date.now());
+  if (!ids) {
+
+    if (!draftSentAt.has(chat)) draftSentAt.set(chat, new Map());
+    draftSentAt.get(chat).set(tag, Date.now());
+  }
   return tag;
 }
 
@@ -487,7 +528,11 @@ const putTag = (message, tag) => { message.data = `${String(message.data ?? '').
 
 function tellings(chat) {
   const queue = new Map(readQueue(chat).actions.map(a => [a.id, a]));
-  const under = id => sentAt.get(queue.get(id).sent) > (requestAt.get(chat?.id ?? '') ?? 0);
+  const draft = draftSentAt.get(chat);
+  const under = id => {
+    const tag = queue.get(id).sent;
+    return (draft?.get(tag) ?? sentAt.get(tag)?.time) > (requestAt.get(chat?.id ?? '') ?? 0);
+  };
   return toldRows(chat).flatMap(({ index, ids, bubble }) => {
     const due = [...ids].filter(([id, time]) => queue.has(id) && answered(chat, index, time, bubble) && !under(id));
     return [...new Set(due.map(([, time]) => time))].map(time => ({ index, time: answered(chat, index, time) ? time : null, ids: new Set(due.filter(([, at]) => at === time).map(([id]) => id)) }));
@@ -532,6 +577,11 @@ export function eventOf({ op, before, after }, ctx) {
   const sim = ctx?.sim;
   const all = state => (state ? [...state.party, ...state.box] : []);
   const byUid = (state, uid) => all(state).find(m => m.uid === uid) ?? null;
+  const isNewMon = () => {
+    const existing = new Set(all(before).map(mon => mon.uid));
+    existing.delete(NaN); // NaN never matched under the previous strict comparison.
+    return mon => !existing.has(mon.uid);
+  };
   // An egg is just an egg: what hatches from it is not told
   const who = mon => (mon ? (isEgg(mon) ? { uid: mon.uid, egg: true, species: '', name: '' } : { uid: mon.uid, species: mon.set.species, name: mon.set.name || '' }) : null);
   const refWho = (ref, opts) => {
@@ -549,7 +599,7 @@ export function eventOf({ op, before, after }, ctx) {
   const hp = (mon, state) => (mon && sim ? hpPercentOf(sim, mon, stateFormat(state), state) : null);
   switch (op?.op) {
     case 'add': {
-      const added = all(after).find(m => !byUid(before, m.uid));
+      const added = all(after).find(isNewMon());
 
       const at = added ? after.box.indexOf(added) : -1;
       return { kind: 'add', who: added ? who(added) : { species: op.set?.species, name: op.set?.name ?? '' }, level: added?.set.level ?? op.set?.level,
@@ -606,7 +656,7 @@ export function eventOf({ op, before, after }, ctx) {
     case 'evolve': {
 
       const w = refWho(op.ref); const [, a] = pair(w);
-      const joined = before && after ? all(after).filter(m => !byUid(before, m.uid)).map(m => ({ uid: m.uid, species: m.set.species })) : [];
+      const joined = before && after ? all(after).filter(isNewMon()).map(m => ({ uid: m.uid, species: m.set.species })) : [];
       return { kind: 'evolve', who: w, species: a?.set.species ?? op.species, ...(joined.length ? { joined } : {}) };
     }
     case 'teach': {
@@ -688,7 +738,7 @@ export function eventOf({ op, before, after }, ctx) {
     case 'amieRecord': return { kind: 'amieRecord' };
 
     case 'egg': {
-      const added = all(after).find(m => !byUid(before, m.uid));
+      const added = all(after).find(isNewMon());
       const at = added ? after.box.indexOf(added) : -1;
       return { kind: 'gotEgg', box: added ? (at >= 0 ? boxOf(after, at) : false) : op.to === 'box' };
     }
@@ -722,7 +772,7 @@ export function machineStandardNow(chat, ctx) {
   return discReading(chat, foldCtxAt(chat, ctx)(place), rulesAt(chat)(place), sceneAt(chat).latest()?.region ?? null, place).machineStd;
 }
 
-export function changesIn(text, chat, ctx, lang) {
+export function changesIn(text, chat, ctx, lang, display = null) {
   if (!hasBlocks(text)) return null;
   const messages = chat?.message ?? [];
   const readAt = rulesAt(chat);
@@ -738,8 +788,14 @@ export function changesIn(text, chat, ctx, lang) {
   });
   const blocks = findBlocks(text, index >= 0 ? readAt(index) : undefined).filter(b => b.kind === 'change');
   if (!blocks.length) return null;
+  const survey = index >= 0 ? display?.survey : undefined;
   let state = null, table = null, status = null;
-  if (index >= 0 && ctx) ({ state, table, status } = computeState(chat, ctx, { uptoIndex: index - 1, open: true }));
+  if (index >= 0 && ctx) {
+    const prior = display?.before?.(ctx, index);
+    ({ state, table, status } = prior ?? computeState(chat, ctx, { uptoIndex: index - 1, open: true, survey, checkedFolds: display?.checkedFolds?.(ctx) }));
+    // Preview operations can write generated sets into the table.
+    if (prior) table = { ...table, fills: { ...table.fills } };
+  }
 
   const scene = sceneAt(chat);
   const own = index >= 0 ? null : sceneOfText(chat, text);
@@ -755,7 +811,7 @@ export function changesIn(text, chat, ctx, lang) {
   const chatId = index >= 0 ? messageId(messages[index], index) : null;
 
   if (state && messages[index]?.role === 'char') state = ownTime(state, text, chatId, ctxAt(index), at.status);
-  const held = index >= 0 ? heldChanges(chat, table ?? readTable(chat)) : new Set();
+  const held = index >= 0 ? (survey?.held ?? heldChanges(chat, table ?? readTable(chat))) : new Set();
   const events = [], errors = [];
   for (const [n, block] of blocks.entries()) {
     if (held.has(changeAt(index, n))) { errors.push(heldLine(lang)); continue; }
@@ -777,10 +833,12 @@ export function changesIn(text, chat, ctx, lang) {
   return { events, errors };
 }
 
-export function passingIn(chat, ctx, index) {
+export function passingIn(chat, ctx, index, display = null) {
   const message = chat?.message?.[index];
   if (!ctx || message?.role !== 'char') return [];
-  const { state } = computeState(chat, ctx, { uptoIndex: index - 1, open: true });
+  const { state } = display?.before?.(ctx, index) ?? computeState(chat, ctx, {
+    uptoIndex: index - 1, open: true, get survey() { return display?.survey; }, checkedFolds: display?.checkedFolds?.(ctx),
+  });
   return storyTick(state, messageId(message, index), foldCtxAt(chat, ctx)(index)).events;
 }
 
@@ -829,6 +887,21 @@ const coveredIn = chat => {
   if (!coveredOf.has(chat)) coveredOf.set(chat, coveredMarks(chat, index => inWindow(chat.message ?? [], index)));
   return coveredOf.get(chat);
 };
+
+export function battleSpending(chat, table, text, survey = null) {
+  const oocs = findOocs(text);
+  if (!oocs.length) return [];
+  const attempt = readSave(chat)?.attempt;
+  const battles = (survey ?? surveyBattles(chat, table)).battles;
+  const covered = coveredIn(chat);
+  return oocs.flatMap(({ info: { mark, battle } }) => {
+    const current = battles.get(battle);
+    if (!mark || !current || current.discarded || covered.has(mark)) return [];
+    const sends = attempt?.blockKey === battle ? attempt.sends : current.result?.spent;
+    const items = sends?.find(s => s.mark === mark)?.spent;
+    return items?.length ? [{ kind: 'battleSpent', items }] : [];
+  });
+}
 
 const guidedOf = new WeakMap();
 const guidedIn = chat => {
@@ -905,11 +978,14 @@ export function latestPieces(chat, table, { names = null, lang = 'ko', commands:
 
   const zone = zonePromptOf(chat, table);
   const split = zone.afterSend(zone.withOutcomes(events), { latest, prev: messages.findLastIndex((m, i) => i < start && m?.role === 'user') });
-  events = split.now;
+  const sent = messages.slice(start, latest + 1).filter(m => m.role === 'user' && m.data?.includes('<pkb-story'));
+  const spent = sent.length ? battleSpending(chat, table, sent.map(m => m.data).join('\n')) : [];
+  events = [...split.now, ...spent];
   const shop = events.filter(e => e?.kind === 'shop');
   const after = shop.length ? shopBalance(chat, { upto: latest, unsent: queued }) : null;
   const money = after === null ? null : after - shop.reduce((sum, e) => sum + (e.got ?? 0) - (e.spent ?? 0), 0);
-  return { latest, line, log: pkbLog(events, { lang, en: names, money }), top: zoneAfterLog(split.after, { lang, en: names }), ids: queued.map(a => a.id), open };
+  const facts = { lang, en: names, firstPerson: readChatRules(chat).values?.firstPerson };
+  return { latest, line, log: pkbLog(events, { ...facts, money }), top: zoneAfterLog(split.after, facts), ids: queued.map(a => a.id), open };
 }
 
 const HOLD = String.fromCharCode(0xE001);

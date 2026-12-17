@@ -745,6 +745,7 @@ export function createEffects({ battle, view, names, warn, ledger, lang = DEFAUL
       case 'nopp': await say('battle.moveNoPp'); return true;
       case 'focuspunch': await say('move-trigger.lostFocus', v); return true;
       case 'partiallytrapped': await say('own.trappedCantMove', v); return true; // generation 1: Wrap's target cannot move
+      case 'terastun': await say('own.teraStun', v); return true; // a broken Tera shield or jewel (engine/tera-raid.mjs, engine/wild-tera.mjs)
       default: return cantDefault(a);
       }
     }

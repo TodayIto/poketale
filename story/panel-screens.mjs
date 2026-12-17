@@ -25,7 +25,7 @@ function keep(key, make) {
   return value;
 }
 
-const inStory = ctx => { const gimmicks = chatGimmicks(ctx); return { ...(Number.isInteger(ctx.formGen) ? { battleGen: ctx.formGen } : {}), ...(gimmicks ? { gimmicks } : {}) }; };
+const inStory = ctx => { const gimmicks = chatGimmicks(ctx); return { costumePikachu014: ctx.costumePikachu014 !== false, ...(Number.isInteger(ctx.formGen) ? { battleGen: ctx.formGen } : {}), ...(gimmicks ? { gimmicks } : {}) }; };
 const outsideCtx = (ctx, state, lang, trainer, extra = {}) => ({ sim: ctx.sim, names: namesFor(lang, ctx.sim), lang, levelUp: ctx.levelUp, exp: ctx.exp, trainer,
   battleFormat: stateFormat(state), customItems: state.customItems, autoPoints: !!state.autoPoints, ...inStory(ctx), ...extra });
 const inputs = (kind, mon, lang, trainer, state, ctx, extra) => JSON.stringify([kind, mon, lang, trainer ?? null, stateFormat(state), state.customItems ?? null, !!state.autoPoints,

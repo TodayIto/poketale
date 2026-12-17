@@ -1,9 +1,11 @@
-import { TERA_RAID_SHOW } from './drafts-pr85.mjs';
+import { TERA_RAID_SHOW } from './raid-texts.mjs';
 
 export const GUIDE_AT = 'inside';
 
 /** First line of the guide */
 export const GUIDE_HEAD = 'Narration guide:';
+
+export const GUIDE_TRAINER = 'Include every trainer in the battle, and let their feelings show at the key moments.';
 
 /** key and log formats: always */
 export const GUIDE_CORE = [
@@ -14,7 +16,7 @@ export const GUIDE_CORE = [
   "Pokémon don't speak in words, only in their cries. Show their resolve and emotions through body language and cries.",
   'Add no moves, hits or faints beyond those above.',
   'Keep numbers such as HP percentages out of the story.',
-  'Include every trainer in the battle, and let their feelings show at the key moments.',
+  GUIDE_TRAINER,
   'When the surroundings or the weather affect the battle, show how.',
 ];
 

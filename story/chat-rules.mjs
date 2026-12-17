@@ -50,12 +50,13 @@ const CHAT_ROWS = Object.freeze({
   iron: oneOf([false, true]),
   effectItems: oneOf([false, true]),
   battleStyle: oneOf(BATTLE_STYLES),
+  firstPerson: oneOf([false, true]),
 });
 export const CHAT_ROW_KEYS = Object.freeze(Object.keys(CHAT_ROWS));
 
 export const isChatRow = (key, value) => Object.hasOwn(CHAT_ROWS, key) && CHAT_ROWS[key](value);
 
-const LATER_ROWS = new Set(['level', 'myHeldGimmicks', 'battleAi', 'battleStyle']);
+const LATER_ROWS = new Set(['level', 'myHeldGimmicks', 'battleAi', 'battleStyle', 'firstPerson']);
 
 export const PRESET_ROWS = Object.freeze(['battleRule', 'battleAi', 'myGimmicks', 'myHeldGimmicks', 'foeGimmicks', 'eraGimmicks', 'expShare', 'learnMoves', 'gameShop', 'tradeEvolution']);
 
@@ -78,7 +79,7 @@ const fillRows = (values, fallback) => {
 };
 
 export const CHAT_RULES_DEFAULT = Object.freeze({ difficulty: 'normal', level: 'base', ...Object.fromEntries(Object.entries(PRESETS.casual).filter(([key]) => key !== 'battleRule')),
-  tradeEvolution: DEFAULT_TRADE_EVOLUTION_SETTING, expRate: DEFAULT_EXP_RATE, friendshipRate: DEFAULT_EXP_RATE, hatchRate: DEFAULT_EXP_RATE, iron: false, effectItems: false, battleStyle: 'set' });
+  tradeEvolution: DEFAULT_TRADE_EVOLUTION_SETTING, expRate: DEFAULT_EXP_RATE, friendshipRate: DEFAULT_EXP_RATE, hatchRate: DEFAULT_EXP_RATE, iron: false, effectItems: false, battleStyle: 'set', firstPerson: false });
 
 export function legacyChatRules(settings, rule) {
   const s = settings ?? {};

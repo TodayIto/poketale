@@ -20,6 +20,7 @@ const isStep = step => isRecord(step) && validId(step.id) && typeof step.stamp =
 const progressShape = value => isPoint(value.base) && Array.isArray(value.steps) && value.steps.every(isStep)
   && new Set(value.steps.map(step => step.id)).size === value.steps.length
   && (value.inputs === undefined || typeof value.inputs === 'string') && (value.table === undefined || isRecord(value.table))
+  && (value.ruleOrigin013 === undefined || validId(value.ruleOrigin013?.id) && typeof value.ruleOrigin013.stamp === 'string')
   && (value.ruleEnd013 == null || validId(value.ruleEnd013))
   && (value.dormant === undefined || Array.isArray(value.dormant) && value.dormant.every(validId))
   && (value.prefix === undefined || Array.isArray(value.prefix) && value.prefix.every(row => Array.isArray(row) && validId(row[0])
@@ -33,18 +34,24 @@ export function readProgress(chat) {
   const parsed = readStored(raw, { v: PROGRESS_VERSION, shape: progressShape });
   let result = parsed;
   if (parsed.status === 'none' && progressVersionOf(chat) !== null) result = { status: 'lost', value: null };
-  if (parsed.status === 'ok' && parsed.value.table && !readProgressTable(parsed.value.table)) result = { status: 'corrupt', value: null };
+
+  if (parsed.status === 'ok') {
+    const { table, steps } = parsed.value;
+    if (table && !readProgressTable(table) || !progressPoint(parsed.value, steps.length - 1)) {
+      result = { status: 'corrupt', value: null };
+    }
+  }
   if (chat && typeof chat === 'object') progressReadCache.set(chat, { raw, marker, result });
   return result;
 }
 
-function recordNewProgress(chat, progress) {
+function recordNewProgress(chat, progress, keepBackup = false) {
   if (progress?.v !== PROGRESS_VERSION || !progressShape(progress)) return false;
   if (progressOf(chat, progress).status !== 'ok') return false;
   const text = JSON.stringify(progress);
   if (progressVersionOf(chat) !== PROGRESS_VERSION && !recordProgressVersion(chat, PROGRESS_VERSION)) return false;
-  // Keep exactly the previous raw record, never a chain of nested backups.
-  if (readProgress(chat).status === 'ok') chat.scriptstate[PROGRESS_BACKUP_VAR] = chat.scriptstate[PROGRESS_VAR];
+  // Keep a single raw record, never a chain of nested backups.
+  if (!keepBackup && readProgress(chat).status === 'ok') chat.scriptstate[PROGRESS_BACKUP_VAR] = chat.scriptstate[PROGRESS_VAR];
   chat.scriptstate[PROGRESS_VAR] = text;
   return true;
 }
@@ -54,11 +61,25 @@ export function recordInitialProgress(chat, progress) {
   return readProgress(chat).status === 'none' && recordNewProgress(chat, progress);
 }
 
+export function returningProgress(chat, current) {
+  const first = chat.message?.find(progressMessage);
+  if (!first || !current.dormant?.includes(first.chatId) || current.steps.some(step => step.id === first.chatId)) return null;
+  const raw = chat.scriptstate?.[PROGRESS_BACKUP_VAR];
+  if (!raw) return null;
+  const { status, value } = readProgress({ scriptstate: { [PROGRESS_VAR]: raw } });
+  if (status !== 'ok' || progressOf(chat, value).status !== 'ok' || !progressTimeline(chat, value)) return null;
+  const dormant = new Set([...(value.dormant ?? []), ...current.dormant, ...current.steps.map(step => step.id),
+    ...(current.prefix ?? []).map(row => row[0])]);
+  for (const step of value.steps) dormant.delete(step.id);
+  for (const [id] of value.prefix ?? []) dormant.delete(id);
+  return { ...value, dormant: [...dormant] };
+}
+
 export function canRebuildProgress(chat) {
   const { status, value } = readProgress(chat);
   if (progressVersionOf(chat) !== PROGRESS_VERSION) return false;
   return status === 'lost' || status === 'corrupt'
-    || status === 'ok' && !!chat.message?.some(progressMessage) && !progressTimeline(chat, value);
+    || status === 'ok' && !!chat.message?.some(progressMessage) && !progressTimeline(chat, value) && !returningProgress(chat, value);
 }
 
 export function recordRebuiltProgress(chat, progress) {
@@ -70,8 +91,17 @@ export function recordProgress(chat, progress) {
   if (status === 'none') return recordInitialProgress(chat, progress);
   if (status !== 'ok') return false;
 
-  if (progress.steps[0]?.id !== value.steps[0]?.id && replacedProgressIds(chat, value)) {
-    return recordNewProgress(chat, progress);
+  if (progress.steps[0]?.id !== value.steps[0]?.id) {
+    if (returningProgress(chat, value)) return recordNewProgress(chat, progress);
+    if (replacedProgressIds(chat, value)) {
+
+      const raw = chat.scriptstate[PROGRESS_BACKUP_VAR];
+      const backup = raw && value.steps.length === 1 && !value.prefix
+        && readProgress({ scriptstate: { [PROGRESS_VAR]: raw } }).value;
+      const keep = backup && (backup.steps.length > 1 || backup.prefix)
+        && value.dormant?.includes(backup.steps.at(-1)?.id);
+      return recordNewProgress(chat, progress, keep);
+    }
   }
   const text = JSON.stringify(progress);
   if (chat.scriptstate[PROGRESS_VAR] === text) return false;
@@ -241,10 +271,12 @@ export function progressTable(progress, live) {
 }
 
 export function progressPoint(progress, index) {
-  if (!Number.isSafeInteger(index) || index < -1 || index >= progress.steps.length) return null;
+  if (!Number.isSafeInteger(index) || index < -1 || index >= progress.steps.length || !isPoint(progress.base)) return null;
   const point = structuredClone(progress.base);
-  for (let i = 0; i <= index; i++) if (!applyChanges(point, progress.steps[i].changes)) return null;
-  return isPoint(point) ? point : null;
+  for (let i = 0; i <= index; i++) {
+    if (!applyChanges(point, progress.steps[i].changes) || !isPoint(point)) return null;
+  }
+  return point;
 }
 
 export function progressOf(chat, progress, { uptoIndex } = {}) {

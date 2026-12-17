@@ -3,7 +3,7 @@ import { allowDynamax } from './showdown-compat.mjs';
 import { winnerSide } from './winner.mjs';
 import { genHas, ruleGen, formatGenOf } from './generation.mjs';
 import { OWNED_SIDE, missingReviveTarget } from './owned-slots.mjs';
-import { startTeraRaid, teraShieldDamage, checkpointDamage, chargeTeraOrb, teraChargeReady, spendTeraCharge, finishTeraCheckpoint, chooseCheer, doCheer,
+import { startTeraRaid, teraShieldDamage, teraRest, checkpointDamage, chargeTeraOrb, teraChargeReady, spendTeraCharge, finishTeraCheckpoint, chooseCheer, doCheer,
 	cheerDamage } from './tera-raid.mjs';
 
 const deepFreeze = value => {
@@ -110,7 +110,7 @@ export function teraRaidNumbers(stars) {
 		cheerTurns: T.cheerTurns.value, cheerAttack: T.cheerAttack.value, cheerDefend: T.cheerDefend.value, cheerHeal: T.cheerHeal.value, orbCharges: T.orbCharges.value,
 		// state
 		shield: 0, shieldMax: 0, shieldRaised: false, cheersLeft: T.cheers.value, attackUntil: 0, defendUntil: 0, nextCheckpoint: 0, checkpointPending: false,
-		teraCharge: 0, teraChargeTurn: 0, teraUsed: false,
+		teraCharge: 0, teraChargeTurn: 0, teraUsed: false, restTurn: 0,
 	};
 }
 
@@ -281,7 +281,7 @@ function turnStart(battle, boss) {
 	const mark = nextMark(raid);
 	if (!raid.barrier && mark && battle.turn >= mark.turn) raiseBarrier(battle, boss);
 	if (raid.auraPending) aura(battle, boss);
-	if (raid.actions <= 1 || boss.getLockedMove()) return;
+	if (raid.actions <= 1 || boss.getLockedMove() || raid.restTurn === battle.turn) return;
 	const moves = boss.moveSlots.filter(slot => extraMove(battle, slot));
 	if (!moves.length) return;
 	const main = battle.queue.list.find(action => action.choice === 'move' && action.pokemon === boss);
@@ -335,6 +335,10 @@ const RAID_RULES = {
 	},
 	onBeforeTurn(pokemon) {
 		if (isBoss(this, pokemon)) turnStart(this, pokemon);
+	},
+	onBeforeMovePriority: 9,
+	onBeforeMove(pokemon) {
+		if (isBoss(this, pokemon)) return teraRest(this, pokemon);
 	},
 	onTryMove(source, target, move) {
 
@@ -473,6 +477,7 @@ const RAID_BATTLE = {
 
 			if (boss && raid.auraPending) aura(this, boss);
 			if (boss && action.storyRaidExtra) this.add('-story-raid', 'extra', boss);
+			raid.scripted = !!action.storyRaidScripted;
 			raid.residual = action.choice === 'residual'; // end-of-turn damage (RAID_RULES.onDamage)
 		}
 		try {
@@ -484,7 +489,7 @@ const RAID_BATTLE = {
 				const boss = this.sides[1]?.active[0];
 				if (raid.checkpointPending) finishTeraCheckpoint(this, boss?.moveSlots.filter(slot => extraMove(this, slot)) ?? []);
 			}
-			if (raid) delete raid.residual;
+			if (raid) { delete raid.residual; delete raid.scripted; }
 		}
 	},
 };
@@ -630,7 +635,7 @@ export function installRaid(battle, raid) {
 	if (raid) {
 		battle.storyRaid = { stars: raid.stars, slots: raid.slots, ...(raid.kind === 'tera' ? teraRaidNumbers(raid.stars) : raidNumbers(raid.stars)),
 			nextBarrier: 0, barrier: 0, shown: 0, broken: false, heavy: false, deferred: false, auraPending: false, end: null, actor: null, written: [],
-			...(raid.owners ? { owners: [...raid.owners] } : {}), ...(raid.revive013 ? { revive013: true } : {}) };
+			...(raid.owners ? { owners: [...raid.owners] } : {}), ...(raid.revive013 ? { revive013: true } : {}), ...(raid.teraStun014 ? { teraStun014: true } : {}) };
 	}
 	if (battle.storyRaid && battle.storyRaid.kind !== 'tera') allowDynamax(battle);
 }

@@ -3,7 +3,7 @@ import { rayquazaMega } from '../engine/showdown-compat.mjs';
 import { genHas, GEN_GIMMICKS, engineHas } from '../engine/generation.mjs';
 import { DEFAULT_GEN } from '../engine/rules.mjs';
 import { usable } from '../engine/usable.mjs';
-import { namedTrainer, namedIn } from './named.mjs';
+import { namedTrainer, trainerReading, namedIn } from './named.mjs';
 import { norm } from './norm.mjs';
 import { seededIndex } from './blocks.mjs';
 import BADGES from '../data/badges.json' with { type: 'json' };
@@ -142,7 +142,10 @@ const SIGNATURE_JA = Object.freeze(Object.fromEntries(Object.entries(SIGNATURE_N
 
 export function signatureZ(battle) {
   const named = namedTrainer(battle);
-  if (named) return Object.hasOwn(SIGNATURE_Z, named) ? named : null;
+  if (named) {
+    const key = named.replace(/^showdown:/, '');
+    return Object.hasOwn(SIGNATURE_Z, key) ? key : null;
+  }
   return namedIn(battle, SIGNATURE_TABLE, SIGNATURE_JA);
 }
 
@@ -228,7 +231,7 @@ export function dmaxGift(dex, team, { named = null } = {}) {
 }
 
 function namedOf(battle) {
-  const second = battle.foePartner ? { name: battle.foePartner.name, oldTitles: !!battle.oldTitles, oldJapanese: !!battle.oldJapanese, oldNamed: !!battle.oldNamed } : null;
+  const second = battle.foePartner ? trainerReading(battle, battle.foePartner.name) : null;
   return { second, p2Named: namedTrainer(battle), secondNamed: second ? namedTrainer(second) : null };
 }
 
@@ -332,7 +335,7 @@ export function writtenMegaSet(dex, set) {
   };
 }
 
-export function writtenGimmicks(dex, set, rule) {
+function writtenGimmicks(dex, set, rule) {
   const held = heldGimmick(dex, set, rule);
   const rayquaza = engineHas(rule, 'mega') && toID(set.species) === 'rayquaza'
     && set.moves?.some(move => toID(move) === 'dragonascent');

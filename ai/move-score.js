@@ -1,6 +1,7 @@
 // from pokerogue src/data/moves/move.ts, src/field/pokemon.ts @ 7d7da4a8 (AGPL-3.0-only)
-// Modified for PokeTale on 2026-11-22. See view/LICENSE-NOTE.md.
+// Modified for PokeTale on 2026-12-16. See view/LICENSE-NOTE.md.
 
+import { extraScore, EXTRA_MOVES } from './extra-moves.js';
 import table from './pokerogue-moves.json' with { type: 'json' };
 import { hpRatio, typeEffectiveness } from './matchup.js';
 import { moveCategory } from '../engine/later-moves.mjs'; // a later move's own category in generations 1-3 (0.1.0 G1b)
@@ -230,7 +231,12 @@ export function targetScore(ctx, target) {
   const ours = user.isAlly(target);
   let score = userBenefitScore(ctx, target) + targetBenefitScore(ctx, target) * (ours ? 1 : -1);
   if (Number.isNaN(score)) score = 0;
-  if (roll?.failed) return -20;
+  // A solo rollout cannot receive the blow that activates a counter.
+  const counter = EXTRA_MOVES[move.id] === 'counter';
+  if (roll?.failed && !counter) return -20;
+  const extra = extraScore(ctx, target);
+  if (extra === -20) return -20;
+  score += extra;
   if (move.category === 'Status') return score;
   const effectiveness = moveTypeEffectiveness(ctx, target, true);
   const stab = user.hasType(move.type);
@@ -271,6 +277,6 @@ export function maxEffectScore(effect) {
 
 export const maxEntry = move => (move.id === 'maxguard' ? MOVE_TABLE.maxguard : { chance: -1, power: move.basePower || -1, attrs: [] });
 
-/** Moves absent from PokeRogue get no attributes (base attack score only) */
+/** Additional effects are evaluated separately by extraScore */
 export const tableEntry = (moveId, dexMove) => MOVE_TABLE[moveId] ||
   { chance: dexMove.secondary?.chance ?? -1, power: dexMove.basePower || -1, attrs: [] };

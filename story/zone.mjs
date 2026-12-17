@@ -252,11 +252,11 @@ export function exploreResult({ seed, rows, levels, region = null, search = null
   return { ...wild, ...(good.hidden ? { hidden: true } : {}), ...(good.eggMove ? { eggMove: true } : {}), ...(good.perfect ? { perfect: good.perfect } : {}) };
 }
 
-export function zoneBlock({ name, level, ability = null, moves = null, ivs = null, shiny = false, boss = false, teraType = null, gender = null }, terrain, decided = false) {
+export function zoneBlock({ name, level, ability = null, moves = null, ivs = null, shiny = false, boss = false, elite = false, teraType = null, gender = null }, terrain, decided = false) {
 
   const fields = [ability && `ability ${ability}`, moves?.length && `moves ${moves.join(', ')}`, ivs && `ivs ${ivs.join('/')}`, shinyField(shiny, decided), teraType && `tera ${teraType}`,
     gender && `gender ${gender}`].filter(Boolean);
-  return `<pkb-battle>\nopponent: wild\n${boss ? 'rank: boss\n' : ''}place: ${terrain}\npokemon: ${name} Lv${level}${fields.map(f => ` | ${f}`).join('')}\n</pkb-battle>`;
+  return `<pkb-battle>\nopponent: wild\n${boss ? `rank: ${elite ? 'elite' : 'boss'}\n` : ''}place: ${terrain}\npokemon: ${name} Lv${level}${fields.map(f => ` | ${f}`).join('')}\n</pkb-battle>`;
 }
 
 export const ZONE_CARRIER = 'pokeball';
@@ -306,9 +306,17 @@ export function zoneCounts(chat, actions) {
 }
 
 export function bagCasts(chat, actions, id) {
+  return bagCastCounts(chat, actions).get(id) ?? 0;
+}
+
+function bagCastCounts(chat, actions) {
   const casts = (actions ?? []).filter(a => a?.type === 'fish');
 
-  return castCounts(chat, casts, { counts: (index, action) => !hookedItem(action) }).get(id) ?? 0;
+  return castCounts(chat, casts, { counts: (index, action) => !hookedItem(action) });
+}
+
+export function zoneTotals(chat, actions) {
+  return { tries: zoneCounts(chat, actions), casts: bagCastCounts(chat, actions), ledger: zoneLedger(chat, actions) };
 }
 
 const hookedItem = action => (action?.ops ?? []).some(op => op?.op === 'item' && op.delta > 0);
@@ -337,7 +345,7 @@ function historyOf(chat, results, { ledger, survey }) {
 
 export const zoneView = (chat, options = {}) => zoneState(chat, options)?.view ?? null;
 
-function zoneState(chat, { at = null, state = null, actions = [], search = null, survey: surveyed = null, replying = false, raids = false, teraZones = false, dex = null, ctx = null } = {}) {
+function zoneState(chat, { at = null, state = null, actions = [], search = null, survey: surveyed = null, replying = false, raids = false, teraZones = false, dex = null, ctx = null, totals = null } = {}) {
   const messages = chat?.message ?? [];
   const i = at ?? messages.findLastIndex(m => m?.role === 'char');
   const message = messages[i];
@@ -363,10 +371,10 @@ function zoneState(chat, { at = null, state = null, actions = [], search = null,
     ...hidden.map(species => ({ species, freq: 'rare', seen: true, dexnav: true, searching: species === searching })),
     ...[...shares.keys()].filter(s => !seen.has(s)).map(() => ({ seen: false }))];
   const results = (actions ?? []).map(zoneOf).filter(z => z?.at === id && z.key === block.key).sort((a, b) => a.n - b.n);
-  const own = zoneCounts(chat, actions).get(block.key) ?? 0;
-  const used = own + bagCasts(chat, actions, id);
+  const { tries, casts, ledger: whole } = totals ?? zoneTotals(chat, actions);
+  const own = tries.get(block.key) ?? 0;
+  const used = own + (casts.get(id) ?? 0);
   const survey = surveyed ?? surveyBattles(chat);
-  const whole = zoneLedger(chat, actions);
   const ledger = whole.zones.get(block.key) ?? null;
   const history = historyOf(chat, results, { ledger, survey });
   const unfinished = battlesIn(message, i, reading).filter(b => UNFINISHED.has(survey.battles.get(b.key)?.phase));
@@ -455,6 +463,7 @@ export function zoneExplore(chat, { state, actions = [], quiet = true, levels = 
   const block = teraMet ? zoneBlock({ name: speciesName(teraMet.species), level: teraMet.level, ability: teraMet.ability ?? null, moves: teraMet.moves?.map(m => dex?.moves.get(m).name ?? m) ?? null,
     ivs: teraMet.ivs, teraType: teraMet.teraType, gender: teraMet.gender ?? null, shiny: result.shiny }, view.terrain, decided)
     : result.got === 'battle' ? zoneBlock({ name: speciesName(result.species), level: result.level, shiny: result.shiny, ivs: result.ivs ?? null, boss: !!result.boss,
+      elite: !!result.boss && !!rulesAt(chat)(at).battleRank014,
       ...searchedFields(result, result.species, result.level, seed, { dex, learnset }) }, view.terrain, decided) : null;
 
   const zone = { at: view.id, key: view.key, n, place: placeName(view, where), ...(view.terrain ? { terrain: view.terrain } : {}), got: result.got, ...(result.item ? { item: result.item } : {}),
@@ -469,6 +478,23 @@ export function zoneAt(chat, key) {
   const readAt = rulesAt(chat);
   for (let at = messages.length - 1; at >= 0; at--) if (messages[at]?.role === 'char' && zonesIn(messages[at], at, readAt(at)).at(-1)?.key === key) return at;
   return -1;
+}
+
+export function zonePositions(chat, keys) {
+  const positions = new Map(keys.map(key => [key, -1]));
+  let remaining = positions.size;
+  if (!remaining) return positions;
+
+  const messages = chat?.message ?? [];
+  const readAt = rulesAt(chat);
+  for (let at = messages.length - 1; at >= 0 && remaining; at--) {
+    if (messages[at]?.role !== 'char') continue;
+    const key = zonesIn(messages[at], at, readAt(at)).at(-1)?.key;
+    if (positions.get(key) !== -1) continue;
+    positions.set(key, at);
+    remaining--;
+  }
+  return positions;
 }
 
 function openZone(chat, { key = null, quiet = true, latest = false, ...options }) {

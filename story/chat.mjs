@@ -1,4 +1,4 @@
-import { findBlocks, findTags, findMarks, markText, parseEnd, parseBattle, battlesIn, battlesInText, blockAnchorIn, actsIn, messageId, hashKey, MARK } from './blocks.mjs';
+import { findBlocks, findTags, findMarks, markText, parseEnd, parseBattle, battlesIn, battlesInText, battlesFromBlocks, blockAnchorIn, actsIn, messageId, hashKey, MARK } from './blocks.mjs';
 import { readTable, writeTable, storyEndTrainer, rosterMon, changeAt } from './state.mjs';
 import { readSave, writeSave } from './save.mjs';
 import { escapeRe } from './norm.mjs';
@@ -14,7 +14,7 @@ const attrText = value => String(value ?? '').replace(/[&"<>]/g, c => ATTR_ESC[c
 const attrValue = value => value.replace(/&(amp|quot|lt|gt);/g, (_, n) => ({ amp: '&', quot: '"', lt: '<', gt: '>' })[n]);
 
 export function wrapOoc(text, info = {}) {
-  const attrs = [['battle', info.battle], ['turns', info.turns ? info.turns.join('-') : ''], ['result', info.result], ['mark', info.mark], ['form', info.form], ['shows', info.shows]]
+  const attrs = [['battle', info.battle], ['turns', info.turns ? info.turns.join('-') : ''], ['result', info.result], ['mark', info.mark], ['form', info.form], ['shows', info.shows], ['lines', info.lines]]
     .filter(([, v]) => v).map(([k, v]) => ` ${k}="${attrText(v)}"`).join('');
   return `<pkb-story${attrs}>${text}</pkb-story>`;
 }
@@ -24,7 +24,7 @@ export function findOocs(text) {
     const info = Object.fromEntries([...m[1].matchAll(/([a-z]+)="([^"]*)"/g)].map(a => [a[1], attrValue(a[2])]));
     const turns = /^(\d+)-(\d+)$/.exec(info.turns ?? '');
     return { start: m.index, end: m.index + m[0].length, inner: m[2],
-      info: { battle: info.battle ?? '', vs: info.vs ?? '', turns: turns ? [Number(turns[1]), Number(turns[2])] : null, result: info.result ?? '', mark: info.mark ?? '', ...(info.form ? { form: info.form } : {}), ...(info.shows ? { shows: info.shows } : {}) } };
+      info: { battle: info.battle ?? '', vs: info.vs ?? '', turns: turns ? [Number(turns[1]), Number(turns[2])] : null, result: info.result ?? '', mark: info.mark ?? '', ...(info.form ? { form: info.form } : {}), ...(info.shows ? { shows: info.shows } : {}), ...(info.lines ? { lines: Number(info.lines) } : {}) } };
   });
 }
 
@@ -88,11 +88,10 @@ export function surveyBattles(chat, table = readTable(chat)) {
   messages.forEach((message, index) => {
     const text = message?.data ?? '';
     const opened = start => openings.get(spot(index, start));
-    const reading = readAt(index);
-    const blocks = findBlocks(text, reading);
+    const blocks = findBlocks(text, readAt(index));
     const anchored = opened(text.length);
     const events = [
-      ...battlesIn(message, index, reading).map(b => ({ ...b, type: 'battle' })),
+      ...battlesFromBlocks(blocks, messageId(message, index)).map(b => ({ ...b, type: 'battle' })),
       ...blocks.filter(b => b.kind === 'end').map((b, n) => ({ ...b, type: 'end', n })),
       ...blocks.filter(b => b.kind === 'change').map((b, n) => ({ ...b, type: 'change', n })),
       ...findTags(text).map(t => ({ ...t, type: 'tag' })),
@@ -531,16 +530,20 @@ export function storyEndFixes(chat, table = readTable(chat), survey = surveyBatt
   const messages = chat?.message ?? [];
   const attempt = readSave(chat)?.attempt ?? null;
   const ends = [];
+  let readAt;
   for (const info of survey.battles.values()) {
     if (info.committed !== 'story') continue;
-    const block = battlesIn(messages[info.index], info.index, rulesAt(chat)(info.index)).find(b => b.key === info.key);
-    const battle = block ? readBattleAt(chat, info.index, block.body).spec : null;
+    const reading = (readAt ??= rulesAt(chat))(info.index);
+    const block = battlesIn(messages[info.index], info.index, reading).find(b => b.key === info.key);
+    const battle = block ? parseBattle(block.body, reading).spec : null;
     const autosave = info.ended.attempt && attempt?.blockKey === info.key ? attempt.auto ?? null : null;
     if (battle) ends.push({ key: info.key, index: info.ended.index, source: info.ended.source, outcome: info.ended.outcome, battle, autosave });
   }
+  const bySource = new Map();
+  for (const end of ends) if (!bySource.has(end.source)) bySource.set(end.source, end);
   const linked = new Set();
   const drop = endTags(chat, table).filter(({ meta }) => {
-    const end = ends.find(e => e.source === meta.end);
+    const end = bySource.get(meta.end);
     if (linked.has(meta.end) || !end) return true;
     if (!meta.storyEnd?.engine && end.autosave && canPlay(end.autosave)) return true; // recorded without its engine state, and a replay may work now
     linked.add(meta.end);

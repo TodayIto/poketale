@@ -1,3 +1,4 @@
+import { costumeContext } from '../engine/costume-pikachu.mjs';
 import { readStored, isRecord, isUnreadable } from './stored.mjs';
 import { failed } from './failure.mjs';
 import { anchorAtEnd } from './anchor.mjs';
@@ -123,6 +124,8 @@ export function chatRowsAt(chat) {
 
 export function foldCtxAt(chat, ctx, { next = null } = {}) {
   const settingsOf = settingsAt(chat, ctx);
+
+  let costumes;
   const ruleAt = battleRuleAt(chat, ctx);
   const optionAt = optionsAt(chat, ctx);
   const worldOf = worldAt(chat);
@@ -140,6 +143,9 @@ export function foldCtxAt(chat, ctx, { next = null } = {}) {
     if (learnFrom === GEN_OPTIONS.learnMoves.none) delete at.learnFrom; else at.learnFrom = learnFrom;
     if (gameShopOn) at.gameShopOn = true; else delete at.gameShopOn;
     if (value === 'auto' && !autoOf()(i, time, timed).known) at.autoGuess = true; else delete at.autoGuess;
+    if (!at.costumePikachu014 || !at.sim) return costumeContext(at);
+    costumes ??= costumeContext(at).sim;
+    at.sim = costumes;
     return at;
   };
 }
@@ -149,7 +155,7 @@ export const chatNowCtx = (chat, ctx) => foldCtxAt(chat, ctx)((chat?.message ?? 
 export function ranCtx(chat, ctx, spec) {
   const { formGen: _now, ...rest } = ctx ?? {};
   const n = (chat?.message ?? []).length;
-  return { ...rest, world: worldAt(chat)(n), battleRule: spec?.battleRule ?? battleRuleAt(chat, ctx)(n), ...(Number.isInteger(spec?.formGen) ? { formGen: spec.formGen } : {}) };
+  return costumeContext({ ...rest, costumePikachu014: !!spec?.costumePikachu014, world: worldAt(chat)(n), battleRule: spec?.battleRule ?? battleRuleAt(chat, ctx)(n), ...(Number.isInteger(spec?.formGen) ? { formGen: spec.formGen } : {}) });
 }
 
 export function battleRuleNow(chat, settings) {

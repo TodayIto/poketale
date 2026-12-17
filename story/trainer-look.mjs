@@ -1,5 +1,5 @@
 import { seededIndex, norm, LOOK_GENDER } from './blocks.mjs';
-import { namedTrainer, namedGender, personalName, cardFace, cardSheet, plainTrainerSprite } from './named.mjs';
+import { SHOWDOWN_TRAINER, namedTrainer, trainerReading, namedGender, personalName, cardFace, cardSheet, plainTrainerSprite } from './named.mjs';
 import { classKeyword, styleCell, defaultCell, poolCard, POOL } from './trainer-pool.mjs';
 import { compatTrainerGender } from './compat.mjs';
 import { coloredSprite, showsHair } from './trainer-colors.mjs';
@@ -71,10 +71,10 @@ export function opponentPicture(battle, options = {}) {
   return picture.named ? withoutMark(picture) : painted(picture, battle?.colors, battle);
 }
 
-function basePicture(battle, { key = null, silhouette = false, chat = null, player = null } = {}) {
+function basePicture(battle, { gen, key = null, silhouette = false, chat = null, player = null } = {}) {
   if (!battle || battle.wild) return { sprite: null, face: null };
   const named = namedTrainer(battle);
-  if (named) return { ...namedPicture(named), named: true };
+  if (named) return { ...namedPicture(named, gen), named: true };
   if (styled(battle)) return styledPicture(battle, { key, silhouette, chat, player });
   const picture = lookPicture(battle, { key, table: silhouette ? SILHOUETTE_PICTURES : LOOK_PICTURES });
   const sprite = picture?.sprite ?? plainTrainerSprite(opponentGender(battle, chat));
@@ -83,9 +83,10 @@ function basePicture(battle, { key = null, silhouette = false, chat = null, play
 
 const withoutMark = ({ named, ...picture }) => picture;
 
-function namedPicture(named) {
-  const face = cardFace(named);
-  return face ? { sprite: named, face } : { sprite: named, face: null, sheet: cardSheet(named) };
+function namedPicture(named, gen) {
+  const face = cardFace(named, gen);
+  const sprite = named.startsWith(SHOWDOWN_TRAINER) ? SHOWDOWN_TRAINER + face : named;
+  return face ? { sprite, face } : { sprite: named, face: null, sheet: cardSheet(named) };
 }
 
 export const opponentPictureWithGender = (battle, options = {}) => ({ ...opponentPicture(battle, options), gender: opponentGender(battle, options.chat) });
@@ -93,13 +94,13 @@ export const opponentPictureWithGender = (battle, options = {}) => ({ ...opponen
 export function foePartnerPicture(battle, options = {}) {
   const second = battle.foePartner;
   if (battle.wild) return { sprite: null, face: null, gender: null };
-  const named = namedTrainer(nameIn(battle, second.name));
-  if (named) return { ...namedPicture(named), gender: namedGender(named) };
+  const named = namedTrainer(trainerReading(battle, second.name));
+  if (named) return { ...namedPicture(named, options.gen), gender: namedGender(named) };
 
   const first = { ...withoutMark(basePicture(battle, options)), gender: opponentGender(battle, options.chat) };
   const firstNamed = !!namedTrainer(battle);
 
-  const secondName = norm(personalName(nameIn(battle, second.name))), firstName = norm(personalName(battle));
+  const secondName = norm(personalName(trainerReading(battle, second.name))), firstName = norm(personalName(battle));
 
   const sameName = !!secondName && secondName === firstName && (!second.look || second.look === battle.look);
   const sameLook = !secondName && !!second.look && second.look === battle.look;
@@ -127,17 +128,15 @@ export function foePartnerPicture(battle, options = {}) {
 }
 
 const secondPick = (battle, key, list, first) => {
-  const at = seededIndex(norm(personalName(nameIn(battle, battle.foePartner.name))) || `${key ?? ''}:2`, list.length);
+  const at = seededIndex(norm(personalName(trainerReading(battle, battle.foePartner.name))) || `${key ?? ''}:2`, list.length);
   return [list[at], list[(at + 1) % list.length]].find(item => !first(item));
 };
 
-const nameIn = (battle, name) => ({ name, oldTitles: !!battle.oldTitles, oldJapanese: !!battle.oldJapanese, oldNamed: !!battle.oldNamed });
-
 const YOUNG = Object.freeze({ M: 'young_man', F: 'young_woman' });
 
-export function partnerPicture(battle) {
-  const named = namedTrainer(nameIn(battle, battle.partner.name));
-  return named ? { ...namedPicture(named), gender: namedGender(named) } : { sprite: null, face: null, gender: null };
+export function partnerPicture(battle, options = {}) {
+  const named = namedTrainer(trainerReading(battle, battle.partner.name));
+  return named ? { ...namedPicture(named, options.gen), gender: namedGender(named) } : { sprite: null, face: null, gender: null };
 }
 
 // -- The mob picture table (rule mobStyles) --------------------------------

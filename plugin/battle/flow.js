@@ -29,7 +29,7 @@ export function previewBattle(sim, spec, options, names = battleNames) {
 
       ...(preview.activePerHalf > 1 && preview.sides[0].allySide ? { tag: true } : {}),
 
-      ...(preview.storyTitan ? { titan: true } : {}),
+      ...(preview.storyTitan ? { titan: true, ...(spec.terapagosBoss ? { tag: true } : {}) } : {}),
       ...(preview.storyRaid ? { raid: { ...(preview.storyRaid.kind === 'tera' ? { kind: 'tera' } : {}), stars: preview.storyRaid.stars, slots: preview.storyRaid.slots, turnLimit: preview.storyRaid.turnLimit,
         ...(preview.storyRaid.owners ? { owners: [...preview.storyRaid.owners] } : {}) } } : {}),
     };
@@ -43,7 +43,9 @@ export { isWild };
 
 export { withBattleAi } from '../../story/chat-rules.mjs'; // kept here for its callers
 
-export const enemyOptions = spec => ({ trainer: !isWild(spec), difficulty: spec.difficulty ?? 'normal', boss: !!spec.boss, ...(spec.raid ? { bossPokemon: true } : {}),
+export const enemyOptions = spec => ({ trainer: !isWild(spec), difficulty: spec.difficulty ?? 'normal', boss: !!spec.boss,
+
+  ...(spec.rank ? { rank: spec.titan ? 'boss' : spec.rank } : {}), ...(spec.raid ? { bossPokemon: true } : {}),
   ...gimmickRules(spec.writtenGimmick012 ? 'none' : spec.foeGimmick, Array.isArray(spec.gimmicksOpen) ? null : ruleGen(spec)) });
 
 export function battleMusicOptions(sim, spec, viewOptions = {}) {

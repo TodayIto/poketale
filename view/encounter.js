@@ -1,5 +1,5 @@
 // from pokerogue src/phases/encounter-phase.ts (doEncounter, doEncounterCommon) @ 7d7da4a8 (AGPL-3.0-only)
-// Modified for PokeTale on 2026-12-13. See view/LICENSE-NOTE.md.
+// Modified for PokeTale on 2026-12-16. See view/LICENSE-NOTE.md.
 // from pokerogue src/phases/battle-phase.ts (hideEnemyTrainer) @ 7d7da4a8 (AGPL-3.0-only)
 // from pokerogue src/phases/summon-phase.ts (preSummon's player ball throw) @ 7d7da4a8 (AGPL-3.0-only)
 // from pokerogue src/field/trainer.ts (sprites, tint/untint, playAnim) @ 7d7da4a8 (AGPL-3.0-only)
@@ -27,6 +27,33 @@ const BLACK_SHADOW = Object.freeze({ enemy: Object.freeze({ x: -1, y: 1 }), play
 
 export { SHOWDOWN_TRAINER };
 export const SHOWDOWN_TRAINER_URL = id => `https://play.pokemonshowdown.com/sprites/trainers/${id}.png`;
+
+const SHOWDOWN_OLD_SCALE = 1.25;
+export const showdownScale = id => (/-gen[123]/.test(id) ? SHOWDOWN_OLD_SCALE : 1);
+
+export function figureBox(pixels, width, height) {
+  let left = width, top = height, right = -1, bottom = -1;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    if (!pixels[(y * width + x) * 4 + 3]) continue;
+    if (x < left) left = x; if (x > right) right = x; if (y < top) top = y; if (y > bottom) bottom = y;
+  }
+  return right < 0 ? null : { left, top, width: right - left + 1, height: bottom - top + 1 };
+}
+
+function showdownFigure(img, id) {
+  const probe = document.createElement('canvas');
+  probe.width = img.width; probe.height = img.height;
+  const pc = probe.getContext('2d');
+  pc.drawImage(img, 0, 0);
+  const box = figureBox(pc.getImageData(0, 0, img.width, img.height).data, img.width, img.height) ?? { left: 0, top: 0, width: img.width, height: img.height };
+  const scale = showdownScale(id), w = Math.round(box.width * scale), h = Math.round(box.height * scale);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(80, w); canvas.height = Math.max(80, h); // at least the PokeRogue trainer cell (80x80)
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, box.left, box.top, box.width, box.height, Math.round((canvas.width - w) / 2), canvas.height - h, w, h);
+  return canvas;
+}
 /** `showdown:<sprite name>` -> sprite name | null */
 export const showdownTrainerId = name => (typeof name === 'string' && name.startsWith(SHOWDOWN_TRAINER) && /^[a-z0-9-]+$/.test(name.slice(SHOWDOWN_TRAINER.length))
   ? name.slice(SHOWDOWN_TRAINER.length) : null);
@@ -95,9 +122,7 @@ export class BattleEncounter {
     try {
       const img = await s.assets.loadImage(objectUrl);
       s.assets.life.check();
-      const canvas = document.createElement('canvas');
-      canvas.width = 80; canvas.height = 80; // same as the PokeRogue trainer sprite cell (Showdown sprites are 80x80 too)
-      canvas.getContext('2d').drawImage(img, Math.round((80 - img.width) / 2), 80 - img.height);
+      const canvas = showdownFigure(img, id);
       if (!s.textures.exists(key)) s.textures.addCanvas(key, canvas);
     } finally { URL.revokeObjectURL(objectUrl); }
   }

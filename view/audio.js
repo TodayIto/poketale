@@ -1,5 +1,5 @@
 // from pokerogue src/audio/audio-manager.ts @ 7d7da4a8 (AGPL-3.0-only)
-// Modified for PokeTale on 2026-12-01. See view/LICENSE-NOTE.md.
+// Modified for PokeTale on 2026-12-16. See view/LICENSE-NOTE.md.
 // from pokerogue src/audio/background-music.ts @ 7d7da4a8 (AGPL-3.0-only)
 
 import { battleMusic, bgmKey, loopPoint, victoryMusic } from './bgm.js';
@@ -119,6 +119,7 @@ export class BattleAudio {
   constructor(assets, parent, options = {}) {
     this.assets = assets; this.parent = parent; this.sounds = new Map(); this.active = new Set();
     this.voices = new WeakMap();
+    this.packClips = new WeakMap();
     this.diagnostics = [];
     this.volume = volumeSource(options);
     this.voicePacks = typeof options.voicePacks === 'function' ? options.voicePacks : null; this.pack = null; this.packRead = null; // voice packs (cryVoice)
@@ -173,11 +174,14 @@ export class BattleAudio {
 
   load(path, loop = false, kind = soundKind(path)) {
     if (this.destroyed) throw new Error('BattleAudio destroyed');
-    if (this.sounds.has(path)) return this.sounds.get(path);
+    const voice = kind === 'cry' && this.voicePacks && path.startsWith('cry/');
+    const source = voice ? this.voicePacks() : null;
+    const cached = this.sounds.get(path);
+    if (cached?.packSource === source) return cached;
     if (this.level(kind) === 0) return SILENT; // its kind at 0: not fetched (a later load with the level up fetches it)
     const audio = new Audio();
     audio.crossOrigin = 'anonymous'; audio.preload = 'auto'; audio.loop = loop;
-    const voice = kind === 'cry' && this.voicePacks && path.startsWith('cry/'), file = voice ? path.replace(/#\d+$/, '') : path;
+    const file = voice ? path.replace(/#\d+$/, '') : path;
     const url = this.assets.url(`audio/${file}`), route = this.assets.route;
     const ways = [...(voice ? ['pack'] : []), ...(route ? route.order(url) : ['direct'])];
     let finished = false, unavailable = false, sourcedNow;
@@ -193,6 +197,7 @@ export class BattleAudio {
       let triedDirect = false;
       const next = () => {
         if (this.destroyed) return; // destroy empties the element (its error lands here)
+        this.packClips.delete(audio);
         const way = left.shift();
         if (!way) {
           unavailable = true;
@@ -200,10 +205,11 @@ export class BattleAudio {
           sourcedNow(); return;
         }
         if (way === 'pack') {
-          this.packUrl(path).then(src => {
+          this.packClip(path, source).then(clip => {
             if (this.destroyed) return;
-            if (!src) { next(); return; }
-            audio.src = src; sourcedNow(); audio.load();
+            if (!clip) { next(); return; }
+            this.packClips.set(audio, clip);
+            audio.src = clip.src; sourcedNow(); audio.load();
           }, error => { this.note(`Voice pack failed: ${path} (${error?.message ?? error})`); next(); });
           return;
         }
@@ -222,7 +228,7 @@ export class BattleAudio {
       this.pendingLoads.add(done);
       next();
     });
-    this.sounds.set(path, { audio, ready, sourced, unavailable: () => unavailable });
+    this.sounds.set(path, { audio, ready, sourced, unavailable: () => unavailable, packSource: source });
     return { audio, ready };
   }
 
@@ -251,15 +257,26 @@ export class BattleAudio {
     return key ? `cry/${key}.m4a` : null;
   }
 
-  readPack() {
-    return (this.packRead ??= Promise.resolve().then(() => this.voicePacks()).then(pack => (this.pack = pack ?? null),
-      error => { this.packRead = null; throw error; }));
+  readPack(source = this.voicePacks()) {
+    if (!this.packRead || this.packSource !== source) {
+      this.pack = null;
+      this.packSource = source;
+      const reading = Promise.resolve(source).then(pack => {
+        if (this.packRead === reading) this.pack = pack ?? null;
+        return pack;
+      }, error => {
+        if (this.packRead === reading) this.packRead = null;
+        throw error;
+      });
+      this.packRead = reading;
+    }
+    return this.packRead;
   }
 
-  async packUrl(path) {
-    const pack = await this.readPack();
+  async packClip(path, source) {
+    const pack = await this.readPack(source);
     const [, key, line] = /^cry\/(.+)\.m4a(?:#(\d+))?$/.exec(path) ?? [];
-    return pack && key ? pack.url(key, Number(line ?? 0)) : null;
+    return pack && key ? pack.clip(key, Number(line ?? 0)) : null;
   }
 
   cryVoice(mon, moment = null) {
@@ -362,22 +379,39 @@ export class BattleAudio {
 
   async play(path, rate = 1, volume = SFX_VOLUME, { maxMs = Infinity, kind = path && soundKind(path) } = {}) {
     if (!path || this.destroyed || this.suspended || this.level(kind) === 0) return; // no new sounds while collapsed
-    const { audio, ready } = this.load(path, false, kind);
-    await ready;
-    if (this.suspended) await this.awake();
-    if (this.destroyed) return;
-    this.assets.life.check();
-    if (audio.error || audio.readyState < 2) return;
+    let audio, release;
+    for (;;) {
+      const sample = this.load(path, false, kind);
+      await sample.ready;
+      if (this.suspended) await this.awake();
+      if (this.destroyed) return;
+      this.assets.life.check();
+      audio = sample.audio;
+      const clip = this.packClips.get(audio);
+      release = clip?.hold();
+      if (!clip || release) break;
+      // The pack was removed while the sample loaded or waited for resume.
+      if (this.sounds.get(path)?.audio === audio) this.sounds.delete(path);
+    }
+    if (audio.error || audio.readyState < 2) { release?.(); return; }
     // Animation sound events can overlap, including repetitions of the same sample.
-    const voice = this.adopt(audio.cloneNode(), volume, path, kind);
-
-    voice.preservesPitch = voice.webkitPreservesPitch = voice.mozPreservesPitch = false;
-    voice.playbackRate = rate;
+    let voice;
+    try {
+      voice = this.adopt(audio.cloneNode(), volume, path, kind);
+      voice.preservesPitch = voice.webkitPreservesPitch = voice.mozPreservesPitch = false;
+      voice.playbackRate = rate;
+    } catch (error) {
+      release?.();
+      throw error;
+    }
     await new Promise(resolve => {
-      let cancel, cancelWait = null;
+      let cancel, cancelWait = null, finished = false;
       const finish = () => {
+        if (finished) return;
+        finished = true;
         cancel(); cancelWait?.(); voice.pause(); voice.onended = voice.onerror = null;
         voice.removeAttribute('src'); voice.load();
+        release?.();
         this.assets.life.signal.removeEventListener('abort', finish);
         this.active.delete(voice); this.finishes.delete(finish); resolve();
       };

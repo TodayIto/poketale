@@ -28,6 +28,18 @@ export const DEFAULT_POLICY = freeze({
 
   forcedSwitches: 4,
 
+  lookahead: {
+    // Fixed work limits, independent of the speed of the host.
+    switches: 2, beam: 2, replies: 2, simulations: 100,
+
+    timeLimit: 3000,
+    doubles: { movesPerSlot: 3, switchesPerSlot: 1, ours: 6, replies: 3, switchCost: 1.05, exposed: 0.95, switchScore: -0.8 },
+    temperature: 0.48,
+    switchCost: 0.36, recent: [0.95, 0.50, 0.22], lowHp: 0.25,
+    bet: { minimum: 0.32, chance: 0.23, maxLoss: 0.38, missFactor: 0.35,
+      frequent: 0.25, frequentBonus: 0.06, repeatFactor: 0.65, minGain: 0.18 },
+  },
+
   partner: { difficulty: 'hard' },
 });
 

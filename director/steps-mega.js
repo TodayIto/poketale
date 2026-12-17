@@ -9,7 +9,7 @@ export const prepareMove = (view, dex, move) => (move && movePlays(move) && view
   ? () => view.prefetchMove(dex.toID(move.kwArgs?.anim ?? move.args[1]), positionOf(move.args[0])) : null);
 
 /** Lines this module handles (steps.js dispatch table) */
-export const MEGA_KINDS = ['-story-terabreak', '-terastallize', '-mega', '-primal', '-burst', '-zpower', '-zbroken'];
+export const MEGA_KINDS = ['-story-shield', '-story-mask', '-story-terabreak', '-terastallize', '-mega', '-primal', '-burst', '-zpower', '-zbroken'];
 
 export const specGimmicks = (spec, { champions = false, gen = null, battle = null } = {}) => {
   const rows = Array.isArray(spec?.myGimmicks);
@@ -131,11 +131,12 @@ export function megaFormName(names, species) {
   return mega ? `Mega ${names.species(species.baseSpecies)}${mega[1] ? ` ${mega[1]}` : ''}` : full;
 }
 
-export function createMegaTera({ view, warn, ledger, dex, lang = DEFAULT_LANG, affix = nameWithAffix(lang) }) {
+export function createMegaTera({ view, warn, ledger, names, dex, lang = DEFAULT_LANG, affix = nameWithAffix(lang) }) {
   const nameOf = ident => affix(ledger.get(ident).name, positionOf(ident));
   const nv = ident => ({ pokemonName: nameOf(ident), pokemonNameWithAffix: nameOf(ident) });
   const say = (key, values) => view.message(effectText(key, values, lang), {});
   const typeName = type => typeNameIn(lang, type);
+  let shield = null;
 
   const attackingZ = ({ args, kwArgs: kw = {} }) => !!kw.zeffect || (!!dex.moves.get(args[1]).isZ && dex.moves.get(args[1]).category !== 'Status');
 
@@ -144,6 +145,21 @@ export function createMegaTera({ view, warn, ledger, dex, lang = DEFAULT_LANG, a
     const { kind, args: a } = event;
     switch (kind) {
     // a wild Tera Pokemon's Tera breaks (engine/wild-tera.mjs - public PR #85)
+    case '-story-shield': {
+      const [event, phase, type, hp, max, charge, used, orb] = a;
+      shield = { kind: 'tera', phase: Number(phase), shield: Number(hp), shieldMax: Number(max),
+        teraCharge: Number(charge), teraUsed: used === '1', orb: orb === '1' };
+      await view.raidStatus?.(shield);
+      if (event === 'raise') await say('own.terapagosPhase', { phase, type: typeName(type) });
+      if (event === 'break') await say('own.terapagosBreak');
+      if (event === 'block') await say('own.terapagosBlock');
+      if (event === 'charge' && charge === '2') await say('own.terapagosReady');
+      return;
+    }
+    case '-story-mask':
+      if (Number(a[1]) > 1 && ledger.onField(a[0])) await view.teraBreak?.(positionOf(a[0]));
+      await say('own.ogerponMask', { ...nv(a[0]), phase: a[1], mask: names.item(a[2]) });
+      return;
     case '-story-terabreak':
       if (ledger.onField(a[0])) await view.teraBreak?.(positionOf(a[0]));
       await say('own.teraBreak', nv(a[0]));
@@ -184,5 +200,5 @@ export function createMegaTera({ view, warn, ledger, dex, lang = DEFAULT_LANG, a
       if (ledger.onField(a[0])) await view.undynamax?.(positionOf(a[0]), {});
     },
   };
-  return { present, dynamax };
+  return { present, dynamax, shield: () => shield };
 }

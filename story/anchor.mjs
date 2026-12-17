@@ -7,6 +7,26 @@ export function anchorAtEnd(messages) {
 }
 const isChatId = id => id !== null && id !== undefined;
 
+const witnessOf = (messages, record) => {
+  const { chatId, earlier } = record.at ?? {};
+  const where = id => (isChatId(id) ? messages.findIndex(m => m?.chatId === id) : -1);
+  for (const id of [chatId, ...(Array.isArray(earlier) ? earlier : [])]) {
+    const place = where(id);
+    if (place >= 0) return place;
+  }
+  return null;
+};
+
+export function markPlace(messages, record) {
+  const seen = witnessOf(messages, record);
+  if (seen !== null) return seen;
+
+  const cut = isChatId(record.at?.chatId) || (Number.isInteger(record.at?.index) && record.at.index > messages.length - 1);
+  if (!Number.isFinite(record.time) || !cut || !messages.some(m => Number.isFinite(m?.time))) return importPlace(messages, record);
+  const after = messages.findIndex(m => Number.isFinite(m?.time) && m.time >= record.time);
+  return (after < 0 ? messages.length : after) - 1;
+}
+
 export function importPlace(messages, record) {
   const { chatId, index, earlier } = record.at ?? {};
   const where = id => (isChatId(id) ? messages.findIndex(m => m?.chatId === id) : -1);

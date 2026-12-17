@@ -474,6 +474,7 @@ export function useCheck(mon, itemId, ctx, lang, party = [], format = DEFAULT_FO
   const id = toID(itemId), kind = itemKind(id, sim, ctx.tradeEvolution);
   const fainted = mon.hp === 0;
   const no = { ok: false, reason: noEffect(lang) };
+  if (id === 'costumeset' && ctx.costumePikachu014 === false) return no;
   const names = namesFor(lang, sim);
   const p = (word, pair) => withParticle(lang, word, pair);
   if (kind === 'medicine') {
@@ -533,6 +534,7 @@ export function useOps(mon, itemId, ctx, { move, stat, partner, choice } = {}) {
   const { sim } = ctx;
   const id = toID(itemId), kind = itemKind(id, sim), ref = mon ? refOf(mon) : null;
   const ops = [];
+  if (id === 'costumeset' && ctx.costumePikachu014 === false) return [];
   const outside = OUTSIDE_ITEMS[id];
   if (kind === 'medicine') {
     const item = medicineOf(id);
@@ -889,10 +891,10 @@ const OTHER_RANK = { train: 0, candy: 0, stone: 1, evolve: 1, held: 2, field: 3,
 export const bagGroup = (id, sim, trade, gen = null) => { if (isZCrystalId(toID(id))) return 'key'; const kind = itemKind(id, sim, trade, gen); return GROUP_OF[kind] ?? kind; };
 
 const ORDER = [...Object.keys(BAG_ITEMS), ...Object.keys(BALLS), 'rarecandy', ...Object.keys(OUTSIDE_ITEMS), ...Z_CRYSTALS];
-export function bagView(state, sim, lang, trade, gen = null) {
+export function bagView(state, sim, lang, trade, gen = null, costumePikachu014 = true) {
   const names = namesFor(lang, sim);
   const rank = id => (ORDER.includes(id) ? ORDER.indexOf(id) : ORDER.length);
-  const rows = Object.entries(state.bag ?? {}).filter(([, n]) => n > 0).map(([id, count]) => {
+  const rows = Object.entries(state.bag ?? {}).filter(([id, n]) => n > 0 && (id !== 'costumeset' || costumePikachu014)).map(([id, count]) => {
 
     const as = itemAs(state, id);
     const kind = itemKind(as, sim, trade, gen);
@@ -904,7 +906,7 @@ export function bagView(state, sim, lang, trade, gen = null) {
     const portrait = mon ? portraitOf(mon, sim) : null;
     const monName = species => displayName(sim.Dex, names, species, '');
     const twin = portrait && [...state.party ?? [], ...state.box ?? []].filter(m => !isEgg(m) && portraitOf(m, sim).spriteId === portrait.spriteId).length > 1;
-    const shown = !info?.owner || (mon && !twin) ? '' : info.effect === 'cheer' ? ownerName(state, id, monName) : characterName(info.owner, lang, { tokens: !!info.namedTokens });
+    const shown = !info?.owner || (mon && !twin) ? '' : info.effect === 'cheer' ? ownerName(state, id, monName) : characterName(info.owner, lang, { tokens: !!info.namedTokens, showdownPeople014: info.showdownPeople014 });
     const owner = shown && (mon || !namesOwner(name, [shown, ...ownerSpellings(state, sim.Dex, info, text => speciesName(text))])) ? shown : '';
     const mark = kind === 'custom' && TOOL_MARKS.includes(info?.effect) ? info.effect : null;
     return { id, count, name, kind, icon: kind === 'custom' ? { emoji: info?.emoji ?? '', ...(mark ? { tool: mark } : {}) } : itemIcon(as, sim),
@@ -940,6 +942,13 @@ function fieldBuffs(state, sim, lang) {
 
 export function panelModel({ state, ctx, lang, locked = false, resume = false, debug = false, offer = null, travel = null, compat = !!travel, dexHome = null,
   dexRegions = [], dexMentions = [], ui, screen = null, money = state.money === null ? null : state.money ?? 0, labHere = false }) {
+
+  const alerts = { party: state.party.some(m => pendingCount(m) > 0), box: state.box.some(m => freshIn(m, ui)), bag: false };
+  const common = { lang, open: !!ui.open, tabs: TABS, travel: compat ? travel : null, locked, resume: !!resume, alerts,
+    offer: offer && !locked ? { note: !!offer.note, button: !!offer.button } : null,
+    bar: { on: !!ui.gathered && !ui.open, alert: !!resume || Object.values(alerts).some(Boolean) } };
+  if (!common.open) return common;
+
   const { sim } = ctx;
   const party = Array.from({ length: PARTY_MAX }, (_, i) => (state.party[i] ? slotView(state.party[i], ctx, state, lang) : null));
   const count = boxCount(state);
@@ -948,25 +957,20 @@ export function panelModel({ state, ctx, lang, locked = false, resume = false, d
     const mon = state.box[index * BOX_SIZE + i];
     return mon ? { ...slotView(mon, ctx, state, lang), fresh: freshIn(mon, ui) } : null;
   });
-  const tabs = TABS;
-  const tab = tabs.includes(ui.tab) ? ui.tab : 'party';
+  const tab = TABS.includes(ui.tab) ? ui.tab : 'party';
   const buffs = fieldBuffs(state, sim, lang);
   const subs = travelSubs({ trip: !!(compat && travel) || buffs.length > 0, badges: !!(compat || debug) }), sub = travelSub(ui, subs);
   const setSubs = settingsSubs({ bot: !!(compat && travel) }), setSub = settingsSub(ui, setSubs);
-  // the box: a Pokemon new in the box not seen yet (freshIn)
-  const alerts = { party: state.party.some(m => pendingCount(m) > 0), box: state.box.some(m => freshIn(m, ui)), bag: false };
   return {
-    lang, open: !!ui.open, tab, tabs, travel: compat ? travel : null, buffs, compat: !!compat, subs, sub, setSubs, setSub, locked, resume: !!resume, screen,
+    ...common, tab, buffs, compat: !!compat, subs, sub, setSubs, setSub, screen,
     pick: tab === 'party' && PICKS.includes(ui.pick) ? pickView(ui.pick, state, ctx, lang, locked) : null,
     dex: tab === 'travel' && sub === 'dex' && !screen ? dexView({ state, sim, lang, names: namesFor(lang, sim), ui, home: dexHome, regions: dexRegions, mentions: dexMentions, gen: ctx.formGen ?? null }) : null,
-    alerts,
     party, box: { index, count, name: boxName(state, index, lang), cells },
     lab: labView(state, sim, lang, { here: labHere, locked, open: ui.lab }),
-    bag: { money, groups: bagView(state, sim, lang, ctx.tradeEvolution, ctx.formGen ?? null) },
+    bag: { money, groups: bagView(state, sim, lang, ctx.tradeEvolution, ctx.formGen ?? null, ctx.costumePikachu014) },
     add: debug ? addable(state, locked) : null, debug: !!debug,
     heal: debug ? !locked : null,
     rest: restView(state, sim, locked),
-    offer: offer && !locked ? { note: !!offer.note, button: !!offer.button } : null,
     breeding: breedingView(state, ctx, lang),
 
     breedPick: ui.select?.mode === 'breed', fusePick: ui.select?.mode === 'fuse' ? ui.select.list : null, // the partners a fusion can take (the rest greyed)
@@ -979,7 +983,6 @@ export function panelModel({ state, ctx, lang, locked = false, resume = false, d
     picked: ui.ask?.uid ?? ui.menu?.uid ?? ui.select?.uid ?? ui.menu?.item ?? ui.select?.item ?? ui.count?.item ?? null,
 
     window: (screen && !ui.message ? screen.window : null) ?? windowOf(ui, lang, sim),
-    bar: { on: !!ui.gathered && !ui.open, alert: !!resume || Object.values(alerts).some(Boolean) },
   };
 }
 

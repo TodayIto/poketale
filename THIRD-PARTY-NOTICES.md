@@ -134,15 +134,14 @@ Move animation data, by upstream `battle-anims/REUSE.toml`:
   as converted into `data/zone.json` by `tools/build-zone.mjs`; item prices and the first generation each shop item appears in
   (`items.csv`, `item_game_indices.csv`), in `data/shop.json`.
 
-### 1.7.1 PKHeX location names — game text, names only
+### 1.7.1 PKHeX location names, encounter tables and wild alpha moves
 
 - Source: https://github.com/kwsch/PKHeX at `6c9583883c7551ac74a4b74180cead249d4277b8`,
   `PKHeX.Core/Resources/text/locations/` (the English and Korean location text of the main-series
   games), stored in `data/sources/fishing/pkhex/`.
 - License: the PKHeX repository is GPL-3.0 (https://github.com/kwsch/PKHeX/blob/master/LICENSE).
-  Only these text files are used — the games' own place names (official English and Korean
-  spellings, the same line in both files) — to give the fishing and wild zone places their Korean names in
-  `data/fishing.json` and `data/zone.json`. No PKHeX code is used. Pokémon place names are trademarks of Nintendo /
+  Matching English and Korean lines in the location files supply official Korean place names for
+  `data/fishing.json` and `data/zone.json`. No PKHeX code is copied. Pokémon place names are trademarks of Nintendo /
   Creatures Inc. / GAME FREAK inc.
 - Also used, **in the plugin file** since 0.1.1: PKHeX's wild encounter
   tables at the same revision (`PKHeX.Core/Resources/legality/wild/` — Omega Ruby / Alpha Sapphire,
@@ -154,6 +153,13 @@ Move animation data, by upstream `battle-anims/REUSE.toml`:
   at the same revision, stored trimmed in `data/sources/encounters-lgpe/`).
   `tools/build-zone.mjs` reads `data/encounters.json` into the wild zone tables of `data/zone.json`, which the
   plugin includes (the wild zone card of those games).
+- Wild alpha moves in `data/alpha-moves.json` come from the same revision. Under `PKHeX.Core/Resources/`,
+  `tools/build-alpha-moves.mjs` reads `legality/wild/Gen8/encounter_la.pkl`, `legality/wild/Gen9/encounter_za.pkl`
+  and `legality/wild/Gen9/encounter_hyperspace_za.pkl` for wild species and forms, and `byte/personal/personal_la`
+  and `byte/personal/personal_za` for Legends: Arceus tutor permissions and Legends: Z-A alpha moves.
+  Only the move names in bit order are extracted from `PKHeX.Core/PersonalInfo/Info/PersonalInfo8LA.cs`.
+  No PKHeX code or original files are included for this table. See `data/sources/alpha-moves/source.json`
+  for checksums and conversion details.
 - Also used, **in the plugin file** since 0.1.3 (public PR #85): Scarlet / Violet's fixed wild Tera encounters at the same
   revision (`PKHeX.Core/Resources/legality/wild/Gen9/encounter_fixed_paldea.pkl`), decoded by this project's own
   `tools/build-wild-tera.mjs` (no PKHeX code) into `data/sources/wild-tera/slots.csv` and `data/wild-tera.json`: the given

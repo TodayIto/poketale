@@ -1,0 +1,30 @@
+{
+  "repository": "https://github.com/kwsch/PKHeX",
+  "commit": "6c9583883c7551ac74a4b74180cead249d4277b8",
+  "sha256_of_output": { "data/alpha-moves.json": "736232595b8e88f2a8728ded897672cf7328507571772e292aee78ede53b31b3" },
+  "license": "GPL-3.0 (PKHeX repository). Only game data and the MoveShop move order are extracted. No PKHeX code is copied.",
+  "sha256_of_source": {
+    "PKHeX.Core/Resources/legality/wild/Gen8/encounter_la.pkl": "e39f106cadafef463322ab3dc17dafec91684d981a1187cbc307a249af7d36a4",
+    "PKHeX.Core/Resources/legality/wild/Gen9/encounter_za.pkl": "38299970bf032893bff8b09f8f230a5b682ccbb8e57ef25ba281baabc8efdd2b",
+    "PKHeX.Core/Resources/legality/wild/Gen9/encounter_hyperspace_za.pkl": "5a456effe2a40a338da6a84b2f3381caede5685f1a34a1c6d741aa39aa1ca693",
+    "PKHeX.Core/Resources/byte/personal/personal_la": "8db781ca2028e65c17663b6a23366d8a50e89403e724999e59e5ccc2746d6929",
+    "PKHeX.Core/Resources/byte/personal/personal_za": "a76968217e23c8bfcb97e8c817568d537904d4c32561f47db52b50b4f4bf5bff",
+    "PKHeX.Core/PersonalInfo/Info/PersonalInfo8LA.cs": "adebd3bf4ea25060e52eafdc45a238aa8d1d493cf6368f1d8cb6e66277d65bed"
+  },
+  "sha256_of_layout_references": {
+    "PKHeX.Core/Legality/Encounters/Templates/Gen8a/EncounterArea8a.cs": "3530a3d14c11398b26da0bd04d3efc00225e321fd8d50f6b88c4db1ec4aa26fa",
+    "PKHeX.Core/Legality/Encounters/Templates/Gen9a/EncounterArea9a.cs": "ca6cf0db59ce468ec8b7a8a99ace2fd14d408bf77687f1d5c3847f6405fb7b79",
+    "PKHeX.Core/PersonalInfo/Info/PersonalInfo9ZA.cs": "97ec0acc88e6aef59d4c72a6b3001b428fe2f94fba5b8e6f7daaeba680636463"
+  },
+  "selection": {
+    "la": "Wild slots with AlphaType != 0. Keep all permitted MoveShop moves in MoveShopMoves bit order, then sort by Showdown ID. Keep empty lists and level-up overlaps.",
+    "za": "Union of base and hyperspace wild slots with IsAlpha = 1. Read the species and form's AlphaMove.",
+    "both": "One entry per Showdown ID. Exclude story-only static encounters. Use the base personal row when the form has no separate row."
+  },
+  "showdown": {
+    "repository": "https://github.com/smogon/pokemon-showdown",
+    "commit": "c0845f33d381402dfcb18ce324c20a94f18af075",
+    "mapping": "tools/build-encounters.mjs speciesOf (National Dex number and formeOrder), Dex.moves by name (LA) or number (ZA).",
+    "sharedFormsZA": { "scatterbug": [4, 6], "spewpa": [4, 6] }
+  }
+}

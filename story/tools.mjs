@@ -53,15 +53,22 @@ export function ownerSpellings(state, dex, info, speciesOf = () => null) {
   const owner = String(info?.owner ?? '').trim();
   if (!owner) return [];
   const species = info.effect === 'cheer' ? speciesOf(owner) : null;
-  return [...new Set([owner, ...(species ? speciesNames(dex, species) : []), ...(namedPerson(namedOwner(owner, { tokens: !!info.namedTokens })) ?? [])])];
+  return [...new Set([owner, ...(species ? speciesNames(dex, species) : []), ...(namedPerson(namedOwner(owner, { tokens: !!info.namedTokens, showdownPeople014: info.showdownPeople014 })) ?? [])])];
 }
 
-const namedOwner = (owner, { tokens = false } = {}) => namedTrainer({ name: owner, ...(tokens ? {} : { oldNamed: true }) });
+const namedOwner = (owner, { tokens = false, showdownPeople014 = false } = {}) =>
+  namedTrainer({ name: owner, showdownPeople014, oldNamed: !tokens && !showdownPeople014 });
 
 export const ownerTokens = (owner, rule) => !!rule && !!String(owner ?? '').trim() && namedOwner(owner, { tokens: true }) !== namedOwner(owner);
 
-export function characterName(owner, lang, { tokens = false } = {}) {
-  const person = namedPerson(namedOwner(owner, { tokens }));
+export function ownerReading(owner, rules) {
+  if (owner && rules.showdownPeople014 && rules.namedTokens011 &&
+      namedOwner(owner, { showdownPeople014: true }) !== namedOwner(owner, { tokens: true })) return { showdownPeople014: true };
+  return { namedTokens: ownerTokens(owner, rules.namedTokens011) };
+}
+
+export function characterName(owner, lang, reading = {}) {
+  const person = namedPerson(namedOwner(owner, reading));
   return person ? person[lang === 'en' ? 1 : 0] : String(owner ?? '').trim();
 }
 
@@ -75,8 +82,8 @@ const GENERIC = new Set(['ko', 'en'].flatMap(lang => ['spec.foe', 'spec.foePartn
 /** Whether a trainer name binds: a name of its own, not a nameless side's */
 export const realTrainer = name => !!norm(name) && !GENERIC.has(norm(name));
 
-export function ownsTrainer(owner, name, { titles = false, japanese = false, tokens = false } = {}) {
-  const reading = { oldTitles: !titles, oldJapanese: !japanese, oldNamed: !tokens };
+export function ownsTrainer(owner, name, { titles = false, japanese = false, tokens = false, showdownPeople014 = false } = {}) {
+  const reading = { oldTitles: !titles, oldJapanese: !japanese, oldNamed: !tokens, showdownPeople014 };
   if (!realTrainer(name) || !trainerKey(owner, reading)) return false;
   if (trainerKey(owner, reading) === trainerKey(name, reading)) return true;
   const person = namedTrainer({ name, ...reading });

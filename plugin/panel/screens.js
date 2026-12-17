@@ -168,12 +168,12 @@ export function createPanelScreens({ fetchBytes, settings = () => ({}), volume, 
       const parent = host.stage;
       const screen = (name, opening) => (...args) => { host.opening(name); return opening(...args); };
       const working = work({
-        summary: screen('summary', (mon, onRename, customItems, onEvolveLock, dynamaxShown, battleGen, gimmicks) => screens.openSummary({ parent, mon, customItems, dynamaxShown, battleGen,
+        summary: screen('summary', (mon, onRename, customItems, onEvolveLock, dynamaxShown, battleGen, gimmicks, costumePikachu014) => screens.openSummary({ parent, mon, customItems, dynamaxShown, battleGen, costumePikachu014,
           ...(Array.isArray(gimmicks) ? { gimmicks } : {}),
           ...(onRename ? { onRename } : {}), ...(onEvolveLock ? { onEvolveLock } : {}) })),
-        learnMove: screen('learnMove', (mon, move, party, battleGen, gimmicks) => screens.openLearnMove({ parent, mon, move, party, battleGen, gimmicks })),
-        evolution: screen('evolution', (mon, into, learn, battleGen, gimmicks) => screens.openEvolution({ parent, mon, into, learn, battleGen, gimmicks })),
-        rememberMove: screen('rememberMove', (mon, moves, party, battleGen, gimmicks) => screens.openRememberMove({ parent, mon, moves, party, battleGen, gimmicks })),
+        learnMove: screen('learnMove', (mon, move, party, battleGen, gimmicks, costumePikachu014) => screens.openLearnMove({ parent, mon, move, party, battleGen, gimmicks, costumePikachu014 })),
+        evolution: screen('evolution', (mon, into, learn, battleGen, gimmicks, costumePikachu014) => screens.openEvolution({ parent, mon, into, learn, battleGen, gimmicks, costumePikachu014 })),
+        rememberMove: screen('rememberMove', (mon, moves, party, battleGen, gimmicks, costumePikachu014) => screens.openRememberMove({ parent, mon, moves, party, battleGen, gimmicks, costumePikachu014 })),
         amie: screen('amie', (mon, { debug, state, party, awake, trainWhy, lock, scene } = {}) => screens.openAmie({ parent, mon, state, party, debug, awake, trainWhy, lock, scene })),
         hatch: screen('evolution', mon => screens.openHatch({ parent, mon })),
         training: screen('training', (mon, scene) => screens.openTraining({ parent, mon, scene })),

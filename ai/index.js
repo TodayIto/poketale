@@ -1,12 +1,14 @@
 // from pokerogue src/phases/enemy-command-phase.ts, src/field/pokemon.ts (getNextMove, getNextTargets), src/field/trainer.ts @ 7d7da4a8 (AGPL-3.0-only)
-// Modified for PokeTale on 2026-12-13. See view/LICENSE-NOTE.md.
+// Modified for PokeTale on 2026-12-16. See view/LICENSE-NOTE.md.
 
 import { genHas } from '../engine/generation.mjs';
 import { snapshot, restore, rolloutMove, tryChoice, applyGimmick, atSlot, activeMaxMove } from './engine-copy.js';
 import { partyMatchupScores, getMatchupScore, sortScores, nextSummonIndex } from './matchup.js';
 import { targetScore, targetWeight, combineScores, tableEntry, zPowerScore, maxEffectScore, maxEntry } from './move-score.js';
 import { liveSeedText, deriveSeed, createRng } from './rng.js';
-import { lookahead, switchChoices } from './lookahead.js';
+import { EXTRA_MOVES } from './extra-moves.js';
+import { coverKO, joint } from './prediction.js';
+import { lookahead, switchChoices, aiClock } from './lookahead.js';
 import { DEFAULT_POLICY, bossHealItems } from './policy.js';
 import { checkEnemyItem, toolsOn } from '../engine/bag.mjs';
 import { trainerOf, twinSeat } from '../engine/seats.mjs';
@@ -31,10 +33,10 @@ export function gimmickRules(foeGimmick, gen = null) {
     ...(genHas(gen, 'z') ? {} : { z: false }), ...(genHas(gen, 'dynamax') ? {} : { dynamax: false }) };
 }
 
-export function aiTier({ trainer = true, difficulty = 'normal', boss = false } = {}) {
-  if (!trainer) return 'wild';
+export function aiTier({ trainer = true, difficulty = 'normal', boss = false, bossPokemon = false, rank = boss ? 'boss' : 'normal' } = {}) {
+  if (!trainer && (bossPokemon || rank === 'normal')) return 'wild';
   const level = DIFFICULTIES.includes(difficulty) ? DIFFICULTIES.indexOf(difficulty) : 1;
-  if (!boss) return DIFFICULTIES[level];
+  if (rank !== 'boss' && !(trainer && rank === 'elite')) return DIFFICULTIES[level];
   return level === DIFFICULTIES.length - 1 ? 'hidden' : DIFFICULTIES[level + 1];
 }
 
@@ -42,7 +44,7 @@ export function createEnemyAI(sim, options = {}) {
   const policy = options.policy ?? DEFAULT_POLICY;
   const opts = settle({ trainer: true, difficulty: 'normal', boss: false, bossPokemon: false, mega: policy.megaAsap, ...options, policy });
 
-  const partnerOpts = settle({ ...opts, trainer: true, boss: false, bossTrainer: false, bossPokemon: false, healItems: false,
+  const partnerOpts = settle({ ...opts, trainer: true, rank: 'normal', boss: false, bossTrainer: false, bossPokemon: false, healItems: false,
     tera: undefined, dynamax: false, difficulty: policy.partner.difficulty });
 
   const optsOf = (sideId, battle) => (sideId === 'p3' || (sideId === 'p1' && (battle?.storyRaid || battle?.storyTitan)) ? partnerOpts : opts);
@@ -69,7 +71,7 @@ export function createEnemyAI(sim, options = {}) {
   };
 
   function enemyAI(battle, sideId, given = [], spent = {}) {
-    const t0 = now();
+    const t0 = now(), startedAt = aiClock.now();
     const liveSide = battle.getSide(sideId);
     const request = liveSide.activeRequest;
     if (!request || request.wait) throw new Error(`${sideId}: 기다리는 중인 요청에는 AI 를 부르지 않는다`);
@@ -85,6 +87,8 @@ export function createEnemyAI(sim, options = {}) {
     try {
       ctx = openDecision(sim, battle, sideId, request, liveSide, seatOpts, problems);
 
+      ctx.bets = state.bets ?? [];
+      ctx.startedAt = startedAt;
       decision = decide(ctx, start, plan, given, { gimmick: !!(twin && (earlier?.gimmickUsed || spent.gimmick)), z: !!(twin && (earlier?.zUsed || spent.z)),
         kinds: twin ? [...(earlier?.kinds ?? []), ...(spent.kinds ?? [])] : null, legacy: !!spent.legacy });
     } catch (error) {
@@ -102,11 +106,14 @@ export function createEnemyAI(sim, options = {}) {
         kinds: decision.kinds, gimmickUsed: !!(earlier?.gimmickUsed || decision.gimmickUsed), zUsed: !!(earlier?.zUsed || decision.zUsed) };
     }
 
-    const decided = info.choice;
+    const decided = info.choice, turnNumber = battle.turn;
     holdDecision(battle, sideId, accepted => {
       if (forced) return;
       if (turns[half]?.sides.includes(sideId)) turns[half] = null;
       const live = stateOf(battle, half), base = { switchCounter: live.switchCounter, itemsLeft: live.itemsLeft };
+      if (accepted === decided && info.lookahead?.bet) {
+        (live.bets ??= []).push({ turn: turnNumber, target: info.lookahead.bet.target });
+      }
       if (accepted !== decided) Object.assign(live, acceptedState(base, accepted));
       else if (parts) Object.assign(live, parts.reduce(partState, base));
     });
@@ -117,13 +124,13 @@ export function createEnemyAI(sim, options = {}) {
 
   enemyAI.saveState = battle => {
     const [mine, foes] = [stateOf(battle, 0), stateOf(battle, 1)];
-    return { switchCounter: foes.switchCounter, ...(foes.itemsLeft !== null ? { itemsLeft: foes.itemsLeft } : {}),
+    return { switchCounter: foes.switchCounter, ...(foes.bets?.length ? { bets: [...foes.bets] } : {}), ...(foes.itemsLeft !== null ? { itemsLeft: foes.itemsLeft } : {}),
       ...(battle.sides.length > 2 ? { partner: { switchCounter: mine.switchCounter } } : {}) };
   };
   enemyAI.loadState = (battle, saved) => {
     held.delete(battle);
     states.set(battle, [{ switchCounter: Number(saved?.partner?.switchCounter) || 0, itemsLeft: null },
-      { switchCounter: Number(saved?.switchCounter) || 0, itemsLeft: Number.isInteger(saved?.itemsLeft) ? saved.itemsLeft : null }]);
+      { bets: [...(saved?.bets ?? [])], switchCounter: Number(saved?.switchCounter) || 0, itemsLeft: Number.isInteger(saved?.itemsLeft) ? saved.itemsLeft : null }]);
   };
 
   enemyAI.gimmickFor = (battle, sideId, i, slot, used = {}, at = null) => {
@@ -156,7 +163,8 @@ export function createEnemyAI(sim, options = {}) {
 }
 
 function settle(opts) {
-  opts.bossTrainer ??= opts.boss;
+  if (opts.rank) opts.boss = opts.rank === 'boss';
+  opts.bossTrainer ??= opts.trainer && opts.boss;
   opts.tera ??= opts.bossTrainer ? opts.policy.tera.bossTrainer : opts.policy.tera.trainer;
   opts.z ??= opts.policy.zMove.use;
   opts.dynamax ??= opts.policy.dynamax.use;
@@ -186,15 +194,19 @@ function openDecision(sim, battle, sideId, request, liveSide, opts, problems) {
   return ctx;
 }
 
+function reserveGimmick(turn, part) {
+  const kind = / (mega|terastallize|ultra|dynamax)$/.exec(part ?? '')?.[1];
+  if (kind) { turn.gimmickUsed = true; turn.kinds.add(kind); }
+  if (/ zmove$/.test(part ?? '')) turn.zUsed = true;
+}
+
 function decide(ctx, start, plan, given, used) {
   const { request } = ctx;
   const turn = { parts: [], taken: new Set(), gimmickUsed: used.gimmick, zUsed: used.z, kinds: new Set(used.kinds), given: !!given[0] && !used.legacy }; // legacy: a battle planned as 0.1.2 (director/plan.js words)
   for (const part of given) {
     if (/^switch /.test(part ?? '')) turn.taken.add(Number(part.slice(7))); // a later position's given switch too
 
-    const kind = / (mega|terastallize|ultra|dynamax)$/.exec(part ?? '')?.[1];
-    if (/ zmove$/.test(part ?? '')) turn.zUsed = true;
-    else if (kind) { turn.gimmickUsed = true; turn.kinds.add(kind); }
+    reserveGimmick(turn, part);
   }
   let state = start;
   const slots = [];
@@ -207,15 +219,32 @@ function decide(ctx, start, plan, given, used) {
     if (info.choice === 'default') break; // the engine's default from here on (enemyAI: fallbackChoice)
     turn.parts.push(info.choice);
     if (/^switch /.test(info.choice)) turn.taken.add(Number(info.choice.slice(7)));
-    const kind = / (mega|terastallize|ultra|dynamax)$/.exec(info.choice)?.[1];
-    if (kind) { turn.gimmickUsed = true; turn.kinds.add(kind); }
-    if (/ zmove$/.test(info.choice)) turn.zUsed = true;
+    reserveGimmick(turn, info.choice);
     state = partState(state, info.choice);
   }
   let choice = slots.at(-1).choice === 'default' ? 'default' : turn.parts.join(', ');
+  let search;
+  if (choice !== 'default' && !request.forceSwitch && ctx.opts.tier === 'hidden' && ctx.probe.activePerHalf > 1 &&
+      slots.every(s => s.kind === 'pass' || (s.kind === 'move' && !s.tools && !s.rejected))) {
+    search = searchDouble(ctx, slots);
+    if (search) {
+      choice = search.choice;
+      turn.parts = choice.split(', ');
+      // A provisional gimmick can disappear when the search chooses a switch.
+      turn.kinds = new Set(used.kinds);
+      turn.gimmickUsed = used.gimmick;
+      turn.zUsed = used.z;
+      slots.forEach((s, i) => {
+        reserveGimmick(turn, turn.parts[i]);
+        s.choice = turn.parts[i];
+        if (s.choice.startsWith('switch ')) s.kind = 'switch';
+      });
+    }
+  }
   const extras = choice !== 'default' && !request.forceSwitch ? raidExtras(ctx, turn) : [];
   if (extras.length) choice = [choice, ...extras.map(extra => extra.choice)].join(', ');
   const info = count === 1 ? (extras.length ? { ...slots[0], choice, extras } : slots[0]) : { kind: 'double', choice, slots, ...(extras.length ? { extras } : {}) };
+  if (search) info.lookahead = search;
   // parts: what changes the AI state once accepted (none for a forced switch)
   return { info, parts: request.forceSwitch ? null : turn.parts, kinds: [...turn.kinds], gimmickUsed: turn.gimmickUsed, zUsed: turn.zUsed };
 }
@@ -276,7 +305,7 @@ function commandSlot(ctx, seat, s, plan, turn) {
     return { kind: 'move', healSkipped: 'ko', ...chooseMove(ctx, seat) };
   }
   if (opts.tier === 'hidden' && probe.activePerHalf === 1) return chooseByLookahead(ctx, seat);
-  const switched = opts.trainer && considerSwitch(ctx, seat, s.switchCounter, turn);
+  const switched = opts.trainer && opts.tier !== 'hidden' && considerSwitch(ctx, seat, s.switchCounter, turn);
   // If the engine blocks the switch (trapped by a hidden ability etc.), fall through to move selection
   if (switched?.choice && !accepts(ctx, [...turn.parts, switched.choice], 'switch')) {
     switched.rejected = switched.choice;
@@ -610,10 +639,11 @@ function pickTarget(ctx, seat, e, candidates) {
 
 function scoreMove(ctx, seat, e, choices) {
   const { aims } = e;
-  if (aims.scripted) return { score: combineScores([], false), targets: aims.targets };
+  if (aims.scripted && !EXTRA_MOVES[e.move.id]) return { score: combineScores([], false), targets: aims.targets };
   const targets = aims.spread ? aims.targets : [pickTarget(ctx, seat, e, choices)];
   const scores = targets.map(target => { const { ctx: c, pokemon } = scoring(ctx, seat, e, target); return targetScore(c, pokemon); });
-  const score = combineScores(scores, aims.spread && !aims.field);
+  const sideEffect = EXTRA_MOVES[e.move.id] && ['foeSide', 'allySide', 'allyTeam'].includes(e.move.target);
+  const score = combineScores(scores, aims.spread && !aims.field && !sideEffect);
   if (e.max) return { score: score + maxEffectScore(e.rollOf(targets[0]).maxEffect), targets };
   return { score: e.z && e.move.category === 'Status' ? score + zPowerScore(e.rollOf(targets[0]).zPower) : score, targets };
 }
@@ -654,7 +684,17 @@ function chooseMove(ctx, seat, how = {}) {
     return { e, score, targets, roll: rollSummary(e, seat.user, targets) };
   });
   const sorted = scored.sort((a, b) => (a.score < b.score ? 1 : a.score > b.score ? -1 : 0));
-  const chosen = pickIndex(sorted, opts, rng);
+  let chosen = pickIndex(sorted, opts, rng);
+  if (koOnly && sorted.length > 1 && ['hidden', 'max'].includes(opts.tier)) {
+    const target = sorted[0].targets.find(t => !seat.user.isAlly(t.pokemon))?.pokemon;
+    if (target && !target.trapped && (ctx.probe.activePerHalf === 1 || sorted[0].e.aims.named)) {
+      const parts = sorted.map(row => movePart(seat, row.e, row.targets[0]));
+      const choices = parts.filter((part, i) => sorted[i].targets.some(t => t.pokemon === target && hitOn(sorted[i].e.rollOf(t), target).ko)
+        && part.split(' ').slice(2).join() === parts[0].split(' ').slice(2).join());
+      const cover = coverKO(seat.user, choices, target, opts.policy.lookahead);
+      if (cover) chosen = parts.indexOf(cover);
+    }
+  }
   const pick = sorted[chosen];
   return {
     choice: movePart(seat, pick.e, pick.targets[0]),
@@ -679,7 +719,7 @@ function zReport(e, targets) {
 }
 
 /** Which index to pick from candidates sorted by score (per tier) */
-function pickIndex(sorted, opts, rng) {
+export function pickIndex(sorted, opts, rng) {
   const smartRandom = () => {
 
     let chosen = 0;
@@ -699,7 +739,7 @@ function pickIndex(sorted, opts, rng) {
       for (let i = sorted.length - 1; i > 0; i--) if (!sorted[i].roll.failed) return i;
       return 0;
     }
-    return smartRandom();
+
   }
   case 'normal': {
 
@@ -722,6 +762,55 @@ function pickIndex(sorted, opts, rng) {
   return chosen;
 }
 
+function searchOptions(ctx) {
+  return { sim: ctx.sim, json: ctx.json, seed: ctx.seed, probe: ctx.probe, sideId: ctx.sideId, policy: ctx.opts.policy.lookahead,
+    forcedSwitches: ctx.opts.policy.forcedSwitches, problems: ctx.problems, rng: ctx.rng, bets: ctx.bets, startedAt: ctx.startedAt };
+}
+
+function searchDouble(ctx, slots) {
+  const limit = ctx.opts.policy.lookahead.doubles, koPairs = [];
+  const sets = slots.map((info, i) => {
+    if (info.kind === 'pass') return [{ choice: 'pass', score: 0 }];
+    const seat = ctx.seats[i], user = seat.user;
+    const moves = [];
+    for (const row of candidates(ctx, seat, poolOf(seat), ctx.opts).rows) {
+      const { e } = row;
+      const options = openTargets(row);
+      for (const target of e.aims.spread ? options.slice(0, 1) : options) {
+        if (!e.aims.spread && e.move.category !== 'Status' && user.isAlly(target.pokemon)) continue;
+        const { score, targets } = scoreMove(ctx, seat, e, [target]);
+        const choice = movePart(seat, e, target);
+        const kos = koOf(row, user);
+        const ko = targets.some(t => kos.includes(t));
+        if (ko) (koPairs[i] ??= []).push(choice);
+
+        let pressure = 0;
+        for (const t of targets) {
+          const hit = hitOn(e.rollOf(t), t.pokemon);
+          const fraction = Math.min(1, (hit.damage ?? 0) / t.pokemon.hp);
+          pressure += (user.isAlly(t.pokemon) ? -1 : 1) * (fraction + Number(!!hit.ko));
+        }
+        const accuracy = e.move.accuracy === true ? 1 : e.move.accuracy / 100;
+        const merit = pressure * accuracy * 24 + Math.min(20, score) + (choice === info.choice ? 2 : 0);
+        moves.push({ choice, score: merit, target: e.aims.named && target.loc > 0 ? target.loc : null });
+      }
+    }
+    moves.sort((a, b) => b.score - a.score);
+    const alternate = moves.findIndex(m => m.target && m.target !== moves[0].target);
+    if (alternate >= limit.movesPerSlot) moves.splice(1, 0, ...moves.splice(alternate, 1));
+    moves.splice(limit.movesPerSlot);
+    if (!moves.length) moves.push({ choice: info.choice, score: 0 });
+    if (ctx.opts.trainer && !user.trapped && !seat.active.trapped && !user.getLockedMove()) {
+      for (const choice of switchChoices(ctx.probe, ctx.side, limit.switchesPerSlot, i)) {
+        moves.push({ choice, score: moves[0].score - 15 });
+      }
+    }
+    return moves;
+  });
+  const mine = joint(sets, limit.ours).map(r => r.choice);
+  return mine.length > 1 ? lookahead({ ...searchOptions(ctx), mine, koPairs }) : null;
+}
+
 function chooseByLookahead(ctx, seat) {
   const { side, request } = ctx;
   const best = chooseMove(ctx, seat);
@@ -733,12 +822,12 @@ function chooseByLookahead(ctx, seat) {
   const moves = best.scores
     ? [...best.scores.map(s => `move ${s.slot}${s.z ? ' zmove' : suffix}`), ...usable.map(m => `move ${m.slot}${suffix}`), ...zMoves, ...dynamaxes]
     : [best.choice, ...dynamaxes];
-  const canSwitch = !user.getLockedMove() && !user.trapped && !request.active?.[0]?.trapped;
-  const mine = [...new Set([...moves, ...(canSwitch ? switchChoices(ctx.probe, side) : [])])];
+  const canSwitch = ctx.opts.trainer && !user.getLockedMove() && !user.trapped && !request.active?.[0]?.trapped;
+  const mine = [...new Set([...moves, ...(canSwitch ? switchChoices(ctx.probe, side, ctx.opts.policy.lookahead.switches) : [])])];
   if (mine.length === 1) return { kind: 'move', ...best };
   const allowMax = ctx.opts.trainer && (ctx.opts.dynamax || ctx.liveSide.pokemon.some(p => p.m.trainerGimmicks?.includes('dynamax')));
-  const looked = lookahead({ sim: ctx.sim, json: ctx.json, seed: ctx.seed, probe: ctx.probe, sideId: side.id, mine,
-    forcedSwitches: ctx.opts.policy.forcedSwitches, problems: ctx.problems, ...(seat.zMoves ? { z: true } : {}),
+  const koPairs = [best.scores?.filter(s => s.ko && !s.z).map(s => `move ${s.slot}${suffix}`) ?? []];
+  const looked = lookahead({ ...searchOptions(ctx), mine, koPairs, ...(seat.zMoves ? { z: true } : {}),
     ...(allowMax ? { dynamax: true } : {}) });
   if (!looked) return { kind: 'move', ...best };
   return { kind: looked.choice.startsWith('switch') ? 'switch' : 'move', ...best, choice: looked.choice, lookahead: looked };
@@ -774,7 +863,8 @@ function validate(ctx, i, info, turn) {
       tries.push(`move ${firstUsable.slot}${e.aims.named ? ` ${e.aims.targets[0].loc}` : ''}`);
     }
   }
-  const choice = tries.find(choice => accepts(ctx, [...turn.parts, choice], 'validate')) ?? 'default';
+
+  const choice = info.kind === 'switch' ? info.choice : tries.find(choice => accepts(ctx, [...turn.parts, choice], 'validate')) ?? 'default';
   if (choice !== info.choice) {
     info.rejected = info.choice;
     ctx.problems.push({ type: 'rejected', choice: info.choice, fallback: choice });

@@ -1,5 +1,5 @@
 // from pokerogue src/data/battle-anims.ts @ 7d7da4a8 (AGPL-3.0-only)
-// Modified for PokeTale on 2026-12-01. See view/LICENSE-NOTE.md.
+// Modified for PokeTale on 2026-12-16. See view/LICENSE-NOTE.md.
 
 import Phaser from 'phaser';
 import { animation, moveFile } from './data.js';
@@ -163,15 +163,15 @@ export class AnimationPlayer {
       }
     }
     if (anim.frameTimedEvents) {
-      let previousSound;
+      const sounds = new Set();
       for (const events of Object.values(anim.frameTimedEvents)) {
         for (const event of events) {
           if (event.eventType === 'AnimTimedAddBgEvent' && event.resourceName) {
             textures.push(`anim-bg:${event.resourceName}`);
             work.push(assets.image(`anim-bg:${event.resourceName}`, `images/battle_anims/${encodeURIComponent(event.resourceName)}.png`, null));
           }
-          if (event.eventType === 'AnimTimedSoundEvent' && event.resourceName && event.resourceName !== previousSound) {
-            previousSound = event.resourceName;
+          if (event.eventType === 'AnimTimedSoundEvent' && event.resourceName && !sounds.has(event.resourceName)) {
+            sounds.add(event.resourceName);
             const path = `battle_anims/${event.resourceName}`;
 
             work.push(early ? audio.prefetch(path).then(loaded => { if (!loaded) soundMissing = true; }) : audio.load(path).ready);

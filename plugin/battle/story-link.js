@@ -1,5 +1,5 @@
 import * as sim from '../../engine/browser-engine.mjs';
-import { findBlocks, findTags, findMarks, markText, parseBattle, parseAct, actBlock, actsIn, hashKey, messageId, battlesIn, battlesInText, blockAnchorIn, stripForPrompt, blockCuts, hasBlocks, zonesInText, blockScene } from '../../story/blocks.mjs';
+import { findBlocks, findTags, findMarks, markText, parseBattle, parseAct, actBlock, actsIn, hashKey, messageId, battlesIn, battlesFromBlocks, blockAnchorIn, stripForPrompt, blockCutsFromBlocks, hasBlocks, shopsFromBlocks, zonesFromBlocks, blockScene } from '../../story/blocks.mjs';
 import { readTable, writeTable, tableStatus, createFolds, applyBattles, toEngineSpec, pruneTable, stateVars, computeState, nextStageSpec, battlesBefore, stageOf, backToBack, battleRecord, hatchedParty, toolsIn, ownsExpShare, levelUpMoves, blockShape, crossEra, abilityRecord, inRule, formatNumbers } from '../../story/state.mjs';
 import { progressDue, rebuildProgress, stateHistory, syncProgress } from '../../story/state.mjs';
 import { PROGRESS_VAR, canRebuildProgress, progressAfterWrite, progressMessage, readProgress, recordProgress } from '../../story/progress.mjs';
@@ -24,7 +24,6 @@ import { forgeKey, forgeAt, mayForge, forgeRequest, runForge, appendBattle, FORG
 import { fishCast as castNow, appendCast } from '../../story/fishing.mjs';
 import { zoneExplore, appendZone, zoneTell, zonePick, zoneView, zoneDen, zoneWish, zonePlace, denNow } from '../../story/zone.mjs';
 import { raidSpec, raidCatch, denRewards, denBalls, blockDen, raidBlockBattle, blockRaidSpec, denZone, raidsOpenAt } from '../../story/dens.mjs';
-import { TERA_CRYSTAL_LINE_ON } from '../../story/drafts-tera-crystal.mjs';
 import { raidRule } from '../../engine/raid.mjs';
 import { isBall } from '../../engine/bag.mjs';
 import { rowRuleOf } from '../../story/gimmicks.mjs';
@@ -35,12 +34,12 @@ import { showToast } from './toast.js'; // a failure of the forge button shows o
 import { resultLine, prizeItem, RESULT_LINE_RE } from '../../story/prompts.mjs';
 import { outcomeOf } from '../../story/outcome.mjs';
 import { SAVE_VAR, readSave, saveStatus, freshAttempt, retryAttempt, startSpec, setAuto, leaveAttempt, commitAttempt, addSend, sentPoint, sentAll, holdsAuto, partFor } from '../../story/save.mjs';
-import { sendRange, buildOoc, insertOoc, markOoc, oocAhead, replyTo, sendWait, ownStarts, illusionsOf } from '../../story/send.mjs';
+import { battleSpent, sendRange, buildOoc, insertOoc, markOoc, oocAhead, replyTo, sendWait, ownStarts, illusionsOf } from '../../story/send.mjs';
 import { withGuide } from '../../story/guide.mjs';
-import { setLore, loreInLine, isBattleLore, varTexts, writeVars, trainerLore, writeTrainerLore, loreRuleOf } from '../../story/lore.mjs';
+import { setLore, loreInLine, isBattleLore, varTexts, writeVars, trainerLore, writeTrainerLore, loreRuleOf, legendsHere } from '../../story/lore.mjs';
 import { chatGimmicks, heldGimmicksOf } from '../../story/gimmicks.mjs';
 import { fixPrompt, mayHold, holds, varsIn, sameVars } from '../../story/prompt-fix.mjs'; // the prompt right before it is sent (fixRequest)
-import { applyCompat, compatLang, bagMoney, dropTaken, battleScene, compatTravelVars, COMPAT_STRENGTH, otherBotChat, useBotJudgement, botJudged, ownMoneyShown } from '../../story/compat.mjs';
+import { applyCompat, compatLang, hasSettlement, bagMoney, dropTaken, battleScene, compatTravelVars, COMPAT_STRENGTH, otherBotChat, useBotJudgement, botJudged, ownMoneyShown } from '../../story/compat.mjs';
 import { sceneIn, latestScene, sceneRegionBefore } from '../../story/scene.mjs';
 import { victoryChoices } from '../../story/settlement.mjs';
 import { rerollSnapshot, restartSpec, snapshotResult } from '../../director/index.js';
@@ -53,9 +52,9 @@ import { createReplyWatch } from './reply-watch.js';
 import { showFrame, frameHidden } from './stage.js'; // window placement = the chat column
 import { deviceStore, DEVICE_SETTINGS, deviceValue, withDevice, sharedPart, deviceSettings, deviceShift } from './device-store.js'; // this device's panel choices (public PR #7)
 import { panelLift } from '../../story/panel-html.mjs'; // the widest a dragged panel may go
-import { DEFAULT_SETTINGS, DEFAULT_LOOK, settingsUnreadable, LANG_OPEN, hostLang, loadSettings, saveSettings, normalizeSettings, SEND_FORMATS, DIFFICULTIES, PANEL_OPEN_CHOICES, mountSettings, mountPreparing, botEnabled, botKey, botsSwitched, lookOf, chosenGender, adoptOldLook, commandsOn, auxOn, IMPORT_NAMES_SHOWN, volumeFeed } from './settings.js';
+import { DEFAULT_SETTINGS, DEFAULT_LOOK, settingsUnreadable, LANG_OPEN, hostLang, initialSendFormat, loadSettings, saveSettings, normalizeSettings, SEND_FORMATS, DIFFICULTIES, PANEL_OPEN_CHOICES, mountSettings, mountPreparing, botEnabled, botKey, botsSwitched, lookOf, chosenGender, adoptOldLook, commandsOn, auxOn, IMPORT_NAMES_SHOWN, volumeFeed } from './settings.js';
 import { mountImportScreen } from './import-screen.js';
-import { anchorOffer, indexAnchor, markSlotLoad, restoreAnchor, saveAnchor, slotAnchor } from '../../story/slot-anchor.mjs';
+import { anchorOffer, cancelAnchor, indexAnchor, markSlotLoad, restoreAnchor, saveAnchor, separateSlotChat, slotAnchor } from '../../story/slot-anchor.mjs';
 import { mountSlotScreen } from './slot-screen.js';
 import { readSlots, writeSlot, deleteSlot, makeSlot, chatSettingsOf, applySlotSettings, hasRecords, slotView, readSlotText, slotText, slotFileName, fileFailure, slotSeen, SLOT_CHANGED } from '../../story/slots.mjs';
 /** loadFromSlot: written, but the chat read back without the load */
@@ -65,6 +64,7 @@ import { importAiMessages, readAiParty, aiFailedFound } from '../../story/import
 import { readSettingChanges, recordSettingChange, settingsBehind, rulesAt, ruleValues } from '../../story/setting-changes.mjs';
 import { worldBehind, recordWorldChange, shopGameAt } from '../../story/compat-world.mjs';
 import { BADGE_REGIONS } from '../../story/badges.mjs';
+import { costumeSim, costumeContext } from '../../engine/costume-pikachu.mjs';
 import { readBattleRule, battleRuleNow, chatNowCtx, foldCtxAt, rowsApart, ranCtx, abilityEraOf, chatSettings, numbersRule, newChatStart, recordNewChatStart, optionsBehind, recordOptions,
   chatRulesNow, chatRulesDue, recordChatRulesStart, writeChatRules } from '../../story/battle-rule.mjs';
 import { readChatRules, isChatRow, levelChoices, progressVersionOf, withBattleAi } from '../../story/chat-rules.mjs'; // the battle tab's rows are each chat's own from 0.1.1
@@ -82,7 +82,6 @@ import { battleNamesIn } from './names.js';
 import { say } from '../../story/screen-text.mjs';
 import { createShopCards, SHOP_ACTIONS } from './shop-card.js'; // shop cards (<pkb-shop> blocks) and their buttons
 import { createZoneCards, ZONE_ACTIONS } from './zone-card.js'; // wild zone cards (<pkb-zone> blocks) and their buttons
-import { shopsInText } from '../../story/shop.mjs';
 import { safariZoneAt } from '../../story/safari-zone.mjs';
 
 const SPRITE = id => `https://play.pokemonshowdown.com/sprites/gen5/${id}.png`;
@@ -95,7 +94,7 @@ export const battleFormat = async () => {
   const pass = open.ours ? await sharedPass(undefined, open.where) : null;
   return ruleFormat(pass?.chat && isOn(pass) && !pass.unreadable ? numbersRule(battleRuleNow(gameHistory(pass.chat).chat, settings).value) : settings.rule);
 };
-const storyCtx = () => ctxPromise ??= loadLevelUp().then(levelUp => (ctxNow = { sim, levelUp, exp: EXP_TABLE, folds: createFolds(), useProgress: true, get friendshipRate() { return settings.friendshipRate; }, get hatchRate() { return settings.hatchRate; }, get tradeEvolution() { return settings.tradeEvolution; }, get rule() { return settings.rule; }, get learnMoves() { return settings.learnMoves; } }))
+const storyCtx = () => ctxPromise ??= loadLevelUp().then(levelUp => (ctxNow = { sim: costumeSim(sim, true), levelUp, exp: EXP_TABLE, folds: createFolds(), useProgress: true, get friendshipRate() { return settings.friendshipRate; }, get hatchRate() { return settings.hatchRate; }, get tradeEvolution() { return settings.tradeEvolution; }, get rule() { return settings.rule; }, get learnMoves() { return settings.learnMoves; } }))
   .catch(error => { ctxPromise = undefined; throw error; });
 let ctxNow = null;
 
@@ -183,6 +182,7 @@ const unreadableChat = chat => [tableStatus(chat), saveStatus(chat), acts.queueS
 function makePass(charIndex, chatIndex, chat, character, seq) {
   const target = targetOf(charIndex, chatIndex, chat, character);
   const once = {};
+  let displayChecks;
   const memo = (name, make) => (name in once ? once[name] : (once[name] = make()));
   return {
     charIndex, chatIndex, chat, target, id: idOf(target), bot: character?.name ?? '', seq,
@@ -190,6 +190,13 @@ function makePass(charIndex, chatIndex, chat, character, seq) {
     lore: character?.lore,
     get table() { return memo('table', () => readTable(chat)); },
     get survey() { return memo('survey', () => surveyBattles(chat, this.table)); },
+    checkedDisplayFolds(ctx) {
+      const ours = otherBotChat(chat);
+      if (!displayChecks || displayChecks.ctx !== ctx || displayChecks.settings !== settings || displayChecks.ours !== ours) {
+        displayChecks = { ctx, settings, ours, folds: new WeakMap() };
+      }
+      return displayChecks.folds;
+    },
     get lastBattleKey() { return this.survey.lastBattleKey; },
     get save() { return memo('save', () => readSave(chat)); },
     get last() { return memo('last', () => readLast(chat)); },
@@ -291,6 +298,7 @@ function gateAt(where) {
 }
 async function judgeChat(where, key) {
   if (key !== gate.key) {
+    zones.clearHtml();
     gate.key = key; gate.where = where;
     const read = await gateBot(where), current = gate.key === key;
     if (current && !read) gate.key = undefined; // the card could not be read: asked again next time
@@ -310,6 +318,15 @@ const chatAt = async (charIndex, chatIndex) => {
   return chat && acts.putBack(chat);
 };
 
+async function repairSlotChat({ charIndex, chatIndex, chat }) {
+  if (!chat.id && chat.pkbSlotChatId) {
+    const character = await risuai.getCharacterFromIndex(charIndex).catch(() => null);
+    const scope = separateSlotChat(chat, character?.chats, chatIndex);
+    if (scope !== 'unique') return scope === 'split'; // persist only the new identity
+  }
+  return restoreAnchor(risuai.pluginStorage, chat);
+}
+
 /** Reads the chat open now afresh. fresh: the bot name too (characterAt) */
 function readPass(at = null, { fresh = false } = {}) {
   const seq = ++readSeq;
@@ -320,9 +337,16 @@ function readPass(at = null, { fresh = false } = {}) {
     const chat = await chatAt(where.charIndex, where.chatIndex);
     if (!chat) return null;
     const pass = makePass(where.charIndex, where.chatIndex, chat, await characterAt(where.charIndex, chat, { fresh }), seq);
-    if (isOn(pass) && await restoreAnchor(risuai.pluginStorage, chat)) {
+    if (isOn(pass) && await repairSlotChat(pass)) {
       pass.slotRepair = true;
       watchSoon();
+    }
+
+    if (settingsStatus === 'none') {
+      settings = { ...settings, sendFormat: initialSendFormat(chat) };
+      settingsStatus = 'ok';
+      try { await saveSettingsInOrder(settings); }
+      catch (error) { console.warn('[poke-battle] 보내기 기본값 저장 실패', error); }
     }
     observe(pass.id, chat);
     if (isOn(pass)) seeProgressWrite(pass);
@@ -483,11 +507,11 @@ function battleIn(where) {
   return battlePhase(survey, save?.attempt ?? null, shownIn(where.id, where.seq));
 }
 
-function faces(spec, key, chat) {
-  const options = pictureOptions(key, chat);
+function faces(spec, key, chat, gen) {
+  const options = { ...pictureOptions(key, chat), gen };
   return { ...trainerFace(opponentPictureWithGender(spec, options)),
     ...(spec?.foePartner ? { foePartner: trainerFace(foePartnerPicture(spec, options)) } : {}),
-    ...(spec?.partner ? { partner: trainerFace(partnerPicture(spec)) } : {}),
+    ...(spec?.partner ? { partner: trainerFace(partnerPicture(spec, options)) } : {}),
     speciesUrl: species => SPRITE(spriteIdOf(sim.Dex.species.get(species))) };
 }
 const trainerFace = ({ sprite, face, sheet, silhouette, gender }) => ({ trainerUrl: face ? colorFace(sprite, face) : undefined,
@@ -548,12 +572,12 @@ function progressBalls(progress, origin) {
   return { mine: ballsOf(teamOf(result, 'p1')), theirs: foes[0], ...(foes[1] ? { foePartner: foes[1] } : {}) };
 }
 
-function openedKind(pass, key, spec) {
+function openedBattle(pass, key) {
   const stage = active?.key === key && pass?.id === idOf(active.origin) ? active.origin.stage : startSpec(pass?.save ?? null, key);
-  if (stage) return battleShape(stage).kind;
+  if (stage) return { stage, formatid: stage.formatid };
   let formatid = null;
   try { formatid = pass?.chat && !pass.unreadable ? battleRuleNow(pass.chat, settings).format : null; } catch { /* the rule's default */ }
-  return blockShape(spec, { formatid });
+  return { stage, formatid };
 }
 
 function cardView(pass, key, body) {
@@ -569,7 +593,8 @@ function cardView(pass, key, body) {
 
   const zoneRaid = !!pass && !!zoneBattlesOf(pass).get(key)?.raid, raidOff = !zoneRaid && !!spec?.raid && !raidsOpenIn(pass?.chat, info?.index ?? null, spec.raidKind);
 
-  const kind = spec?.double && !zoneRaid && (!spec.raid || raidOff) ? openedKind(pass, key, spec) : null;
+  const { stage, formatid } = openedBattle(pass, key);
+  const kind = spec?.double && !zoneRaid && (!spec.raid || raidOff) ? (stage ? battleShape(stage).kind : blockShape(spec, { formatid })) : null;
   const shown = spec && asOpened({ ...spec, place: battleScene(spec, info ? sceneIn(pass.chat, info.index) : null).place,
     ...(zoneRaid ? { raid: true } : {}), ...(raidOff ? { raid: undefined } : {}) }, kind);
 
@@ -577,7 +602,7 @@ function cardView(pass, key, body) {
     warnings: spec ? errors : [], latest: pass?.lastBattleKey === key, status, result: cardResult(info),
 
     leave: status === 'locked' && battle.phase === 'parked' && !chatValuesOf(pass?.chat).iron && !zoneBattlesOf(pass).has(battle.key),
-    progress: status === 'progress' ? (battle.phase === 'parked' ? save?.attempt?.balls ?? undefined : active.progress) : undefined, faces: faces(spec, key, pass?.chat ?? null), iron: chatValuesOf(pass?.chat).iron,
+    progress: status === 'progress' ? (battle.phase === 'parked' ? save?.attempt?.balls ?? undefined : active.progress) : undefined, faces: faces(spec, key, pass?.chat ?? null, formatGenOf(formatid)), iron: chatValuesOf(pass?.chat).iron,
 
     sent: status === 'done' && !!pass && sentAll(pass.chat, key, info?.result?.turns ?? 0, save),
 
@@ -607,22 +632,23 @@ async function onDisplay(text) {
   const shown = takenOut(pass, marked);
 
   const at = pass.at(text), reading = pass.readAt(at);
+  const id = messageId(pass.chat.message?.[at], at);
   const found = findBlocks(shown, reading), tags = findTags(shown), marks = findMarks(shown), stories = findOocs(shown);
-  const blocks = [...battlesInText(shown, messageId(pass.chat.message?.[at], at), reading), ...found.filter(b => b.kind !== 'battle' && b.kind !== 'shop' && b.kind !== 'zone')];
+  const blocks = [...battlesFromBlocks(found, id), ...found.filter(b => b.kind !== 'battle' && b.kind !== 'shop' && b.kind !== 'zone')];
   changed();
   checkEnded(pass);
 
   const lang = currentLang(pass.chat);
   const chip = stories.length ? renderStoryChip(stories.map(s => ({ ...s.info, vs: chipOpponent(pass, s.info, lang) })), lang) : '';
 
-  const cuts = blockCuts(shown, reading), cutAt = new Map(cuts.filter(c => c.block).map(c => [c.block.start, c]));
+  const cuts = blockCutsFromBlocks(shown, found, reading), cutAt = new Map(cuts.filter(c => c.block).map(c => [c.block.start, c]));
   const cut = piece => ({ ...piece, start: cutAt.get(piece.start)?.start ?? piece.start, end: cutAt.get(piece.start)?.end ?? piece.end });
   const pieces = [...blocks.map(b => cut({ ...b, what: 'block' })), ...tags.map(t => ({ ...t, what: 'tag' })), ...marks.map(m => ({ ...m, what: 'mark' })),
 
     ...stories.map((s, i) => ({ ...s, what: 'story', html: i ? '' : chip, end: s.end + /^\s*/.exec(shown.slice(s.end))[0].length })),
-    ...shopsInText(shown, messageId(pass.chat.message?.[at], at), reading).map(s => cut({ ...s, what: 'shop' })),
+    ...shopsFromBlocks(found, id).map(s => cut({ ...s, what: 'shop' })),
 
-    ...zonesInText(shown, messageId(pass.chat.message?.[at], at), reading).map((z, n, all) => cut({ ...z, what: n === all.length - 1 ? 'zone' : 'block' })),
+    ...zonesFromBlocks(found, id).map((z, n, all) => cut({ ...z, what: n === all.length - 1 ? 'zone' : 'block' })),
     ...cuts.filter(c => !c.block).map(c => ({ ...c, what: 'loose' }))]
     .sort((a, b) => b.start - a.start);
   let out = shown, drew = false;
@@ -650,9 +676,13 @@ async function onDisplay(text) {
   }
   const log = await diaryHtml(text, pass, at);
 
-  const choices = await victoryChoices({ chat: pass.chat, index: at, survey: pass.survey, myGender: settlementGender });
+  const choices = await settlementAt(pass, at);
   return withSheet(out.replace(/\s+$/, '') + log + choices, drew || !!log);
 }
+
+const settlementAt = (pass, index) => victoryChoices({
+  chat: pass.chat, index, survey: pass.survey, place: settings.settlementPlace, myGender: settlementGender,
+});
 
 async function plainDisplay(text, where) {
   const last = await sharedPass(undefined, where);
@@ -664,7 +694,8 @@ async function plainDisplay(text, where) {
   const events = await passingAt(pass, at); // eggs hatching, a new egg
   const html = renderDiary({ events, forge: forgeSlot(pass, at, text) }, lang, screenNames(lang));
   const shown = takenOut(pass, text);
-  return html ? withSheet(shown.replace(/\s+$/, '') + html) : shown !== text ? shown : undefined;
+  const choices = settings.settlementPlace === 'next' ? await settlementAt(pass, at) : '';
+  return html || choices ? withSheet(shown.replace(/\s+$/, '') + html + choices, !!html) : shown !== text ? shown : undefined;
 }
 
 const withSheet = (out, drew = true) => (sheetReady || !drew ? out : `${out.replace(/\s+$/, '')}\n\n<style>${storyCss({ scope: '' })}</style>\n\n`);
@@ -694,13 +725,26 @@ function followedCard(pass, key, blocksHere) {
   return view.status === 'progress' ? renderBattleCard(view, view.lang) : '';
 }
 
-const passingAt = async (pass, at) => (Number.isInteger(at) && at >= 0 && pass?.chat ? acts.passingIn(pass.chat, await storyCtx(), at) : []);
+async function passingAt(pass, at, before) {
+  if (!Number.isInteger(at) || at < 0 || !pass?.chat) return [];
+  const ctx = await storyCtx();
+  if (pass.chat.message?.[at]?.role !== 'char') return [];
+  return acts.passingIn(pass.chat, ctx, at, { get survey() { return pass.survey; }, before, checkedFolds: c => pass.checkedDisplayFolds(c) });
+}
 
 async function diaryHtml(text, pass, at) {
   try {
     const own = acts.actsIn(text, pass?.table);
     const lang = currentLang(pass?.chat);
-    const changes = hasBlocks(text) ? acts.changesIn(text, pass?.chat, await storyCtx(), lang) : null;
+    let prior;
+    const before = (ctx, index) => {
+      const ours = otherBotChat(pass.chat);
+      if (prior?.index === index && prior.ctx === ctx && prior.settings === settings && prior.ours === ours) return prior.value;
+      const value = computeState(pass.chat, ctx, { uptoIndex: index - 1, open: true, get survey() { return pass.survey; }, checkedFolds: pass.checkedDisplayFolds(ctx) });
+      prior = { index, ctx, settings, ours, value };
+      return value;
+    };
+    const changes = hasBlocks(text) ? acts.changesIn(text, pass?.chat, await storyCtx(), lang, { get survey() { return pass?.survey; }, before, checkedFolds: c => pass?.checkedDisplayFolds(c) }) : null;
 
     const onZone = meta => { const z = pass && zoneBattlesOf(pass).get(meta.blockKey); return !!z && z.index === at && !z.raid; };
     const counts = t => { const meta = pass?.table?.meta?.[t.key]; return !meta?.blockKey || (pass.survey.battles.get(meta.blockKey)?.committed !== 'discarded' && !onZone(meta)); };
@@ -712,8 +756,9 @@ async function diaryHtml(text, pass, at) {
       const { turns, errors } = readActAt(pass?.chat, at, block.body);
       return commandLines(turns, rows.get(block.key)?.turns ?? null, lang, names, answersCommands(pass?.chat, at) ? [] : errors); // a reply's blocks are not commands
     });
-    const passing = await passingAt(pass, at); // eggs hatching, a new egg
-    const log = { events: [...results, ...passing, ...(changes?.events ?? []), ...commands.flatMap(c => c.plain.map(line => ({ kind: 'line', text: line }))), ...(own?.events ?? [])],
+    const passing = await passingAt(pass, at, before); // eggs hatching, a new egg
+    const spent = text.includes('<pkb-story') ? acts.battleSpending(pass.chat, pass.table, text, pass.survey) : [];
+    const log = { events: [...results, ...spent, ...passing, ...(changes?.events ?? []), ...commands.flatMap(c => c.plain.map(line => ({ kind: 'line', text: line }))), ...(own?.events ?? [])],
       errors: [...(changes?.errors ?? []), ...commands.flatMap(c => c.errors), ...(own?.errors ?? [])] };
     return renderDiary({ ...log, forge: forgeSlot(pass, at, text) }, lang, names);
   } catch (error) {
@@ -897,7 +942,7 @@ const handsBack = chat => importTurn(chat).moved && !unreadableChat(chat) && !is
 async function land(found, inLine) {
   const verify = async () => {
     try { await recheck(found); }
-    catch (error) { if (!found.recheck && error === STALE) throw failed('writeBlocked'); throw error; }
+    catch (error) { if (!found.retryStale && error === STALE) throw failed('writeBlocked'); throw error; }
   };
   let pending;
   const storage = risuai.pluginStorage;
@@ -908,7 +953,8 @@ async function land(found, inLine) {
   }
   try {
     await hostWrite(async () => {
-      if (found.recheck || found.progress || found.slotWrite || found.slotRepair) await verify();
+      // The retry limit must not skip verification of the final write.
+      if (found.base || found.progress || found.slotWrite || found.slotRepair) await verify();
       await risuai.setChatToIndex(found.charIndex, found.chatIndex, found.chat);
     });
   } catch (error) {
@@ -919,7 +965,12 @@ async function land(found, inLine) {
     }
     throw error;
   }
-  if (pending && (found.slotWrite === 'load' || found.slotWrite === 'repair')) {
+  if (found.canceledImport) await cancelAnchor(storage, found.chat, found.canceledImport);
+  const id = idOf(found.target);
+  const slotReadback = found.slotWrite === 'load' || found.slotWrite === 'repair';
+  // An uncertain slot readback must not retire a timestamp still in use.
+  let saved = slotReadback ? null : found.chat;
+  if (pending && slotReadback) {
     const actual = await chatAt(found.charIndex, found.chatIndex).catch(() => null);
 
     let verified = null;
@@ -928,11 +979,13 @@ async function land(found, inLine) {
       catch (error) { console.warn('[poke-battle] 저장 슬롯 복구 목록을 저장하지 못함', error); }
     }
 
-    if (found.slotWrite === 'load') slotLanding.set(idOf(found.target), verified !== false);
+    if (found.slotWrite === 'load') slotLanding.set(id, verified !== false);
+    if (verified === true) saved = actual;
   }
   if (found.progress) noteProgress(found);
   acts.notePlaced(found.chat);
-  observe(idOf(found.target), found.chat, { ours: true });
+  if (saved) acts.noteSentTimes(found.chat, id, saved);
+  observe(id, found.chat, { ours: true });
   varsAt = inLine;
   lastPass = Promise.resolve(makePass(found.charIndex, found.chatIndex, found.chat, found.character, ++readSeq));
   changed();
@@ -1032,7 +1085,7 @@ async function headWrite(target, work, wait, hold = null, sending = false, press
       if (found && quietIn(idOf(found.target), { sending })) return AGAIN;
       drawing = hold && found && !urgentQueued.has(hold.key) ? drawHold(idOf(found.target), found.chat, hold.since) : 0;
       if (drawing) return DRAWING;
-      if (target && found) Object.assign(found, { base: found.base ?? chatPrint(found.chat), recheck: stale < RECHECKS, mergeLore: stale >= RECHECKS - 1 });
+      if (target && found) Object.assign(found, { base: found.base ?? chatPrint(found.chat), retryStale: stale < WRITE_RETRIES, mergeLore: stale >= WRITE_RETRIES - 1 });
       wait.end();
       try {
         return await work(found);
@@ -1047,12 +1100,13 @@ async function headWrite(target, work, wait, hold = null, sending = false, press
   }
 }
 
-const RECHECKS = 3;
+const WRITE_RETRIES = 3;
 const STALE = Symbol('stale');
 
 const chatMessages = chat => chat?.message ?? [];
 const printMessage = m => [m?.chatId ?? null, String(m?.data ?? ''), m?.role, m?.time, !!m?.disabled, !!m?.isComment, JSON.stringify(m?.pkbSlotLoad)];
-const chatPrint = chat => ({ start: JSON.stringify(chat.pkbSlotLoad), messages: chatMessages(chat).map(printMessage),
+const slotStart = chat => JSON.stringify([chat.pkbSlotLoad, chat.pkbSlotChatId, chat.pkbSlotSource]);
+const chatPrint = chat => ({ start: slotStart(chat), messages: chatMessages(chat).map(printMessage),
   lore: JSON.stringify(chat?.localLore ?? null), vars: JSON.stringify(chat?.scriptstate ?? null) });
 const sameMessage = (before, after) => !!after && before.every((value, index) => value === after[index]);
 function matchesMessages(before, chat) {
@@ -1066,7 +1120,7 @@ async function recheck(found) {
   const same = !!now && (now.id ?? null) === found.target.chatId;
   if (same) {
     const base = found.base;
-    if (base.start === JSON.stringify(now.pkbSlotLoad) && base.vars === JSON.stringify(now.scriptstate ?? null) && matchesMessages(base.messages, now)) {
+    if (base.start === slotStart(now) && base.vars === JSON.stringify(now.scriptstate ?? null) && matchesMessages(base.messages, now)) {
       const lore = now.localLore ?? [];
       if (base.lore === JSON.stringify(now.localLore ?? null)) return;
       if (found.mergeLore && JSON.stringify((JSON.parse(base.lore) ?? []).filter(isBattleLore)) === JSON.stringify(lore.filter(isBattleLore))) {
@@ -1132,16 +1186,16 @@ async function compatAt(charIndex, chaId, on) {
     } catch (error) {
       console.warn('[poke-battle] 봇 카드 로어북을 고치지 못함', error);
       if (strengthBots.delete(chaId)) changed(); // not written: the bot's own part is still in
-      compatStatus.set(chaId, failureText(WHAT.compat, typeof risuai.setCharacterToIndex === 'function' ? error : 'writeBlocked', await openLang()));
+      compatStatus.set(chaId, { failed: failureText(WHAT.compat, typeof risuai.setCharacterToIndex === 'function' ? error : 'writeBlocked', await openLang()) });
       return false;
     }
   }
 
   const lang = await openLang();
   const missing = result.missing.length ? `\n${say(lang, 'notice.compatMissing', { names: result.missing.join(', ') })}` : '';
-  compatStatus.set(chaId, on
-    ? `${say(lang, result.changed ? 'notice.compatWrapped' : 'notice.compatOn', { n: result.found.length })}${missing}`
-    : say(lang, 'notice.compatOff'));
+
+  console.info('[poke-battle]', on ? `${say(lang, result.changed ? 'notice.compatWrapped' : 'notice.compatOn', { n: result.found.length })}${missing}` : say(lang, 'notice.compatOff'));
+  compatStatus.set(chaId, { on });
   return true;
 }
 
@@ -1186,9 +1240,9 @@ async function locate(target) {
     const character = await characterAt(charIndex, chat);
     if (!character || character.chaId !== target.chaId) return null;
     const found = { charIndex, chatIndex, chat, character, bot: character.name, target: targetOf(charIndex, chatIndex, chat, character) };
-    if (isOn(found) && slotAnchor(chat)) {
+    if (isOn(found) && (slotAnchor(chat) || !chat.id && chat.pkbSlotChatId)) {
       found.base = chatPrint(chat);
-      found.slotRepair = await restoreAnchor(risuai.pluginStorage, chat);
+      found.slotRepair = await repairSlotChat(found);
     }
     observe(idOf(found.target), chat);
     return found;
@@ -1340,9 +1394,6 @@ let uiSound = () => {};
 const shops = createShopCards({ sim, doc: () => doc, lang: chat => currentLang(chat), compat: pass => compatBots.has(pass.target?.chaId), actionPass,
   foeGimmicks: () => settings.foeGimmicks, settings: () => settings, pictures: () => pictures,
   queue: (action, target) => queueAction(action, target), bindButtons, sound: name => uiSound(name) });
-
-let outsideScreens = null;
-export function useScreens(screens) { outsideScreens = screens; }
 const zones = createZoneCards({ sim, doc: () => doc, lang: chat => currentLang(chat), actionPass, pictures: () => pictures, bindButtons, sound: name => uiSound(name),
   settings: () => settings,
   explore: (target, key, options) => zoneTry(target, key, options),
@@ -1366,8 +1417,12 @@ function picturesCame() {
     picturesSoon = null;
     try {
       const open = await ourChatNow();
+      const selected = gate.where;
       const pass = open.ours ? await sharedPass(undefined, open.where) : null;
-      if (pass && isOn(pass)) { await shops.refresh(pass); await zones.refresh(pass); }
+      if (pass && isOn(pass)) {
+        await shops.refresh(pass);
+        if (gate.key === open.key && gate.where === selected) await zones.refresh(pass);
+      }
     } catch (error) { console.warn('[poke-battle] 상점·구역 카드 그림을 다시 그리지 못함', error); }
   }, DOM_QUIET_MS);
 }
@@ -1752,7 +1807,7 @@ async function prepareBattle(press, mode, retryOf, owner, leave = false) {
     const fought = blockRaid ? raidBlockBattle(battle, blockRaid, { dex: sim.Dex, learnset: id => levelUpMoves(ctx, id) }) : battle;
 
     const then = foldCtxAt(game.chat, ctx)(gameAt), mine = rowsApart(rule.value, then) ? own.myGimmicks : null;
-    spec = start ? restartSpec(start, freshSeed()) : toEngineSpec(state, fought, { ...chatNowCtx(game.chat, ctx), ...ruleValues(then), playerName, lang: currentLang(pass.chat) },
+    spec = start ? restartSpec(start, freshSeed()) : toEngineSpec(state, fought, costumeContext({ ...chatNowCtx(game.chat, ctx), ...ruleValues(then), playerName, lang: currentLang(pass.chat) }),
       { seed: freshSeed(), formatid: rule.format, battleStyle: then.chatRows?.battleStyle, expShare: own.expShare, eraGimmicks: own.eraGimmicks, expRate: own.expRate, effectItems: own.effectItems, foeGimmicks: own.foeGimmicks,
         myGimmicks: mine, myHeldGimmicks: own.myHeldGimmicks !== false, picture: pictureOptions(key, pass.chat), player: playerOptions(persona.look),
         status: sceneIn(game.chat, gameAt, blockScene('battle', opened.body, reading)), // this block's scene fields come first
@@ -1820,20 +1875,25 @@ async function prepareBattle(press, mode, retryOf, owner, leave = false) {
       onRetry: () => retryFromEnd(origin, press),
       onForfeit: progress => saveForfeit(origin, progress),
       ...(origin.den ? { raidCatch: raidCatchFor(origin) } : {}),
+      currentBag: () => currentBag(origin),
       nextStage: ended => nextStage(origin, ended),
       onStage: next => { origin.stage = next; } },
   });
   return { app, origin, markOpen, markChange };
 }
 
+async function currentBag(origin) {
+  const pass = await actionPass();
+  return pass ? encounterBase(copyChat(pass.chat), origin.key, await storyCtx()).state.bag : null;
+}
+
 function raidCatchFor(origin) {
   return {
     async balls() {
-      const pass = await actionPass();
-      if (!pass) return [];
-      const { state } = acts.pendingState(pass.chat, await storyCtx());
+      const bag = await currentBag(origin);
+      if (!bag) return [];
       const names = namesFor(origin.lang, sim);
-      return denBalls(state.bag, isBall).map(([id, n]) => ({ id, n, name: names.item(id) }));
+      return denBalls(bag, isBall).map(([id, n]) => ({ id, n, name: names.item(id) }));
     },
     pick(result, ball) {
       const boss = sim.Dex.species.get(result?.raid?.catch?.species ?? '');
@@ -2047,7 +2107,7 @@ function resultChange(chat, origin, { outcome, result, apply }, ctx) {
   const wallet = battleWallet(chat, blockAt, { battle: { ...origin.battle, raid: !!raid }, outcome, stages, results: [...battlesBefore(origin.stage).map(b => b.result), result],
     state: after, settings });
   if (wallet?.delta) after.money = Math.max(0, after.money + wallet.delta);
-  const line = resultLine({ outcome, battle: origin.battle, kind: battleKind(apply), caught, evolutions, stages, prize, raid, money: wallet?.field ?? null, ...naming(battleLang(origin, chat)) });
+  const line = resultLine({ outcome, battle: origin.battle, result: apply, caught, evolutions, stages, prize, raid, money: wallet?.field ?? null, ...naming(battleLang(origin, chat)) });
 
   const anchor = blockAnchorIn(chat, origin.key, rulesAt(chat));
   const place = resultPlace(chat, placeResult(chat, { blockKey: origin.key, line, tag }));
@@ -2062,6 +2122,8 @@ function resultChange(chat, origin, { outcome, result, apply }, ctx) {
     ...(imported.length ? { imports: imported } : {}),
     ...(raid ? { raid: { ...(raid.kind ? { kind: raid.kind } : {}), stars: raid.stars, rewards: result.raidRewards ?? [] } } : {}),
     ...(added.length ? { held: added.map(action => action.id) } : {}) } };
+  const spent = partFor(readSave(chat), origin.key, 'attempt')?.sends.filter(s => s.spent?.length).map(({ mark, spent }) => ({ mark, spent }));
+  if (spent?.length) table.meta[tag].spent = spent;
   writeTable(chat, table);
 
   writeLast(chat, { blockKey: origin.key, ...anchor, tag, outcome, battle: origin.battle, line, place,
@@ -2092,7 +2154,7 @@ const loreRuleNow = (chat, x = null) => {
   const game = gameHistory(chat).chat;
   const rule = battleRuleNow(game, settings), now = chatNowCtx(game, settings), values = chatValuesOf(chat);
 
-  return { ...loreRuleOf(rule.value, rule.gen, now.myGimmicks ?? null, !!now.heldGimmick011), written: !!now.writtenGimmick012, writtenAll: !!now.writtenAll013, heldMine: values.myHeldGimmicks !== false, lang: currentLang(chat), tools: values.effectItems, ...strengthNow(values, x), game: inGame(game),
+  return { ...loreRuleOf(rule.value, rule.gen, now.myGimmicks ?? null, !!now.heldGimmick011), battleRank014: !!now.battleRank014, written: !!now.writtenGimmick012, writtenAll: !!now.writtenAll013, heldMine: values.myHeldGimmicks !== false, lang: currentLang(chat), tools: values.effectItems, firstPerson: values.firstPerson, ...strengthNow(values, x), game: inGame(game),
     ...(now.badgeField011 && ranksForBot(chat) ? { ranks: true } : {}) };
 };
 
@@ -2201,7 +2263,7 @@ function denFor(state, where) {
   try {
     return denNow(where.chat, { state, actions: acts.zoneActions(where.chat, { survey: where.survey }), raids: at => raidsOpenIn(where.chat, at), dex: sim.Dex, ctx: ctxNow,
 
-      ...(TERA_CRYSTAL_LINE_ON ? { teraZones: at => raidsOpenIn(where.chat, at, 'tera') } : {}),
+      teraZones: at => raidsOpenIn(where.chat, at, 'tera'),
       survey: where.survey ?? null });
   } catch (error) {
     console.warn('[poke-battle] den line skipped', error);
@@ -2214,12 +2276,14 @@ const bagMoneyFor = (state, chat) => (otherBotChat(chat) && ownMoneyShown(state)
 
 const raidGuideFor = (chat, den) => {
   if (gameBattlesOff(chat)) return false;
-  const { titanBattles013, wildTera013 } = varsNowCtx(chat);
-  return { max: !den && raidsOpenIn(chat), tera: !den && raidsOpenIn(chat, null, 'tera'), titanBattles013, wildTera013 };
+  const { titanBattles013, wildTera013, teraLegends014 } = varsNowCtx(chat);
+
+  return { max: !den && raidsOpenIn(chat), tera: !den && raidsOpenIn(chat, null, 'tera'), titanBattles013, wildTera013,
+    teraLegends014: !!teraLegends014 && legendsHere(latestScene(chat)?.region ?? null) };
 };
 const varsOf = (state, where) => {
   const battle = battleForVars(where), den = denFor(state, where);
-  return varTexts(state, { sim, battle, ...naming(currentLang(where.chat)), effectItems: bagTools(battle, where.chat), badges: badgesFor(where.chat),
+  return varTexts(state, { sim: costumeSim(sim, varsNowCtx(where.chat).costumePikachu014), battle, ...naming(currentLang(where.chat)), effectItems: bagTools(battle, where.chat), badges: badgesFor(where.chat),
     keyItems: keyItemsFor(where.chat, state), den, raids: raidGuideFor(where.chat, den), abilities: abilitiesNow(where.chat), money: bagMoneyFor(state, where.chat) });
 };
 
@@ -2480,6 +2544,7 @@ function playedAt(snapshot, ctx) {
     const before = battlesBefore(snapshot.spec), spec = snapshot.spec;
 
     return { ...battleRecord(spec, result), ...(before.length ? { before } : {}),
+      ...(spec?.costumePikachu014 ? { costumePikachu014: true } : {}),
       formGen: Number.isInteger(spec?.formGen) ? spec.formGen : null, ...(spec?.battleRule != null ? { battleRule: spec.battleRule } : {}),
       ...(spec && Object.hasOwn(spec, 'abilityEra') ? { abilityEra: spec.abilityEra } : {}) };
   } catch (error) {
@@ -2567,10 +2632,21 @@ function sendPiece(chat, target, what) {
       send: { upto: Math.max(point.upto, 0), logFrom: logEnd, logEnd, screenEnd: point.screenEnd, ended: false, snapshot: at.snapshot ?? null, stage: source.stage } };
   }
   const built = buildOoc(settings.sendFormat, { ...source, key }, range,
-    { screenFrom: range.first ? 0 : point.screenEnd, screenTo: at.screenEnd, ...naming(battleLang(target, chat)), guide: settings.oocTrial });
+    { ...naming(battleLang(target, chat)),
+      guide: settings.oocTrial, firstPerson: chatValuesOf(chat).firstPerson });
   const text = notes.length ? built.text.replace(/\)$/, `\n${notes.join('\n')})`) : built.text;
   const upto = at.ended ? at.endTurn ?? 0 : built.info.turns?.[1] ?? Math.max(point.upto, 0);
-  return { text, info: built.info, send: { upto, logFrom: range.from, logEnd: range.to, screenEnd: at.screenEnd, ended: at.ended, snapshot: at.snapshot ?? null, stage: source.stage } };
+  return { text, info: built.info, send: { upto, spent: battleSpent(settings.sendFormat, range.read), logFrom: range.from, logEnd: range.to, screenEnd: at.screenEnd, ended: at.ended, snapshot: at.snapshot ?? null, stage: source.stage } };
+}
+
+function recordSend(chat, key, send) {
+  addSend(chat, key, send);
+  if (!send.ended || !send.spent?.length) return;
+  const table = readTable(chat), last = readLast(chat);
+  const meta = last?.blockKey === key && table.meta[last.tag];
+  if (!meta) return;
+  (meta.spent ??= []).push({ mark: send.mark, spent: send.spent });
+  writeTable(chat, table);
 }
 
 async function sendOnce(target, what, { onWait, acts: told = [] } = {}) {
@@ -2595,7 +2671,7 @@ async function sendOnce(target, what, { onWait, acts: told = [] } = {}) {
     const placed = insertOoc(chat, { text: piece.text, info: piece.info, tail: tag ? acts.tagText(tag) : '' });
     mark = placed.mark;
 
-    addSend(chat, target.key, { chatId: placed.chatId, mark, ...piece.send });
+    recordSend(chat, target.key, { chatId: placed.chatId, mark, ...piece.send });
     tellPlans(chat, target.key, told, mark);
 
     if (!piece.send.ended && battleIn({ id: idOf(found.target), chat }).key === target.key) setFollow(chat, target.key);
@@ -3244,7 +3320,7 @@ async function onInput(text) {
       const from = planned ?? (origin && { target: origin, what: liveWhat(origin), acts: [] });
       const piece = from?.what && sendPiece(chat, from.target, from.what);
       const ooc = piece && markOoc(piece.text, piece.info);
-      if (ooc) addSend(chat, from.target.key, { mark: ooc.mark, ...piece.send });
+      if (ooc) recordSend(chat, from.target.key, { mark: ooc.mark, ...piece.send });
 
       const block = aux && ooc && addPlan(chat, from.target.key, (({ block: _, ...row }) => row)(aux.row)) ? aux.text : null;
       if (ooc) tellPlans(chat, from.target.key, from.acts, ooc.mark);
@@ -3272,7 +3348,7 @@ async function onPrompt(text) {
   const plain = !/<\s*pkb/i.test(text) && !(pass.moved && dropTaken(text) !== text);
   const naming = where => ({ names: dexName, lang: currentLang(where.chat), commands: commandsOn(settings) });
   const prompt = (where, latest, { pieces = null, hold = false } = {}) => acts.promptText(text, where.chat, where.table, { ...naming(where),
-    guide: settings.oocTrial ? withGuide : null, moved: where.moved, latest, pieces, hold });
+    guide: settings.oocTrial ? (ooc, info) => withGuide(ooc, info, settings.oocTrial) : null, moved: where.moved, latest, pieces, hold });
 
   const only = async where => acts.latestTagIn(where.chat, text, where.table) || (acts.isLatestOnly(where.chat, text) && !(await isGreeting(where, text)));
   const latestFresh = async ({ anyway = false } = {}) => {
@@ -3474,7 +3550,8 @@ export async function openSettings() {
       if (persona) picture = await loadPicture(risuai.pluginStorage, persona);
       packs = await voicePacks.list(); // read from this device's store (failures read as none - voice-pack-store.js)
       pass = await readPass();
-      if (pass) bot = { name: (await characterAt(pass.charIndex, pass.chat, { fresh: true }))?.name ?? '', compat: compatStatus.get(pass.target?.chaId) ?? '' };
+      if (pass) bot = { name: (await characterAt(pass.charIndex, pass.chat, { fresh: true }))?.name ?? '', compat: compatStatus.get(pass.target?.chaId)?.failed ?? '', compatOn: !!compatStatus.get(pass.target?.chaId)?.on,
+        settlement: hasSettlement(pass.chat) };
       if (pass) imports = importsOf(pass.chat);
       if (pass) chatBattles = battlesOffOf(pass.chat);
       if (pass) chatGame = gameWorldIn(pass);
@@ -3569,7 +3646,7 @@ async function importStart(target) {
   importLock(found);
   const ctx = await storyCtx();
   const { state, holds } = acts.pendingState(found.chat, ctx);
-  return { found, ctx, state, holds };
+  return { found, ctx: { ...ctx, sim: costumeSim(sim, varsNowCtx(found.chat).costumePikachu014) }, state, holds };
 }
 
 const draftGen = chat => battleRuleNow(chat, settings).gen;
@@ -3623,7 +3700,7 @@ export async function debugBadges(badges, target) {
 async function writeImportRecord(target, write) {
   const wrote = await writeChat(target, (chat, found) => {
     importLock(found, chat);
-    return write(chat);
+    return write(chat, found);
   }, { vars: true, missing: true });
   if (wrote === HELD) throw failed('writeBlocked');
   return wrote;
@@ -3639,8 +3716,9 @@ async function applyImportTo(target, draft, ctx, holds = []) {
 
 async function cancelImportIn(target, id) {
   let after = null;
-  await writeImportRecord(target, chat => {
+  await writeImportRecord(target, (chat, found) => {
     const done = cancelImport(chat, id);
+    if (done) found.canceledImport = id;
     after = importsOf(chat);
     return done && after;
   });
@@ -3870,7 +3948,11 @@ async function watchNow() {
   try {
     settle();
     const open = await ourChatNow();
-    if (!open.ours) { await fitActive(); await offChat(open); return; }
+    const selected = gate.where;
+    if (!open.ours) {
+      if (gate.key === open.key && gate.where === selected) zones.clearHtml();
+      await fitActive(); await offChat(open); return;
+    }
     const reading = readPass(open.where); // the screen changed - read again (this turn's panel shares this read)
     gate.told = `${open.key}:on`;
     changed();
@@ -3883,7 +3965,10 @@ async function watchNow() {
 
     const held = watchHold(pass);
     if (held) watchLater(held);
-    if (!isOn(pass)) return held ? undefined : await catchUp(pass); // a chat of a bot that is off: our derived things are taken out, nothing else
+    if (!isOn(pass)) {
+      if (gate.key === open.key && gate.where === selected) zones.clearHtml();
+      return held ? undefined : await catchUp(pass); // a chat of a bot that is off: our derived things are taken out, nothing else
+    }
     seeReply(pass);
     await bindButtons();
     await checkActive(pass);
@@ -3894,7 +3979,7 @@ async function watchNow() {
     await refreshDrawn(pass);
     await refreshForge(pass);
     await shops.refresh(pass);
-    await zones.refresh(pass);
+    if (gate.key === open.key && gate.where === selected) await zones.refresh(pass);
   } catch (error) { console.error(error); }
   finally {
     watching = false;

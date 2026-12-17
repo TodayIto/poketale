@@ -52,6 +52,7 @@ function partnerParty(battle, names) {
     ...monView(battle, names, pokemon.ident, pokemon.details, pokemon.condition, side.pokemon[i]?.maxhp),
     active: !!pokemon.active, fainted: / fnt$/.test(pokemon.condition) }));
   if (!raid) return { name: side.name, party: party(all) };
+  if (battle.storyWildTera?.terapagos && !side.active[1]?.hp) return null;
   const pages = [...new Set(owners.filter(Boolean))]
     .map(name => ({ name, party: party(all.filter(({ i }) => side.pokemon[i]?.m?.partner === name)) })).filter(page => page.party.length);
   return pages.length ? pages : null;

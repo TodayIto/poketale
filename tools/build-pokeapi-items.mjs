@@ -27,6 +27,7 @@ export function candidates(ids) {
   const byId = new Map([...identifier.values()].map(name => [toID(name), name]));
   const names = json('data/names/items.json');
   return new Map(ids.map(id => {
+    if (id === 'costumeset') return [id, ['makeup-bag']];
     const found = [...new Set([byId.get(id), ...(english.get(id) ?? []), ...(english.get(toID(names[id]?.en)) ?? [])].filter(Boolean))];
 
     return [id, [...new Set(found.flatMap(name => (name.endsWith('--held') ? [`${name.slice(0, -6)}--bag`, name] : [name, `${name}--bag`])))]];

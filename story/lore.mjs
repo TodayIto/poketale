@@ -1,4 +1,4 @@
-import { TERA_RAID_FORMAT, TERA_RAID_LINE, TITAN_KIND_LABEL, TITAN_LINE, WILD_TERA_LINE } from './drafts-pr85.mjs';
+import { TERA_RAID_FORMAT, TERA_RAID_LINE, TITAN_KIND_LABEL, TITAN_LINE, WILD_TERA_LINE, TERA_LEGENDS_LINE, TERA_LEGENDS_FORMAT, teraCrystalLine } from './raid-texts.mjs';
 import { hashKey } from './blocks.mjs';
 import { hpPercentOf, trainersOf, isEgg, stateFormat, oneOfsOwned } from './state.mjs';
 import { createNamer, STATUS_EN, nicknamed, battleKind, ownLabel } from './ai-names.mjs';
@@ -12,7 +12,6 @@ import { GENS, DEFAULT_GEN } from '../engine/rules.mjs';
 import { engineHas } from '../engine/generation.mjs';
 import { gimmicksFor } from './gimmicks.mjs';
 import { levelIn } from './chat-rules.mjs';
-import { teraCrystalLine } from './drafts-tera-crystal.mjs';
 
 const FOE_LOOK_FORMAT = 'foe partner gender: male|female\nfoe partner look: preschooler|boy|girl|young man|young woman|middle-aged man|middle-aged woman|old man|old woman';
 const LOOK_FORMAT = 'look: preschooler|boy|girl|young man|young woman|middle-aged man|middle-aged woman|old man|old woman';
@@ -108,7 +107,9 @@ if (BATTLE_ENTRY_011.split('\nplace: place\n').length !== 2 || BATTLE_ENTRY_011.
 }
 
 export const RANK_LINE_011 = '- rank: boss for Gym Leaders, Elite Four members, Champions, and other climactic battles; otherwise normal.';
-export const BATTLE_RANK_LINE = '- rank: boss for Gym Leaders, Elite Four members, Champions, and other climactic battles, including a legendary or other special wild Pokémon; otherwise normal.';
+const RANK_LINE_016 = '- rank: boss for Gym Leaders, Elite Four members, Champions, and other climactic battles, including a legendary or other special wild Pokémon; otherwise normal.';
+// Confirmed 028 (dev/ai-text 58890f65).
+export const BATTLE_RANK_LINE = "- rank: boss for Gym Leaders, Elite Four members, Champions, {{user}}'s rival, the leader of the villains behind the current trouble, the opponent in a tournament final, and a legendary or other special wild Pokémon, such as a Titan or a Totem Pokémon. elite for an opponent clearly a cut above the others around it: a Trainer such as an Ace Trainer, a trial captain, a tournament contender or a villain team's admin under a leader, or a wild Pokémon such as an Alpha. Everyone else is normal.";
 if (BATTLE_ENTRY_011.split(`\n${RANK_LINE_011}\n`).length !== 2) throw new Error('BATTLE_ENTRY_011: no single rank line');
 
 export const RAID_BLOCK_FORMAT = 'raid: 1-5 | 1-5 rare';
@@ -120,11 +121,9 @@ export const RAID_VAR = '$pkb_raid';
 const RAID_FORMAT_PART = `{{getvar::${RAID_FORMAT_VAR.slice(1)}}}`;
 const RAID_PART = `{{getvar::${RAID_VAR.slice(1)}}}`;
 
-export const PR85_GUIDE = true;
-
 export const raidTexts = on => {
-  const { max, tera, titanBattles013, wildTera013 } = on === true ? { max: true } : on || {};
-  const teraOn = tera && PR85_GUIDE;
+  const { max, tera, titanBattles013, wildTera013, teraLegends014 } = on === true ? { max: true } : on || {};
+  const teraOn = !!tera;
   const formats = [], fields = [];
   if (max || teraOn) {
     formats.push(max ? RAID_BLOCK_FORMAT + (teraOn ? ` | ${TERA_RAID_FORMAT}` : '') : `raid: ${TERA_RAID_FORMAT}`);
@@ -136,10 +135,16 @@ export const raidTexts = on => {
     fields.push(TITAN_LINE);
   }
   if (wildTera013) fields.push(WILD_TERA_LINE);
+  if (wildTera013 && teraLegends014) {
+    formats.push(...TERA_LEGENDS_FORMAT);
+    fields.push(TERA_LEGENDS_LINE);
+  }
   const lines = list => list.length ? `\n${list.join('\n')}` : '';
   return { raidFormat: lines(formats), raid: lines(fields) };
 };
 
+const LEGEND_REGIONS = new Set(['paldea', 'kitakami', 'blueberry']);
+export const legendsHere = region => LEGEND_REGIONS.has(region);
 export const withRaidVars = (entry, on) => { const texts = raidTexts(on); return entry.split(RAID_FORMAT_PART).join(texts.raidFormat).split(RAID_PART).join(texts.raid); };
 const FORMAT_FORMAT = '\nformat: single|double\n';
 const FORMAT_LINE = /(\n- format: [^\n]*)/;
@@ -147,6 +152,7 @@ if (BATTLE_ENTRY_011.split(FORMAT_FORMAT).length !== 2 || (BATTLE_ENTRY_011.matc
 
 export const BATTLE_ENTRY = BATTLE_ENTRY_011.replace('\nplace: place\n', `\n${TERRAIN_FORMAT}\nplace: place\n`)
   .replace(CONFIRMED_PLACE_LINE, (_, list) => `\n- terrain: ${list}\n${BATTLE_PLACE_LINE}`).replace('\nplace: mountain\n', `\n${TERRAIN_EXAMPLE}\n`)
+  .replace('rank: normal|boss', 'rank: normal|elite|boss')
   .replace(`\n${RANK_LINE_011}\n`, `\n${BATTLE_RANK_LINE}\n`).replace(FORMAT_FORMAT, `\nformat: single|double${RAID_FORMAT_PART}\n`)
   .replace(FORMAT_LINE, `$1${RAID_PART}`);
 
@@ -393,8 +399,8 @@ export const WRITTEN_FIELDS_013 = "- tera, dynamax: Only on a Pokémon that uses
 
 export const WRITTEN_LINE_013 = " This includes Mega Evolution, Z-Moves, Terastallization and Dynamax: when the story has a Trainer or a wild Pokémon use one, mark that Pokémon (its Mega Stone or Z-Crystal as its item, tera and its type, dynamax, or gigantamax before its species). Ordinary Trainers and ordinary wild Pokémon do not have them.";
 
-export const HELD_MINE_LINE_013 = " {{user}}'s Pokémon holding a Mega Stone or Z-Crystal can use it.";
-export const WRITTEN_EARLY_LINE_013 = " This includes Terastallization and Dynamax: when the story has a Trainer or a wild Pokémon use one, mark that Pokémon (tera and its type, dynamax, or gigantamax before its species). Ordinary Trainers and ordinary wild Pokémon do not have them.";
+const HELD_MINE_LINE_013 = " {{user}}'s Pokémon holding a Mega Stone or Z-Crystal can use it.";
+const WRITTEN_EARLY_LINE_013 = " This includes Terastallization and Dynamax: when the story has a Trainer or a wild Pokémon use one, mark that Pokémon (tera and its type, dynamax, or gigantamax before its species). Ordinary Trainers and ordinary wild Pokémon do not have them.";
 
 const withWrittenFields = (entry, all = false) => entry.replace(/^(- pokemon: .*gender, shiny), tera(, ivs .*)$/m, (_, before, after) =>
   `${before}${after}\n${all ? WRITTEN_FIELDS_013 : WRITTEN_FIELDS}`);
@@ -516,13 +522,19 @@ export function loreEntries(other, rule = MAINLINE_LORE) {
   const gen = rule?.gen ?? null, dynamax = rule?.dynamax !== false, rows = rule?.rows === true, lang = langKey(rule?.lang), tools = rule?.tools === true;
   const game = !!other && rule?.game === true;
   const ranks = !other && rule?.ranks === true;
+  const firstPerson = rule?.firstPerson === true;
   const normally = rule?.normally === true;
   const written = rows && rule?.written === true && (rule?.writtenAll !== true || (rule.heldMine === true ? 'all+held' : 'all'));
   const strength = strengthOf(other, rule), plain = sameLines(strength, STRENGTH_DEFAULT[!!other]);
-  if (gen === null && dynamax && lang === 'ko' && !tools && plain && !game && !ranks && !written) return other ? LORE_ENTRIES_OTHER : LORE_ENTRIES;
-  const key = `${!!other}:${gen}:${dynamax}:${rows}:${lang}:${tools}:${strength.join('\n')}:${game}:${ranks}:${normally ? 'normally' : ''}:${written}`;
+  const rank3 = rule?.battleRank014 !== false;
+  if (rank3 && gen === null && dynamax && lang === 'ko' && !tools && plain && !game && !ranks && !written && !firstPerson) return other ? LORE_ENTRIES_OTHER : LORE_ENTRIES;
+  const key = `${!!other}:${gen}:${dynamax}:${rows}:${lang}:${tools}:${strength.join('\n')}:${game}:${ranks}:${normally ? 'normally' : ''}:${written}:${firstPerson}:${rank3}`;
   if (!ruleEntries.has(key)) {
-    ruleEntries.set(key, entriesOf(withGenLine(withStrength(other ? BATTLE_ENTRY_OTHER : BATTLE_ENTRY, other, strength), gen, rows, normally, written),
+    const source = other ? BATTLE_ENTRY_OTHER : BATTLE_ENTRY;
+    const entry = rank3 ? source : source.replace('rank: normal|elite|boss', 'rank: normal|boss').replace(BATTLE_RANK_LINE, RANK_LINE_016);
+    const battle = withGenLine(withStrength(entry, other, strength), gen, rows, normally, written);
+    const bridge = 'In <pkb-log> and [Battle Result] lines, "I", "me" and "my" mean {{user}}.';
+    ruleEntries.set(key, entriesOf(firstPerson ? battle.replace('### Battle Results', `${bridge}\n### Battle Results`) : battle,
       changeEntry({ lang, tools, dynamax, other: !!other, ranks }), !!other, game));
   }
   return ruleEntries.get(key);
@@ -642,7 +654,7 @@ export function varTexts(state, { sim, battle = null, lang = 'ko', en = null, ef
       const turn = Number.isInteger(battle.turn) && battle.turn > 0 ? [`Turn: ${battle.turn}`] : [];
 
       const fields = battle.raid ? [raidOpponent(spec, namer), RAID_FIELD(battle.raid), ...RAID_PARTNERS_FIELD(spec)]
-        : [...(KIND_LABEL[kind] ?? []), opponent, ...partnerField(spec, kind)];
+        : [...(KIND_LABEL[kind] ?? []), opponent, ...partnerField(spec, kind, battle.now?.partner, 'active')];
       party.push(`[${['Battle In Progress', ...fields, ...turn].join(' | ')}]`);
 
       if (battle.stage > 1) party.push(BACK_TO_BACK.defeatedLine(spec, battle.stage));

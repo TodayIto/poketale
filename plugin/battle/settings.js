@@ -57,7 +57,7 @@ export const DEFAULT_LOOK = Object.freeze({ gender: 'm', myBack: 'silhouette', m
 
 const labelled = (ids, prefix) => perLang(t => Object.freeze(ids.map(id => Object.freeze([id, t(`${prefix}.${id}`)]))));
 
-const SEND_FORMAT_IDS = ['result', 'summary', 'key', 'log'];
+const SEND_FORMAT_IDS = ['result', 'summary', 'scenes', 'key'];
 const LOOK_IDS = ['silhouette', 'color'];
 const PICTURE_LOOK_IDS = [...LOOK_IDS, 'image'];
 const GENDER_IDS = ['m', 'f'];
@@ -79,7 +79,7 @@ export const TRADE_EVOLUTIONS = labelled(TRADE_EVOLUTION_IDS, 'settings.tradeEvo
 
 export const GIMMICK_CHOICES = labelled(GIMMICK_MODE_IDS, 'settings.gimmicks');
 
-export const FOE_GIMMICK_CHOICES = labelled(FOE_GIMMICK_MODE_IDS, 'settings.gimmicks');
+const FOE_GIMMICK_CHOICES = labelled(FOE_GIMMICK_MODE_IDS, 'settings.gimmicks');
 
 export const PRESET_CHOICES = labelled(PRESET_IDS, 'settings.preset');
 const rateChoices = rates => perLang(t => Object.freeze(rates.map(rate => Object.freeze([rate, t('settings.expRate', { rate })]))));
@@ -250,6 +250,8 @@ export function normalizeSettings(raw) {
   if (typeof value === 'string') { try { value = JSON.parse(value); } catch { value = null; } }
   const s = value && typeof value === 'object' ? value : {};
   return {
+
+    ...(s.settlementPlace === 'next' ? { settlementPlace: 'next' } : {}),
     iron: s.iron === true,
     sound: volumeOf(s.volume, s.sound === true ? VOLUME_MAX : 0) > 0, // not read by this version - for an older one (VOLUME_KEYS)
     sendFormat: pick(s.sendFormat, SEND_FORMAT_IDS, DEFAULT_SETTINGS.sendFormat),
@@ -260,7 +262,7 @@ export function normalizeSettings(raw) {
     commands: s.commands === true, // default off
     aux: s.aux === true, // default off
     auxRecent: pick(s.auxRecent, AUX_RECENT_COUNTS, DEFAULT_SETTINGS.auxRecent),
-    oocTrial: s.oocTrial === true, // default off
+    oocTrial: pick(s.oocTrial, [false, true, 'guarded'], false), // default off
     difficulty: pick(s.difficulty, DIFFICULTY_IDS, DEFAULT_SETTINGS.difficulty),
     rule: pick(s.rule, RULE_IDS, DEFAULT_SETTINGS.rule), // no row since 0.1.0: where a chat that has not picked a battle rule starts
     battleRule: pick(s.battleRule, BATTLE_RULES, null),
@@ -377,6 +379,13 @@ export function readSettings(raw) {
   const lang = 'lang' in value ? value.lang : OLD_LANG;
   return { settings: normalizeSettings({ ...value, lang, ...(old ? { oldLook: value } : {}) }), status: 'ok' };
 }
+
+export function initialSendFormat(chat) {
+  const recorded = Object.keys(chat.scriptstate ?? {}).some(k => k.startsWith('$pkb_'))
+    || chat.message?.some(m => !m.isComment && /<pkb(?:-|#)/i.test(m.data ?? ''));
+  return recorded ? 'key' : 'scenes';
+}
+
 export async function loadSettings(storage) {
   let raw;
   try { raw = await storage?.getItem?.(SETTINGS_KEY); } catch { return { settings: normalizeSettings({ lang: OLD_LANG }), status: 'corrupt' }; }
@@ -567,6 +576,9 @@ export function mountSettings({ parent = document.body, settings, bot = null, pe
     .pkb-settings .terms { display:grid; grid-template-columns:auto 1fr; gap:5px 8px; margin:0; white-space:normal; }
     .pkb-settings .terms dt { color:var(--red); -webkit-text-stroke:.35px var(--red); }
     .pkb-settings .terms dd { margin:0; min-width:0; }
+    .pkb-settings .msg .head { margin:0; color:var(--red); -webkit-text-stroke:.35px var(--red); }
+    .pkb-settings .msg .sub { margin:1px 0 0; color:#6b8296; font-size:12px; }
+    .pkb-settings .msg .text { margin:7px 0 0; padding-top:6px; border-top:1.5px dashed #b9c8d4; white-space:pre-line; }
     ${numberPadCss('.pkb-settings')}
     @keyframes pkb-settings-blink { 50% { opacity:0; } }
     @media (prefers-reduced-motion:reduce) { .pkb-settings .msg::after { animation:none; } .pkb-settings .tab { transition:none; } }
@@ -596,6 +608,14 @@ export function mountSettings({ parent = document.body, settings, bot = null, pe
   const drawHelp = () => {
     const help = picked ? helps.get(picked)() : '';
     if (typeof help === 'string') { msg.textContent = help; return; }
+    if (help?.head !== undefined) {
+
+      const head = document.createElement('p'); head.className = 'head'; head.textContent = help.head;
+      const sub = document.createElement('p'); sub.className = 'sub'; sub.textContent = help.sub ?? '';
+      const text = document.createElement('p'); text.className = 'text'; text.textContent = help.text;
+      msg.replaceChildren(...[head, help.sub ? sub : null, text].filter(Boolean));
+      return;
+    }
     const terms = document.createElement('dl'); terms.className = 'terms';
     for (const [term, text] of help) {
       const dt = document.createElement('dt'); dt.textContent = `${term}:`;
@@ -691,8 +711,10 @@ export function mountSettings({ parent = document.body, settings, bot = null, pe
   }
 
   const enabledNow = () => !!bot?.name && botEnabled(current, bot.name);
+
   const botSub = !bot ? ''
-    : `${bot.name || t('settings.noNameBot')}${autoBot(bot.name) ? ` · ${t('settings.autoBot')}` : ''}${bot.compat ? `\n${bot.compat}\n${t('settings.compatHint')}` : ''}`;
+    : { head: bot.name || t('settings.noNameBot'), sub: autoBot(bot.name) ? t('settings.autoBot') : '',
+      text: [t('settings.help.bot'), ...(bot.compatOn ? [t('settings.compatHint')] : []), ...(bot.compat ? [bot.compat] : [])].join('\n') };
   let botChoices = null;
   const botHelp = text => () => text;
   const names = document.createElement('div'); names.className = 'names';
@@ -1009,6 +1031,12 @@ export function mountSettings({ parent = document.body, settings, bot = null, pe
     voiceLoad.disabled = voiceBusy;
   }
 
+  const storyRows = row => row.key !== 'oocTrial' ? [row] : [
+    { ...row, control: 'segment', options: [[true, t('settings.guide.on')], ['guarded', t('settings.guide.guarded')], [false, t('settings.guide.off')]],
+      help: ['on', 'guarded', 'off'].map(id => [t(`settings.guide.${id}`), t(`settings.guideNote.${id}`)]) },
+    { key: 'firstPerson', chat: true, control: 'switch', options: ON_OFF(lang), label: t('settings.row.firstPerson'), help: t('settings.help.firstPerson') },
+  ];
+
   // Tabs and pages
   const pages = new Map();
   for (const tab of SETTING_TABS(lang)) {
@@ -1020,7 +1048,8 @@ export function mountSettings({ parent = document.body, settings, bot = null, pe
     const page = document.createElement('div'); page.className = 'page'; page.setAttribute('role', 'tabpanel'); page.setAttribute('aria-label', tab.label);
     list.append(page); pages.set(tab.id, page);
     let groupNow = null;
-    for (const row of tab.rows) {
+    const rows = tab.id === 'story' ? tab.rows.flatMap(storyRows) : tab.rows;
+    for (const row of rows) {
       if (row.group && row.group !== groupNow) {
         const heading = document.createElement('div'); heading.className = GROUP_LINES.has(row.group) ? 'group line' : 'group';
         heading.textContent = SETTING_GROUPS(lang)[row.group];
@@ -1044,6 +1073,12 @@ export function mountSettings({ parent = document.body, settings, bot = null, pe
       } else if (row.key === 'bot') {
         botChoices = choices(row.control, row.options, enabledNow(), row.label, on => changeBots(setBotEnabled(current, bot.name, on)), { disabled: !bot?.name });
         line(page, row.label, botHelp(botSub), botChoices.el).classList.toggle('off', !bot?.name);
+        if (bot?.settlement) {
+          const label = t('settings.row.settlementPlace');
+          const places = [['result', t('settings.settlementPlace.result')], ['next', t('settings.settlementPlace.next')]];
+          line(page, label, () => places.map(([id, name]) => [name, t(`settings.help.settlementPlace.${id}`)]), choices('segment', places, current.settlementPlace ?? 'result', label,
+            settlementPlace => commit(normalizeSettings({ ...current, settlementPlace }))).el);
+        }
       } else if (row.key === 'bots') {
         line(page, row.label, botHelp(row.help)).append(form, names);
       } else if (row.key === 'battlesOff') {

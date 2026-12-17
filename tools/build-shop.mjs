@@ -188,7 +188,7 @@ category('patch', 'special', ['abilitypatch'], { tickets: 16, price: same('abili
 category('masterball', 'special', ['masterball'], { tickets: 9, price: later(100000, 'tied: 2 Mega top steps', 2) });
 category('legendItems', 'special', 'griseouscore adamantcrystal lustrousglobe griseousorb adamantorb lustrousorb redorb blueorb souldew rustedsword rustedshield '
 	+ 'cornerstonemask hearthflamemask wellspringmask legendplate', { tickets: 1, cap: 15, price: later(100000, 'tied: a Mega top step') });
-category('formKeys', 'special', 'gracidea revealglass prisonbottle meteorite dnasplicers nsolarizer nlunarizer reinsofunity rotomcatalog zygardecube',
+category('formKeys', 'special', 'gracidea revealglass prisonbottle meteorite dnasplicers nsolarizer nlunarizer reinsofunity rotomcatalog costumeset zygardecube',
 	{ tickets: 2, cap: 12, price: later(100000, 'tied: half the Mega top step', 1 / 2) });
 category('tm', 'special', TMS, { tickets: 1, cap: 30, price: disc });
 category('mega', 'special', MEGA_STONES, { gimmick: 'mega', tickets: stepTickets(MEGA_TIER), cap: 45, price: stepOf(MEGA_TIER, 'Z-A step') });
@@ -404,6 +404,7 @@ const sellPrices = Object.fromEntries(Object.keys(NAMES).sort()
 if (prices.expshare !== SELL_FIXED.expshare) throw new Error('학습장치: 진열 값과 팔기 값이 다름');
 
 const SINCE_FIXED = {
+	costumeset: [1, 'Story item (all generations)'],
 	stellarterashard: [9, 'Scarlet / Violet The Indigo Disk (no PokeAPI game index)'],
 	nsolarizer: [7, 'Ultra Sun / Ultra Moon (no PokeAPI game index)'], nlunarizer: [7, 'Ultra Sun / Ultra Moon (no PokeAPI game index)'],
 };

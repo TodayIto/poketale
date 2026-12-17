@@ -61,7 +61,7 @@ export function pressSound(before, after, effect = null) {
   return 'select';
 }
 
-const inStory = ctx => [ctx?.formGen ?? null, chatGimmicks(ctx)];
+const inStory = ctx => [ctx?.formGen ?? null, chatGimmicks(ctx), ctx?.costumePikachu014 !== false];
 
 const notMouse = event => typeof event?.pointerType === 'string' && event.pointerType !== '' && event.pointerType !== 'mouse';
 

@@ -1,3 +1,4 @@
+import { costumeContext, costumeId, isCostume } from '../engine/costume-pikachu.mjs';
 import { findBlocks, findTags, findMarks, parseChange, parseBattle, battlesIn, hashKey, seededIndex, speciesName, sharedForms, pickForm, messageId, norm, stripBlocksRead, lookupId } from './blocks.mjs';
 import { expForLevel, calcExpGain, growthOf as growthOfSpecies, DEFAULT_EXP_RATE, storyExpRate, STORY_EXP_PACE } from '../engine/exp.mjs';
 import { STATS, STATUS_IDS, battleOnlyBase, completeSet, fixedTeraType, autoTeraType, formGimmickMissing, formItemMissing, learnsetOf, toID, gmaxOf, takesMaxSoup, DYNAMAX_LEVEL_MAX, abilitySlotOf } from '../engine/mon.mjs';
@@ -8,13 +9,14 @@ import { BAG_ITEMS, isBall, foodHeal } from '../engine/bag.mjs';
 import { ppUpCount } from '../engine/pp.mjs';
 import { DEFAULT_FORMAT, DEFAULT_RULE, DEFAULT_GEN, formatRules, ruleFormat, formatRule, hasDoubles } from '../engine/rules.mjs';
 import { waitingTrainer, battleShape } from '../engine/core.mjs';
+import { persistentWildTera } from '../engine/wild-tera.mjs';
+import { OGERPON_MASKS } from '../engine/ogerpon.mjs';
 import { startsFainted } from '../engine/initial-state.mjs';
-import { NO_TERA_BREAK } from '../engine/wild-tera.mjs';
 import { HYPER_TRAIN_LEVEL, OUTSIDE_ITEMS, REPELS, HERBA_MYSTICA, Z_RING_NAMES, DYNAMAX_BAND_NAMES, ITEM_NAMES_SINCE, isZCrystalId, steedBase, formMoveOwners, EXP_SHARE } from './items.mjs';
 import { SPARKLE_MESSAGES, sparkleRolls } from './sparkle.mjs';
 import { say } from './screen-text.mjs';
 import { isCustomItem, itemId, customInfo, addCustomItem, tidyCustomItems, storyDisc, itemAs } from './custom-items.mjs';
-import { TOOL_EFFECTS, ownerMonOf, ownerTokens } from './tools.mjs';
+import { TOOL_EFFECTS, ownerMonOf, ownerReading } from './tools.mjs';
 import { PARTY_MAX, MAX_LEVEL, MAX_MOVES, MAX_IV, EV_STAT_MAX, EV_TOTAL_MAX, OT_NAME_MAX, BOX_NAME_MAX, PLAYER_NAME } from './rules.mjs';
 import { bossBgm, personalName } from './named.mjs';
 import { foeGimmicks as foeGimmicksOf, dynamaxHere, gimmicksFor, heldGimmick, heldGimmicksOf, usableHeldGimmick, trainerGimmicks, writtenMegaSet } from './gimmicks.mjs';
@@ -51,7 +53,7 @@ import { START_MONEY } from './wallet.mjs';
 import { BATTLES_OFF_VAR } from './battles-off.mjs';
 import { GAME_WORLD_VAR } from './game-world.mjs';
 import { PROGRESS_VAR, PROGRESS_VERSION, archiveProgressTable, canRebuildProgress, compactProgress, progressChanges, progressMessage, progressOf, progressPoint, progressSource, progressStamp, progressTable, progressTimeline,
-  readProgress, recordProgress, recordRebuiltProgress, replacedProgressIds } from './progress.mjs';
+  readProgress, recordProgress, recordRebuiltProgress, replacedProgressIds, returningProgress } from './progress.mjs';
 
 export const TABLE_VAR = '$pkb_states';
 
@@ -227,6 +229,11 @@ function keepProgressValues(record, kept) {
 }
 
 function ruleBoundary013(messages, mark, progress, lastOld) {
+  const origin = progress.ruleOrigin013;
+  if (origin?.id === mark.at.chatId) {
+    const index = messages.findIndex(m => m.chatId === origin.id && progressStamp(m) === origin.stamp);
+    if (index >= 0) return { chatId: origin.id, index };
+  }
   let index = lastOld;
   if (progress.dormant?.includes(mark.at.chatId)) {
     const saved = progress.ruleEnd013;
@@ -240,7 +247,7 @@ function ruleBoundary013(messages, mark, progress, lastOld) {
 }
 
 function keepProgressInputs(game, dormant, progress, lastOld) {
-  let boundary;
+  let boundary, origin = progress.ruleOrigin013;
   const kept = change => !dormant.has(change.at?.chatId);
   const keep = (key, adjust) => {
     const { status, value } = readStored(game.scriptstate[key]);
@@ -258,7 +265,12 @@ function keepProgressInputs(game, dormant, progress, lastOld) {
     const marks = rules => Object.fromEntries(Object.entries(rules).map(([key, mark]) => {
       if (kept(mark)) return [key, mark];
       if (key.endsWith('013') && Object.hasOwn(RULES, key)) {
-        if (boundary === undefined) boundary = ruleBoundary013(game.message, mark, progress, lastOld);
+        if (boundary === undefined) {
+          // Keep the original stamp even after a different answer replaces its step.
+          const step = !origin && progress.steps.find(step => step.id === mark.at.chatId);
+          if (step && !progress.dormant?.includes(step.id)) origin = { id: step.id, stamp: step.stamp };
+          boundary = ruleBoundary013(game.message, mark, progress, lastOld);
+        }
         return [key, { ...mark, at: boundary }];
       }
       return [key, { ...mark, at: { chatId: stop.chatId, index: game.message.length - 1 }, time: Number.MAX_SAFE_INTEGER }];
@@ -273,7 +285,10 @@ function keepProgressInputs(game, dormant, progress, lastOld) {
   for (const key of [BATTLES_OFF_VAR, GAME_WORLD_VAR]) {
     keep(key, value => Array.isArray(value.changes) ? { ...value, changes: value.changes.filter(kept) } : value);
   }
-  return boundary === null ? null : boundary?.chatId;
+  return {
+    ruleEnd013: boundary === null ? null : boundary?.chatId,
+    ...(origin ? { ruleOrigin013: origin } : {}),
+  };
 }
 
 const progressHistories = new WeakMap();
@@ -282,14 +297,17 @@ function progressHistory(chat, progress) {
   const messages = chat.message, vars = chat.scriptstate ?? {};
   const bot = otherBotChat(chat);
   const previous = progressHistories.get(chat);
-
-  if (previous && previous.progress === progress && previous.messages === messages && previous.bot === bot && previous.id === chat.id
+  // A returning rule anchor also depends on the live text.
+  const origin = progress.ruleOrigin013;
+  const stamp = origin && messages?.find(m => m.chatId === origin.id);
+  const originStamp = stamp && progressStamp(stamp);
+  if (previous && previous.progress === progress && previous.originStamp === originStamp && previous.messages === messages && previous.bot === bot && previous.id === chat.id
     && previous.source.length === (messages?.length ?? 0)
     && previous.source.every(([message, id, real], i) => message === messages[i] && id === message?.chatId && real === !!progressMessage(message))
     && previous.vars.length === Object.keys(vars).length
     && previous.vars.every(([key, raw]) => Object.hasOwn(vars, key) && vars[key] === raw)) return previous.history;
   const history = buildProgressHistory(chat, progress);
-  progressHistories.set(chat, { progress, messages, bot, id: chat.id, vars: Object.entries(vars),
+  progressHistories.set(chat, { progress, originStamp, messages, bot, id: chat.id, vars: Object.entries(vars),
     source: (messages ?? []).map(message => [message, message?.chatId, !!progressMessage(message)]), history });
   return history;
 }
@@ -301,7 +319,7 @@ function buildProgressHistory(chat, progress) {
   const game = { ...chat, message: timeline.messages, scriptstate: { ...chat.scriptstate } };
   writeTable(game, table);
   const dormant = new Set([...(progress.dormant ?? []), ...progress.steps.slice(timeline.at + 1).map(step => step.id)]);
-  const ruleEnd013 = dormant.size ? keepProgressInputs(game, dormant, progress, (progress.prefix?.length ?? 0) + timeline.at) : undefined;
+  const boundary = dormant.size ? keepProgressInputs(game, dormant, progress, (progress.prefix?.length ?? 0) + timeline.at) : undefined;
   const length = chat.message?.length ?? 0;
   const indexOf = i => {
     if (i >= length) return game.message.length + i - length;
@@ -310,7 +328,7 @@ function buildProgressHistory(chat, progress) {
   };
   const resume = progress.prefix ? { at: progress.prefix.length, point: progress.base } : null;
   let inputs;
-  return { ...timeline, game, table, indexOf, dormant, ruleEnd013, resume, view: { chat: game, indexOf },
+  return { ...timeline, game, table, indexOf, dormant, ...boundary, resume, view: { chat: game, indexOf },
     get inputs() { return inputs ??= capturedInputs(game, table); } };
 }
 
@@ -381,7 +399,7 @@ export function progressDue(chat) {
   }
   if (status !== 'ok') return false;
   const history = progressHistory(chat, value);
-  if (!history) return canRebuildProgress(chat);
+  if (!history) return !!returningProgress(chat, value) || canRebuildProgress(chat);
   if (history.ruleEnd013 !== value.ruleEnd013) return true;
   const view = progressOf(chat, value);
   const first = chat.message?.find(progressMessage);
@@ -415,11 +433,11 @@ function restartProgress(chat, ctx, old) {
   const dormant = replacedProgressIds(chat, old);
   if (!dormant) return null;
   const game = { ...chat, scriptstate: { ...chat.scriptstate } };
-  const ruleEnd013 = keepProgressInputs(game, dormant, old, -1);
+  const boundary = keepProgressInputs(game, dormant, old, -1);
   const progress = verifiedProgress(game, ctx);
   if (!progress) return null;
   progress.dormant = [...dormant];
-  if (ruleEnd013 !== undefined) progress.ruleEnd013 = ruleEnd013;
+  Object.assign(progress, boundary);
   return recordProgress(chat, progress) ? progress : null;
 }
 
@@ -431,13 +449,17 @@ export function syncProgress(chat, ctx, { force = false } = {}) {
   }
   if (status !== 'ok') return null;
   const history = progressHistory(chat, value);
-  if (!history) return canRebuildProgress(chat) ? restartProgress(chat, ctx, value) : null;
+  if (!history) {
+    const restored = returningProgress(chat, value);
+    if (restored) return recordProgress(chat, restored) ? restored : null;
+    return canRebuildProgress(chat) ? restartProgress(chat, ctx, value) : null;
+  }
   const view = progressOf(chat, value);
   if (view.status === 'ambiguous' || view.status === 'corrupt') return null;
   if (view.status === 'ok' && (value.inputs === history.inputs || !force && history.at < value.steps.length - 1)) {
     // A cut alone must persist its boundary without discarding the old tail.
     if (history.ruleEnd013 !== value.ruleEnd013) {
-      const next = { ...value, ruleEnd013: history.ruleEnd013 };
+      const next = { ...value, ruleEnd013: history.ruleEnd013, ruleOrigin013: history.ruleOrigin013 };
       return recordProgress(chat, next) ? next : null;
     }
     const candidate = tryProgressCompact(chat, ctx, value);
@@ -447,13 +469,15 @@ export function syncProgress(chat, ctx, { force = false } = {}) {
   const recalculated = appended ? extendProgress(history, ctx, value, appended) : captureProgress(history.game, ctx, history.archived, value.prefix, value.base);
   if (!recalculated) return null;
   if (history.ruleEnd013 !== undefined) recalculated.ruleEnd013 = history.ruleEnd013;
+  if (history.ruleOrigin013) recalculated.ruleOrigin013 = history.ruleOrigin013;
   if (history.dormant.size) recalculated.dormant = [...history.dormant];
   const next = tryProgressCompact(chat, ctx, recalculated) ?? recalculated;
   return recordProgress(chat, next) ? next : null;
 }
 
 export function stateHistory(chat) {
-  const { status, value } = readProgress(chat);
+  const { status, value: current } = readProgress(chat);
+  const value = status === 'ok' && (returningProgress(chat, current) ?? current);
   const history = status === 'ok' && progressHistory(chat, value);
   return history ? history.view : { chat, indexOf: index => index };
 }
@@ -465,7 +489,8 @@ function omittedStoryEnd(history, progress) {
 
 export function computeState(chat, ctx, options = {}) {
   if (!ctx?.useProgress || options.legacy) return computeLegacyState(chat, ctx, options);
-  const { status, value } = readProgress(chat);
+  const { status, value: current } = readProgress(chat);
+  const value = status === 'ok' && (returningProgress(chat, current) ?? current);
   const history = status === 'ok' && progressHistory(chat, value);
   if (!history) return computeLegacyState(chat, ctx, options);
 
@@ -482,16 +507,19 @@ export function computeState(chat, ctx, options = {}) {
   if (saved.status === 'ambiguous' || saved.status === 'corrupt') return computeLegacyState(chat, ctx, options);
   const appended = !open && uptoIndex === undefined && appendedProgress(history, value, saved);
   const result = computeLegacyState(history.game, ctx, { open, resume: appended || history.resume, ...(appended ? { survey: appended.survey } : {}),
-    ...(uptoIndex === undefined ? {} : { uptoIndex: history.indexOf(uptoIndex) }) });
+    ...(uptoIndex === undefined ? {} : { uptoIndex: history.indexOf(uptoIndex) }), checkedFolds: options.checkedFolds });
   return { ...result, history: history.game };
 }
 
-function computeLegacyState(chat, ctx, { uptoIndex, survey: given, open = false, onState, resume } = {}) {
+function computeLegacyState(chat, ctx, { uptoIndex, survey: given, open = false, onState, resume, checkedFolds } = {}) {
   const table = readTable(chat);
   const messages = chat?.message ?? [];
   const last = Math.min(uptoIndex ?? messages.length - 1, messages.length - 1);
   const keep = !resume && !onState && !!ctx?.folds;
   const folds = keep ? foldList(ctx.folds, chat) : [];
+
+  let checked = keep ? checkedFolds?.get(chat) : undefined;
+  if (keep && checkedFolds && !checked) checkedFolds.set(chat, checked = new WeakSet());
   const parts = messages.map(m => String(m?.data ?? ''));
   const survey = given ?? surveyBattles(chat, table);
   const { held } = survey;
@@ -514,19 +542,20 @@ function computeLegacyState(chat, ctx, { uptoIndex, survey: given, open = false,
     ...(at.myGimmicks ? { myGimmicks: at.myGimmicks, battleRule: at.battleRule } : {}), era: String(abilityEraOf(at)) }; };
   const atClose = (state, next) => {
     const there = ctxAt(next), rules = ruleValues(there);
-    return teraKept(crossEra(ctx?.sim, inRule(ctx?.sim, state, there.rule, rules.champPoints011), there), { ...there, sim: ctx?.sim });
+    return teraKept(crossEra(there.sim, inRule(there.sim, state, there.rule, rules.champPoints011), there), there);
   };
 
   const savedAtFor = (i, blockKey) => (survey.battles.get(blockKey)?.index === i ? i : i - 1);
 
   const toLatest = j => { const at = ctxAt(j, Infinity); return { ctx: at, rule: settingsOf(j, Infinity).rule, to: abilityEraOf(at), give: !!ruleValues(at).eraAbilities }; };
 
-  const battleOf = (engine, ctxThen) => ({ ...(({ formGen: _now, ...rest }) => rest)(ctxThen),
-    ...(Number.isInteger(engine.formGen) ? { formGen: engine.formGen } : {}), ...(engine.battleRule != null ? { battleRule: engine.battleRule } : {}) });
+  const battleOf = (engine, ctxThen) => costumeContext({ ...(({ formGen: _now, ...rest }) => rest)(ctxThen),
+    costumePikachu014: !!engine.costumePikachu014, ...(Number.isInteger(engine.formGen) ? { formGen: engine.formGen } : {}), ...(engine.battleRule != null ? { battleRule: engine.battleRule } : {}) });
 
   const virtualTag = (start, end, actions, status) => {
-    const before = crossTo(ctx?.sim, start, end.to, end.give);
-    const tail = crossTo(ctx?.sim, inRule(ctx?.sim, start, end.latest.rule), end.latest.to, end.latest.give);
+    const sim = end.latest.ctx.sim;
+    const before = crossTo(sim, start, end.to, end.give);
+    const tail = crossTo(sim, inRule(sim, start, end.latest.rule), end.latest.to, end.latest.give);
     const done = [];
     let acted = tail;
     for (const action of actions) {
@@ -536,10 +565,10 @@ function computeLegacyState(chat, ctx, { uptoIndex, survey: given, open = false,
       acted = run.state;
     }
     if (!done.length) return { state: before, done };
-    const snap = clone(crossTo(ctx?.sim, acted, end.to, end.give));
+    const snap = clone(crossTo(sim, acted, end.to, end.give));
     const state = keepOrigins(before, snap, { ...end.met, status },
-      { baseline: abilityRecord(crossTo(ctx?.sim, tail, end.to, end.give)), dex: ctx?.sim?.Dex, carry: true, slots: end.give });
-    return { state: inRule(ctx?.sim, state, numbersOf(end.format ?? DEFAULT_FORMAT, state)), done };
+      { baseline: abilityRecord(crossTo(sim, tail, end.to, end.give)), dex: sim?.Dex, carry: true, slots: end.give });
+    return { state: inRule(sim, state, numbersOf(end.format ?? DEFAULT_FORMAT, state)), done };
   };
 
   const worldOf = worldAt(chat);
@@ -562,9 +591,9 @@ function computeLegacyState(chat, ctx, { uptoIndex, survey: given, open = false,
     const timed = ctxAt(i, imp.time);
 
     const fixed = !!ruleValues(timed).editedImports;
-    const here = fixed ? { ...timed, ...(at.status !== undefined ? { status: at.status } : {}), ...(at.ownBadges ? { ownBadges: true } : {}) } : { ...at, ...ruleValues(timed) };
+    const here = fixed ? { ...timed, ...(at.status !== undefined ? { status: at.status } : {}), ...(at.ownBadges ? { ownBadges: true } : {}) } : costumeContext({ ...at, ...ruleValues(timed) });
     if (fixed) crossings?.push({ to: abilityEraOf(here), give: !!ruleValues(here).eraAbilities });
-    let next = fixed ? crossEra(ctx?.sim, inRule(ctx?.sim, cur, here.rule, ruleValues(here).champPoints011), here) : cur;
+    let next = fixed ? crossEra(here.sim, inRule(here.sim, cur, here.rule, ruleValues(here).champPoints011), here) : cur;
     if (before) next = before(next, imp, here);
     for (const action of heldActions(imp)) {
       if (!isReflected(action, reflected, seen)) next = runAction(next, action, here).state;
@@ -629,7 +658,14 @@ function computeLegacyState(chat, ctx, { uptoIndex, survey: given, open = false,
     ? { ...next, wallet: true, money: (Number.isFinite(next.money) ? next.money : 0) + START_MONEY } : next);
   const keyOf = i => `${messageId(messages[i], i)}\u0001${messages[i]?.role}\u0001${parts[i]}\u0001${findTags(parts[i]).map(t => used(t.key)).filter(Boolean).join(',')}\u0001${heldIn(i)}\u0001${importKey(i)}\u0001${Object.values(settingsOf(i)).join('\u0001')}\u0001${leagueKey(i)}\u0001${partnerKey(i)}\u0001${worldKey(discOf(i))}\u0001${scene.ours ? 1 : 0}\u0001${tagKey(i)}`;
   let from = resume?.at ?? 0;
-  while (from <= last && from < folds.length && folds[from].key === keyOf(from)) from++;
+  while (from <= last && from < folds.length) {
+    const fold = folds[from];
+    if (!checked?.has(fold)) {
+      if (fold.key !== keyOf(from)) break;
+      checked?.add(fold);
+    }
+    from++;
+  }
   if (keep && from <= last) folds.length = from; // later ones are stale
   let changed = false;
   for (const fold of folds.slice(0, from)) {
@@ -708,10 +744,10 @@ function computeLegacyState(chat, ctx, { uptoIndex, survey: given, open = false,
 
     const statusBefore = status;
     // (and the ability era of the message - crossEra)
-    state = walletAt(crossEra(ctx?.sim, inRule(ctx?.sim, state, here.rule, ruleValues(here).champPoints011), here), here);
+    state = walletAt(crossEra(here.sim, inRule(here.sim, state, here.rule, ruleValues(here).champPoints011), here), here);
     const crossings = [{ to: abilityEraOf(here), give: !!ruleValues(here).eraAbilities }];
 
-    state = teraKept(state, { ...here, sim: ctx?.sim });
+    state = teraKept(state, here);
     if (league) state = { ...state, badges: withLeague(state, leagueAt(league, places, i)) };
 
     let mentions = [];
@@ -811,7 +847,7 @@ function computeLegacyState(chat, ctx, { uptoIndex, survey: given, open = false,
           waiting = waiting.filter(entry => !holding.has(entry.action.id));
           retry(true, settled);
 
-          const snap = withBook(clone(table.snaps[event.key]), state), sim = ctx?.sim, eras = !!ruleValues(tagAt).eraAbilities;
+          const snap = withBook(clone(table.snaps[event.key]), state), sim = tagAt.sim, eras = !!ruleValues(tagAt).eraAbilities;
           const target = snap.abilityEra !== undefined ? snap.abilityEra : meta.abilities ? abilityEraOf(tagAt) : state.abilityEra;
           const before = crossTo(sim, state, target, eras);
           if (snap.abilityEra !== undefined || meta.abilities) crossings.push({ to: target, give: eras });
@@ -875,7 +911,11 @@ function computeLegacyState(chat, ctx, { uptoIndex, survey: given, open = false,
     state = book(state, i);
 
     state = storyDiscs(state, withMachineStandard({ ...here, ...ruleValues(null), discNext011: ruleValues(here).discNext011, discOrigin011: ruleValues(here).discOrigin011 }, status?.region, discOf(i)));
-    if (keep) folds.push({ key: keyOf(i), after: state, fills, status, win });
+    if (keep) {
+      const fold = { key: keyOf(i), after: state, fills, status, win };
+      folds.push(fold);
+      checked?.add(fold);
+    }
     if (onState) noteState(i, state, status, mentions);
   }
 
@@ -1188,8 +1228,9 @@ export const isReflected = (action, reflected, counted) => reflected.has(action.
 
 // -- Operations --------------------------------------------------
 
-export function applyOps(state, ops, ctx, fillKeyPrefix, table, { trace = false } = {}) {
-  let next = clone(state);
+export function applyOps(state, ops, ctx, fillKeyPrefix, table, { trace = false, readOnlyBefore = false } = {}) {
+
+  let next = readOnlyBefore ? state : clone(state);
   const errors = [], notes = [];
   const steps = [];
   const taught = taughtIn(ops, ctx);
@@ -1217,7 +1258,8 @@ export function applyOps(state, ops, ctx, fillKeyPrefix, table, { trace = false 
     if (!error) notes.push(...fill.notes);
     if (trace) steps.push({ op, before, after: next, error, notes: error ? errorNotes : fill.notes });
   });
-  return trace ? { state: next, errors, notes, steps } : { state: next, errors, notes };
+  const result = readOnlyBefore && next === state ? clone(state) : next;
+  return trace ? { state: result, errors, notes, steps } : { state: result, errors, notes };
 }
 
 const taughtIn = (ops, ctx) => (ruleValues(ctx).discTeach010 ? new Set((ops ?? []).filter(op => op?.op === 'teach').map(op => toID(op.move))) : null);
@@ -1275,8 +1317,7 @@ function keepStoryDiscs(before, after) {
 function takeCustom(state, id, op, ctx, named = true) {
   if (op.custom) {
     const ownerMon = op.custom.owner ? ownerMonOf(state, ctx.sim.Dex, op.custom.owner) : null;
-
-    const tokens = { namedTokens: ownerTokens(op.custom.owner, ruleValues(ctx).namedTokens011) };
+    const tokens = ownerReading(op.custom.owner, ruleValues(ctx));
     addCustomItem(state, id, { ...op.custom, ...(ownerMon ? { ownerMon } : {}), ...tokens }, { story: true });
   }
   if (named && isCustomItem(id) && !customInfo(state, id)) fail('itemNoName');
@@ -2075,6 +2116,7 @@ function changeForm(state, ctx, mon, op, format) {
   mon.set.ability = kept || carried || sameSlotAbility(from, mon.set.ability, to);
   if (carried) delete mon.abilitySlot;
   mon.set.species = to.name;
+  if (isCostume(to) && to.requiredTeraType) mon.set.teraType = to.requiredTeraType;
   for (const [old, now] of op.moves ?? []) {
     const at = mon.set.moves.indexOf(toID(old));
     const move = sim.Dex.moves.get(now);
@@ -2095,7 +2137,8 @@ function changeForm(state, ctx, mon, op, format) {
     else if (!mon.pending.moves.includes(learn.id)) mon.pending.moves.push(learn.id);
   }
 
-  const otherForms = move => (formMoveOwners(move) ?? []).filter(form => sim.Dex.species.get(form).baseSpecies === to.baseSpecies);
+  const otherForms = move => (formMoveOwners(move) ?? []).filter(form =>
+    (ctx.costumePikachu014 !== false || !costumeId(toID(form))) && sim.Dex.species.get(form).baseSpecies === to.baseSpecies);
   mon.pending.moves = mon.pending.moves.filter(move => { const owners = otherForms(move); return !owners.length || owners.includes(to.name); });
   settlePending(mon);
   keepHpGain(sim, mon, oldMax, state);
@@ -2263,9 +2306,10 @@ export function applyBattleResult(before, result, ctx, { battle = null, outcome 
     mon.status = foe.status || '';
     mon.pp = Object.fromEntries(foe.moves.filter(m => m.pp < m.maxpp).map(m => [m.id, m.pp]));
 
-    if (caught.raid) { mon.hp = null; mon.status = ''; mon.pp = {}; }
+    if (caught.raid || caught.wildTera) { mon.hp = null; mon.status = ''; mon.pp = {}; }
     const ppUps = ppUpsFromSlots(foe.moves, null); // opponents without it in the spec have 0
     if (ppUps) mon.ppUps = ppUps;
+    if (caught.ogerponBoss) for (const id of OGERPON_MASKS) state.bag[id] = (state.bag[id] ?? 0) + 1;
     ballIn(mon, caught.ball);
         // The actual box slot is decided here: last
     (caught.toBox || state.party.length >= PARTY_MAX ? state.box : state.party).push(mon);
@@ -2325,6 +2369,7 @@ export const formatNumbers = format => { try { return formatRule(format); } catc
 const numbersOf = (format, state) => formatNumbers(format) ?? ruleOf(state);
 
 export function nextStageSpec(spec, result, state, ctx, { seed }) {
+  ctx = costumeContext({ ...ctx, costumePikachu014: !!spec.costumePikachu014 });
   const waiting = waitingTrainer(spec);
   if (!waiting || outcomeOf(result) !== 'win') return null;
   const { log, screen, ...ended } = result;
@@ -2458,10 +2503,11 @@ export function toEngineSpec(state, battle, ctx, { seed, formatid, picture, play
   const { sim } = ctx;
   const { place, time, timeOfDay, hour, weather, terrain } = battleScene(battle, status);
   const friendshipRate = ctx.friendshipRate ?? 1;
-  const { sprite, silhouette } = opponentPicture(battle, picture);
+  const format = formatid || stateFormat(state), { champions, dex: formatDex } = formatRules(sim, format);
+  const looks = { ...picture, gen: formatDex.gen };
+  const { sprite, silhouette } = opponentPicture(battle, looks);
   const bgm = bossBgm({ wild: battle.wild, boss: battle.boss, sprite, name: battle.name, trainerClass: battle.trainerClass });
 
-  const format = formatid || stateFormat(state), champions = formatRules(sim, format).champions;
   const p1 = playerTeam(state, ctx, champions);
 
   const rules = ruleValues(ctx);
@@ -2485,6 +2531,20 @@ export function toEngineSpec(state, battle, ctx, { seed, formatid, picture, play
 
   if (wildBoss(battle, ctx)) for (const member of p2) member.set.perfectIvs = Math.max(member.set.perfectIvs ?? 0, WILD_BOSS_PERFECT_IVS);
 
+  if (rules.battleRank014 && battle.wild && battle.rank === 'elite' && !battle.raid && !raid) {
+    for (const { set, uid } of p2) {
+
+      const stats = [...STATS];
+      const count = Math.max(3, set.perfectIvs ?? 0);
+      set.ivs = { ...set.ivs };
+      for (let i = 0; i < count; i++) {
+        const index = seededIndex(`${seed}|${uid}|alpha|${i}`, stats.length);
+        set.ivs[stats.splice(index, 1)[0]] = MAX_IV;
+      }
+      delete set.perfectIvs;
+    }
+  }
+
   const allySets = battle.partner && readTeam(battle.partner.team);
   const partner = battle.partner && { name: battle.partner.name || say(ctx.lang, 'spec.partner'),
     team: allySets.map((teamSet, i) => blockMember(sim, teamSet, `ally-${i + 1}`, null)) };
@@ -2492,7 +2552,7 @@ export function toEngineSpec(state, battle, ctx, { seed, formatid, picture, play
   const partners = battle.partners?.length > 1 ? battle.partners.map((group, k) => ({ name: group.name || say(ctx.lang, 'spec.partner'),
     team: group.team.map((teamSet, i) => blockMember(sim, teamSet, `ally${k + 1}-${i + 1}`, null)) })) : null;
 
-  const second = battle.foePartner && foePartnerPicture(battle, picture);
+  const second = battle.foePartner && foePartnerPicture(battle, looks);
   const foePartnerSets = battle.foePartner && readTeam(battle.foePartner.team);
   const foePartner = battle.foePartner && { name: battle.foePartner.name || say(ctx.lang, 'spec.foePartner'),
     team: foePartnerSets.map((teamSet, i) => blockMember(sim, teamSet, `foe2-${i + 1}`, null)),
@@ -2500,6 +2560,10 @@ export function toEngineSpec(state, battle, ctx, { seed, formatid, picture, play
 
   const regionRule = !!ruleValues(ctx).battleRegion;
   const region = regionRule ? battleRegion({ block: battle.region ?? null, status: status?.region ?? null, earlier: earlierRegion, blockFirst }) : status?.region ?? null;
+
+  if (rules.battleRank014 && battle.wild && battle.rank === 'elite' && !battle.raid && !raid) {
+    for (const member of p2) member.alpha = { prefer: region === 'hisui' ? 'la' : 'za', seed: `${seed}|${member.uid}|alphaMove:v1` };
+  }
 
   const apart = rows && rowsApart(ctx.battleRule, ruleValues(ctx));
 
@@ -2540,7 +2604,7 @@ export function toEngineSpec(state, battle, ctx, { seed, formatid, picture, play
     if (partner) partner.team = marked(partner.team);
   }
 
-  const wildTera = !!battle.wildTera && !NO_TERA_BREAK.test(sim.Dex.species.get(battle.team[0]?.species ?? '').name);
+  const wildTera = !!battle.wildTera && (!!rules.teraLegends014 || !persistentWildTera(sim.Dex.species.get(battle.team[0]?.species ?? '')));
   if (wildTera) {
     for (const member of p2) { member.noTera = false; member.trainerGimmicks = ['tera']; }
     if (open && !open.includes('tera')) open.push('tera');
@@ -2572,13 +2636,18 @@ export function toEngineSpec(state, battle, ctx, { seed, formatid, picture, play
       ...(battle.oldJapanese ? {} : { namedJapanese: true }),
 
       ...(battle.oldNamed ? {} : { namedTokens: true }),
+      ...(battle.showdownPeople014 && !battle.oldNamed ? { showdownPeople014: true } : {}),
       // safari: a wild battle's Bag shows Safari Balls only (director/bag.js)
       env: { night: time === 'night', cave: CAVE_BIOMES.has(place), water: WATER_BIOMES.has(place), ...(safariZone ? { safari: true } : {}) },
     },
     wild: !!battle.wild,
+    ...(rules.costumePikachu014 ? { costumePikachu014: true } : {}),
     ...(rules.switchStyle013 && battleStyle === 'switch' ? { battleStyle } : {}),
-    ...(wildTera ? { wildTera: true } : {}), ...(titan ? { titan: true } : {}),
+    ...(battle.terapagosBoss ? { terapagosBoss: true, terapagosPartners: battle.terapagosPartners ?? [] } : {}),
+    ...(battle.ogerponBoss ? { ogerponBoss: true } : {}),
+    ...(wildTera ? { wildTera: true, teraStun014: true } : {}), ...(titan ? { titan: true } : {}),
     boss: !battle.wild && !!battle.boss,
+    ...(rules.battleRank014 && battle.rank ? { rank: battle.rank } : {}),
 
     ...(genOption('expShare', ctx.battleRule, expShare, apart) === 'gen' ? { expShare: 'gen', ...(ownsExpShare(state) ? { expShareOwned: true } : {}) } : {}),
     ...(apart || genRuleOn(ctx.battleRule) ? { eraGimmicks: genOption('eraGimmicks', ctx.battleRule, eraGimmicks, apart) } : {}),
@@ -2627,7 +2696,7 @@ export function toEngineSpec(state, battle, ctx, { seed, formatid, picture, play
 }
 
 export function blockShape(battle, { formatid = null, mine = 2 } = {}) {
-  if (battle?.titan && hasDoubles(formatid || DEFAULT_FORMAT)) return 'titan';
+  if ((battle?.titan || (battle?.terapagosBoss && battle.partner)) && hasDoubles(formatid || DEFAULT_FORMAT)) return 'titan';
   const members = team => (team ?? []).map(({ hpPercent }) => (hpPercent === undefined ? {} : { hpPercent }));
   const side = group => ({ name: group.name, team: members(group.team) });
   return battleShape({ formatid, double: !!battle?.double, p1: { team: Array.from({ length: mine }, () => ({})) }, p2: { team: members(battle?.team) },

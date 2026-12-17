@@ -1,3 +1,4 @@
+import { costumeSim } from '../engine/costume-pikachu.mjs';
 import { createStoryBattle } from '../engine/core.mjs';
 import { engineMember } from '../engine/input.mjs';
 import { STATS, displayName, spriteIdOf, hasOneSpecial } from '../engine/mon.mjs';
@@ -26,7 +27,7 @@ const langOf = ctx => ctx.lang ?? DEFAULT_LANG;
 const autoOf = ctx => ctx.autoPoints ?? true;
 
 function readOutside(ctx, mon, read) {
-  const { sim } = ctx;
+  const sim = costumeSim(ctx.sim, ctx.costumePikachu014);
   if (!mon?.set?.species) throw new TypeError('Story mon with set is required');
   const fainted = mon.hp === 0 || mon.status === 'fnt';
 
@@ -42,6 +43,7 @@ function readOutside(ctx, mon, read) {
   const foe = { uid: 'outside-foe', set: structuredClone(mon.set) };
   const spec = {
     seed: OUTSIDE_SEED, formatid: format, writtenForms: true,
+    ...(ctx.costumePikachu014 ? { costumePikachu014: true } : {}),
     ...(gen ? { formGen: gen } : {}),
 
     ...(Array.isArray(ctx.gimmicks) ? { gimmicksOpen: [...ctx.gimmicks], myGimmicks: [...ctx.gimmicks] } : {}),

@@ -4,6 +4,7 @@ import { storyOoc, sentFormat, RESULT_LINE_RE } from './prompts.mjs';
 import { outcomeOf } from './outcome.mjs';
 import { hashKey, findTags, findMarks } from './blocks.mjs';
 import { say } from './screen-text.mjs';
+import { BAG_ITEMS } from '../engine/bag.mjs';
 import { guideShows } from './guide.mjs';
 
 // What the plugin puts in a message besides OOC: action tags, marks, and a result line with its tag
@@ -33,35 +34,43 @@ export function sendRange({ sent = { upto: -1 }, log = [], to = log.length, ende
   if (ended && sent?.ended && from >= end) return null; // everything already sent
   const read = readLog(log, { from, to: end, dex, illusions });
   if (!hasEvents(read, format) && !(ended && !sent?.ended)) return null; // the end (result) of a finished battle is sent once even with no new events
-  return { from, to: end, first, read };
+  const previous = format === 'scenes' && from > 0 ? readLog(log, { to: from, dex, illusions }) : null;
+  return { from, to: end, first, read, ...(previous ? { previous } : {}) };
 }
 
 export const ownStarts = spec => (Array.isArray(spec?.p1?.team) ? spec.p1.team : [])
   .map(member => ({ species: String(member?.set?.species ?? ''), ability: String(member?.set?.ability ?? '') }));
 
-export function screenSlice(lines = [], hp = [], from = 0, to = lines.length, ended = false) {
-  const end = to ?? lines.length;
-  const out = [];
-  const between = at => (hp ?? []).filter(line => line?.at === at && typeof line.text === 'string').map(line => line.text);
-  for (let i = from; i < end && i < lines.length; i++) out.push(...between(i), lines[i]);
-  if (ended && end >= lines.length) out.push(...(hp ?? []).filter(line => line?.at >= Math.max(lines.length, from) && typeof line.text === 'string').map(line => line.text));
-  return out;
-}
-
 export const illusionsOf = source => source?.illusions ?? source?.result?.illusions ?? null;
 
-export function buildOoc(format, source, range, { screenFrom = 0, screenTo, lang = 'ko', en = null, guide = false } = {}) {
+export function battleSpent(format, read) {
+  if (!['scenes', 'summary', 'result'].includes(format)) return [];
+  const spent = new Map();
+  for (const t of read.turns) for (const e of t.events) {
+    const ball = e.type === 'ball' && e.result !== 'blocked';
+    const used = e.type === 'item' && e.mon.player === 'p1' && !e.failed && !BAG_ITEMS[e.item]?.reusable;
+    if (!ball && !used) continue;
+    const item = e.ball ?? e.item;
+    if (!spent.has(item)) spent.set(item, { item, count: 0, ...(e.label ? { label: e.label } : {}) });
+    spent.get(item).count++;
+  }
+  return [...spent.values()];
+}
+
+export function buildOoc(format, source, range, { lang = 'ko', en = null, guide = false, firstPerson = false } = {}) {
   const ended = !!source.result;
-  const form = sentFormat(format, ended);
+  let form = sentFormat(format, ended), lines = 0;
 
   const whole = form === 'result' && Array.isArray(source.log) ? readLog(source.log, { illusions: illusionsOf(source) }) : null;
   const text = storyOoc(form, { battle: source.battle, own: source.own ?? null, result: source.result, ended, first: range.first, read: range.read, whole,
-    screen: screenSlice(source.screen ?? [], source.screenHp ?? [], screenFrom, screenTo, ended), stage: source.stage, lang, en });
+    previous: range.previous, onScenes: count => { lines = count; if (!count) form = 'summary'; },
+    stage: source.stage, lang, en, firstPerson });
   const span = turnSpan(range.read, form);
 
-  const shows = guide ? guideShows(range.read, { raid: ended && source.raid ? source.raid : false }) : '';
+  const raid = format === 'scenes' && range.read.encounter === 'tera' ? 'tera' : source.raid;
+  const shows = guide ? guideShows(range.read, { raid: ended && raid ? raid : false }) : '';
   return { text, info: { battle: source.key ?? '', turns: span ? [span.fromTurn, span.toTurn] : null, result: ended ? outcomeOf(source.result) : '', ...(guide ? { form } : {}),
-    ...(shows ? { shows } : {}) } };
+    ...(guide && lines ? { lines } : {}), ...(shows ? { shows } : {}) } };
 }
 
 export function newUuid(crypto = globalThis.crypto) {

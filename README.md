@@ -12,6 +12,10 @@ After installing this file once, future versions can be installed with RisuAI's 
 
 Some battle animation images and sounds are bundled with the plugin. Other images and sounds are loaded at runtime from PokeRogue assets and PokéAPI Pokémon, badge and item sprites on `raw.githubusercontent.com`, and from `play.pokemonshowdown.com`. The plugin has no server of its own.
 
+## Version 0.1.4
+
+Reworks the battle AI: easy is a little sharper, and on the highest difficulty bosses and elites look two turns ahead. Adds three opponent ranks (normal, elite and boss) with wild alphas as elites, a new Key send format, first-person sending, 229 Showdown trainer pictures, costume Pikachu, and wild Ogerpon and Terapagos battles. Fixes new rules not applying in chats whose first messages were deleted, and rare save slot and game record cases. Some changes apply only to new records.
+
 ## Version 0.1.3
 
 Adds Tera Raid battles, Titan battles with a partner, wild Tera Pokémon, Tera Raid crystals in wild areas, Max Raid den rewards, the Switch and Set battle styles and Bag descriptions for every item. Gimmicks written in the story are used by anyone. Fixes save slots going back after a battle and keeps the game record when messages are deleted. Some changes apply only to new records.

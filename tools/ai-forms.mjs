@@ -34,7 +34,7 @@ function derivedEn(s, baseEn) {
 }
 
 function withoutDefaultWords(en, baseForme) {
-  if (!baseForme || /^[MF]$/.test(baseForme)) return null;
+  if (!baseForme || /^[MF]$/.test(baseForme)) return null; // a gender base (Meowstic-M): no word of it in the names
   const words = baseForme.split('-').map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   const dropped = en.replace(new RegExp(`(^|\\s)${words.join('[\\s-]')}(?=\\s|$)`), '$1').replace(/\s+/g, ' ').trim();
   return dropped !== en ? dropped : null;
@@ -45,7 +45,7 @@ const unparenEn = text => { const m = /^(.*?)\s*\(([^()]+)\)$/.exec(text); retur
 function derivedKo(label, baseKo) {
   const parts = label.split('/').map(cleanLabel).filter(Boolean);
   const region = parts.filter(p => REGIONS_KO.includes(p)), rest = parts.filter(p => !REGIONS_KO.includes(p));
-
+  // Gigantamax first, as in the English ("Gigantamax Low Key Toxtricity")
   rest.sort((a, b) => (b === '거다이맥스') - (a === '거다이맥스'));
   return [...rest, ...region, baseKo].join(' ');
 }
@@ -62,7 +62,7 @@ export function aiFormNames({ species, Dex, csv, dexKo, speciesWithCosmeticForme
   const apiForms = new Map(csv('pokemon_forms.csv').map(r => [r.identifier, r]));
   const apiFormOf = s => {
     const form = apiForms.get(API_FORM_ALIASES[s.id] ?? '') ?? [...apiForms.values()].find(r => toID(r.identifier) === s.id);
-
+    // a similar-looking identifier must never cross species boundaries
     return form && speciesOf.get(form.pokemon_id) === s.num ? formNames.get(form.id) ?? null : null;
   };
   const dexById = new Map(dexKo.filter(e => e.id).map(e => [e.id, e]));
@@ -78,11 +78,11 @@ export function aiFormNames({ species, Dex, csv, dexKo, speciesWithCosmeticForme
     const base = Dex.species.get(s.baseSpecies);
     if (s.id !== base.id && (base.cosmeticFormes ?? []).includes(s.name)) cosmeticOf.set(s.id, { s, base: base.id });
   }
-  const tableLabel = record => /\(([^()]+)\)$/.exec(record?.ko ?? '')?.[1] ?? null;
+  const tableLabel = record => /\(([^()]+)\)$/.exec((record?.src === 'story' ? record.old?.[0] : record?.ko) ?? '')?.[1] ?? null;
 
   const koName = (s, record, baseKo) => {
     if (!baseKo) return { ko: null, src: 'none' };
-    if (s.forme.endsWith('Totem') && s.forme !== 'Totem') {
+    if (s.forme.endsWith('Totem') && s.forme !== 'Totem') { // the Totem of a form: that form's Korean name
       const of = Dex.species.get(s.name.replace(/-Totem$/, ''));
       if (of.exists && species[of.id]?.base) return koName(of, species[of.id], baseKo);
     }
@@ -101,7 +101,7 @@ export function aiFormNames({ species, Dex, csv, dexKo, speciesWithCosmeticForme
     if (!record.base) continue;
     if (cosmeticOf.has(id)) { table[id] = { as: record.base }; report.cosmetic.push(id); continue; }
     const s = Dex.species.get(id), base = species[record.base];
-    if (/-Tera$/.test(s.forme)) {
+    if (/-Tera$/.test(s.forme)) { // the forme before it: its own row (written below) or the base species
       const before = toID(s.name.replace(/-(Teal-)?Tera$/, ''));
       table[id] = { as: species[before]?.base ? before : record.base };
       report.tera = [...(report.tera ?? []), id];

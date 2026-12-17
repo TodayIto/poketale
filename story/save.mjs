@@ -126,7 +126,7 @@ export function addSend(chat, blockKey, send) {
   const save = readSave(chat) ?? empty;
   const which = send.ended ? 'record' : 'attempt';
   const of = partFor(save, blockKey, which) ?? (send.ended ? recordOf({ blockKey }) : attemptOf({ blockKey }));
-  const line = { chatId: send.chatId ?? null, ...(send.mark ? { mark: send.mark } : {}), upto: send.upto,
+  const line = { ...(send.spent?.length ? { spent: send.spent } : {}), chatId: send.chatId ?? null, ...(send.mark ? { mark: send.mark } : {}), upto: send.upto,
     ...(Number.isInteger(send.logFrom) ? { logFrom: send.logFrom } : {}), ...(Number.isInteger(send.logEnd) ? { logEnd: send.logEnd } : {}),
     screenEnd: send.screenEnd ?? 0, ended: !!send.ended, snapshot: send.snapshot ?? null, ...(send.stage > 1 ? { stage: send.stage } : {}) };
   writeSave(chat, { ...save, [which]: { ...of, sends: [...of.sends, line] } });

@@ -1,13 +1,13 @@
 /** The slot owners of a battle (each active slot's trainer) | null */
 export const slotOwners = battle => battle.storyTitan?.owners ?? battle.storyRaid?.owners ?? null;
-export const pokemonOwner = pokemon => pokemon?.m?.partner ?? null;
+const pokemonOwner = pokemon => pokemon?.m?.partner ?? null;
 export const slotOwner = (side, index) => slotOwners(side.battle)?.[index] ?? null;
 
-export const ownedRevive = battle => !!battle.storyTitan || !!battle.storyRaid?.revive013;
+const ownedRevive = battle => !!battle.storyTitan || !!battle.storyRaid?.revive013;
 
 export const ownerBench = (side, owner) => side.pokemon.filter((p, i) => i >= side.active.length && !p.fainted && (!ownedRevive(side.battle) || p.hp > 0)
   && pokemonOwner(p) === owner);
-export const ownerFainted = (side, owner) => side.pokemon.filter(p => p.fainted && pokemonOwner(p) === owner);
+const ownerFainted = (side, owner) => side.pokemon.filter(p => p.fainted && pokemonOwner(p) === owner);
 
 export const missingReviveTarget = pokemon => ownedRevive(pokemon.battle) && hasOwners(pokemon.side) && !ownerFainted(pokemon.side, pokemonOwner(pokemon)).length;
 

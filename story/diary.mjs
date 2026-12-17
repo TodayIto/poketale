@@ -122,6 +122,10 @@ export function diaryLine(event, lang, names) {
   const who = k.mon(event?.who);
   switch (event?.kind) {
     case 'battle': return battleLine(event, lang, k);
+    case 'battleSpent': {
+      const used = event.items.map(i => (i.label ?? item(i.item)) + (i.count > 1 ? ` ×${i.count}` : '')).join(', ');
+      return t('diary.battleUse', { item: p(used, '을/를') });
+    }
 
     case 'raidReward': return event.items?.length ? t('diary.raid', { items: p(listOf(event.items.map(([id, n]) => `${item(id)}${n > 1 ? ` ×${n}` : ''}`), lang), '을/를') }) : null;
     case 'line': return event.text; // made already (commandLines)

@@ -30,7 +30,7 @@ export function createSteps({ battle, view, names, warn, bag, options, run, mode
     return partner ? ownText('own.partnerPokemonWithAffix', { trainerName: partner, pokemonName: name }, lang) : sideAffix(name, position);
   };
 
-  const megaTera = createMegaTera({ view, warn, ledger, dex: battle.dex, lang, affix });
+  const megaTera = createMegaTera({ view, warn, ledger, names, dex: battle.dex, lang, affix });
   const effects = createEffects({ battle, view, names, warn, ledger, lang, affix, dynamax: megaTera.dynamax });
 
   const bagSteps = createBagSteps({ battle, view, names, ledger, bag, lang, affix });
@@ -255,6 +255,7 @@ export function createSteps({ battle, view, names, warn, bag, options, run, mode
       if (entry.dynamax) (state.dynamax ??= {})[side] = dynamaxState(battle.dex, entry);
     }
     if (raidSteps) state.raid = raidSteps.restoreState();
+    else if (megaTera.shield()) state.raid = megaTera.shield();
     return state;
   };
   step.abilityShown = ledger.abilityShown;

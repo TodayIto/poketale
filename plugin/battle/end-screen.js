@@ -20,6 +20,7 @@ export const END_CSS = `
   .poke-battle .end .word { position:absolute; left:0; right:0; top:20%; margin:0; padding:0 4%; text-align:center; color:#f8f8f8;
     font-family:BattleViewEmerald, system-ui, sans-serif; font-weight:400; font-size:clamp(18px, 5cqw, 46px); line-height:1.2;
     letter-spacing:.04em; -webkit-font-smoothing:none; text-shadow:.08em .08em 0 #585868; animation:pkb-word .5s .12s ease-out both; }
+  .poke-battle .end .word small { display:block; font-size:.56em; letter-spacing:.02em; margin-top:.34em; }
   .poke-battle .end .btns { position:absolute; left:50%; top:58%; transform:translate(-50%,-50%); width:clamp(180px, 40cqw, 380px);
     display:flex; flex-direction:column; gap:clamp(14px, 3.6cqw, 32px); cursor:default; }
   .poke-battle .end .btns[hidden] { display:none; }
@@ -112,7 +113,7 @@ export function mountRaidCatch(screen, { lang, balls = [], onPick = () => {} }) 
   return { element: end, remove() { end.remove(); } };
 }
 
-export function mountEndScreen(screen, { outcome = '', caught = '', lang, retry = false, send = false, onChoice = () => {} }) {
+export function mountEndScreen(screen, { outcome = '', caught = '', lang, ogerponMasks = false, retry = false, send = false, onChoice = () => {} }) {
   const end = document.createElement('div');
   end.className = 'end';
   end.dataset.outcome = outcome;
@@ -121,7 +122,13 @@ export function mountEndScreen(screen, { outcome = '', caught = '', lang, retry 
       <button class="send" type="button"><span>${say(lang, 'window.send')}</span><span class="icon">${PLANE}</span></button>
       <p class="note" role="alert"></p>
     </div><p class="hint">${say(lang, 'end.hint')}</p>`;
-  end.querySelector('.word').textContent = outcomeLine(outcome, caught, lang);
+  const word = end.querySelector('.word');
+  word.textContent = outcomeLine(outcome, caught, lang);
+  if (ogerponMasks) {
+    const note = document.createElement('small');
+    note.textContent = say(lang, 'end.ogerponMasks');
+    word.append(note);
+  }
   const $ = selector => end.querySelector(selector);
   const retryButton = $('.retry'), sendButton = $('.send'), note = $('.note');
   retryButton.hidden = !retry;

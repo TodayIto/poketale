@@ -20,7 +20,7 @@ export const PREMIER_EVERY = 10;
 export const PREMIER = SHOP.premier;
 const SHOP_KINDS = ['mart', 'department'];
 
-const FORM_KEYS = ['gracidea', 'revealglass', 'prisonbottle', 'meteorite', 'dnasplicers', 'nsolarizer', 'nlunarizer', 'reinsofunity', 'rotomcatalog', 'zygardecube'];
+const FORM_KEYS = ['gracidea', 'revealglass', 'prisonbottle', 'meteorite', 'dnasplicers', 'nsolarizer', 'nlunarizer', 'reinsofunity', 'rotomcatalog', 'costumeset', 'zygardecube'];
 const LEGEND_ITEMS = ['griseouscore', 'adamantcrystal', 'lustrousglobe', 'griseousorb', 'adamantorb', 'lustrousorb', 'redorb', 'blueorb', 'souldew', 'rustedsword',
   'rustedshield', 'cornerstonemask', 'hearthflamemask', 'wellspringmask', 'legendplate'];
 export const ONE_PER_PLAYER = Object.freeze([...new Set(['teraorb', 'keystone', 'zring', 'dynamaxband', 'oldrod', 'goodrod', 'superrod', 'pokeflute', 'expshare',
@@ -341,6 +341,7 @@ const gimmickOf = (category, sell) => (category.gimmick && (rowsOf(sell) || !ROW
 const goodsByGen = sell => !rowsOf(sell) || gimmickGoodsByGen(sell.myGimmicks);
 
 function familyItems(shop, category, region, sell, machines = null, gen = null) {
+  if (category.key === 'formKeys' && !sell.costumePikachu014) return category.items.filter(id => id !== 'costumeset' && itemInGen(id, gen));
   const gimmick = gimmickOf(category, sell);
   if (gimmick && !gimmickSold(gimmick, region, sell, gen)) return [];
   const keep = gimmick && !goodsByGen(sell) ? null : keepOf(gen);
@@ -416,8 +417,8 @@ const giftRows = (shop, badges, region, sell, bag, owned, gen) => SHOP.gifts.fil
   && !(bag?.[g.id] > 0) && !owned.includes(g.id)).map(g => g.id);
 
 export function shopStock({ kind, region = null, townId = null, period = null, badges = 0, town = [], bought = new Set(), foeGimmicks = DEFAULT_FOE_GIMMICKS, myGimmicks = null, rule = null,
-  bag = {}, owned = [], held = [], machines = null, gen = null, game = null } = {}) {
-  const sell = { foeGimmicks, myGimmicks, rule };
+  costumePikachu014 = true, bag = {}, owned = [], held = [], machines = null, gen = null, game = null } = {}) {
+  const sell = { foeGimmicks, myGimmicks, rule, costumePikachu014 };
   const shop = SHOP_KINDS.includes(kind) ? kind : 'mart';
   const seed = shelvesSeed({ kind: shop, region, town: townId, period });
   if (game && Object.hasOwn(SHOP.games, game)) return gameShelf({ shop, seed, game, badges, town, region, bag, held });
@@ -607,11 +608,11 @@ export function sellCheckout(state, cart, list, { compatMoney = false } = {}) {
   return { ops, total };
 }
 
-export function tradeList(stock, state, game = null) {
+export function tradeList(stock, state, game = null, sales = sellList(state, game)) {
   const bag = state?.bag ?? {};
   const shelf = (stock ?? []).map(entry => ({ ...entry, sell: sellPrice(entry.id, game), owned: bag[entry.id] > 0 ? bag[entry.id] : 0 }));
   const onShelf = new Set(shelf.map(entry => entry.id));
-  return [...shelf, ...sellList(state, game).filter(entry => !onShelf.has(entry.id)).map(({ id, price, owned }) => ({ id, price: null, sell: price, owned }))];
+  return [...shelf, ...sales.filter(entry => !onShelf.has(entry.id)).map(({ id, price, owned }) => ({ id, price: null, sell: price, owned }))];
 }
 
 export function tradeCheckout(state, cart, stock, list, { compatMoney = false, budget = null, premier = {} } = {}) {

@@ -132,22 +132,25 @@ for (const { sprite, key, music: song, gender: known } of [...byKey.values()].so
 }
 
 const SHOWDOWN_TRAINER = 'showdown:';
-const HAND_PEOPLE = {
-	dawn: ['빛나', 'Dawn'], sonia: ['소니아', 'Sonia'], hop: ['호브', 'Hop'], lillie: ['릴리에', 'Lillie'], gladion: ['글라디오', 'Gladion'], 'arven-v': ['페퍼', 'Arven'],
-	silver: ['실버', 'Silver'],
-};
-
-const HAND_JA = {
-	dawn: 'ヒカリ', sonia: 'ソニア', hop: 'ホップ', lillie: 'リーリエ', gladion: 'グラジオ', 'arven-v': 'ペパー', silver: 'シルバー',
-};
-for (const [id, pair] of Object.entries(HAND_PEOPLE)) {
-	if (!avatars.has(id)) throw new Error(`손으로 적은 인물의 Showdown 그림 ${id} 이 없음`);
-	if (!HAND_JA[id]) throw new Error(`손으로 적은 인물 ${id} 의 일본어 이름이 없음 (HAND_JA)`);
-	const sprite = SHOWDOWN_TRAINER + id;
-	people[sprite] = pair;
+const showdownPeople = JSON.parse(readFileSync(new URL('../data/sources/showdown-people.json', import.meta.url), 'utf8'));
+const people014 = [], outfits = {};
+for (const { id, key = id, ko, en, ja: japanese, gender, gen, aliases = [], existing } of showdownPeople) {
+	const sprite = SHOWDOWN_TRAINER + key;
+	if (people[sprite] || !ko || !en || !japanese) throw new Error(`인물 이름 누락 또는 중복: ${sprite}`);
+	if (!avatars.has(id)) throw new Error(`Showdown 그림 없음: ${id}`);
+	if (!['M', 'F', null].includes(gender)) throw new Error(`${id} 성별 ${gender}`);
+	if (!existing) people014.push(sprite);
+	people[sprite] = [ko, en];
 	showdown[sprite] = id;
-	for (const name of pair) put(name, sprite);
-	putJa(HAND_JA[id], sprite);
+	if (gender) sourceGender[sprite] = gender;
+	for (const name of [ko, en, ...aliases]) put(name, sprite);
+	putJa(japanese, sprite);
+	if (gen) {
+		for (const [era, face] of Object.entries(gen)) {
+			if (!avatars.has(face) || !/^[1-9]$/.test(era) || !face.includes('-gen' + era)) throw new Error(`${id}의 ${era}세대 그림 오류: ${face}`);
+		}
+		outfits[sprite] = gen;
+	}
 }
 const noJa = Object.keys(people).filter(sprite => !Object.values(ja).includes(sprite));
 if (noJa.length) throw new Error(`일본어 이름 없는 인물: ${noJa.join(', ')}`);
@@ -185,8 +188,7 @@ for (const sprite of Object.keys(people).filter(sprite => !showdown[sprite])) {
 const GENDER_BY_HAND = {
 	archie: 'M', atticus: 'M', colress: 'M', cyrus: 'M', eri: 'F', faba: 'M', ghetsis: 'M', giacomo: 'M', guzma: 'M', lusamine: 'F', lysandre: 'M',
 	maxie: 'M', mela: 'F', oleana: 'F', ortega: 'M', penny: 'F', plumeria: 'F', rose: 'M', vicky: 'F', victor: 'M', victoria: 'F', vito: 'M', vivi: 'F',
-	zinzolin: 'M', 'showdown:dawn': 'F', 'showdown:sonia': 'F', 'showdown:hop': 'M', 'showdown:lillie': 'F', 'showdown:gladion': 'M',
-	'showdown:arven-v': 'M', 'showdown:silver': 'M',
+	zinzolin: 'M',
 };
 for (const [sprite, value] of Object.entries(GENDER_BY_HAND)) {
 	if (!people[sprite]) throw new Error(`손으로 적은 성별의 ${sprite} 가 인물 표에 없음`);
@@ -209,7 +211,7 @@ for (const k of Object.keys(ja)) if (names[k] || titles.has(k) || classes.has(k)
 const output = new URL('../data/named-trainers.json', import.meta.url);
 const previousBounds = JSON.parse(readFileSync(output, 'utf8')).faceBounds ?? {};
 const faceBounds = {};
-const faceIds = [...new Set([...Object.values(showdown), ...Object.values(LOOK_PICTURES).flat().map(row => row[1])])].sort();
+const faceIds = [...new Set([...Object.values(showdown), ...Object.values(outfits).flatMap(Object.values), ...Object.values(LOOK_PICTURES).flat().map(row => row[1])])].sort();
 const cache = new URL('../cache/trainer-faces/', import.meta.url);
 mkdirSync(cache, { recursive: true });
 let nextFace = 0;
@@ -233,7 +235,7 @@ await Promise.all(Array.from({ length: 8 }, async () => {
   }
 }));
 const orderedBounds = Object.fromEntries(faceIds.map(id => [id, faceBounds[id]]));
-const table = { faceBounds: orderedBounds, people, names, ja, titles: [...titles].sort(), showdown, music, sheet, gender, rocketBgm, classes: [...classes].sort() };
+const table = { faceBounds: orderedBounds, people, names, ja, titles: [...titles].sort(), showdown, people014, outfits, music, sheet, gender, rocketBgm, classes: [...classes].sort() };
 const text = JSON.stringify(table) + '\n';
 writeFileSync(new URL('../data/named-trainers.json', import.meta.url), text);
 console.log(`data/named-trainers.json: 인물 ${Object.keys(people).length}명, 이름 ${Object.keys(names).length}, 일본어 이름 ${Object.keys(ja).length}, 직함 낱말 ${titles.size}, ` +
@@ -243,4 +245,4 @@ const noFace = Object.keys(people).filter(sprite => !showdown[sprite]), noSong =
 console.log(`  Showdown 그림 없음 (카드는 PokeRogue 첫 장면): ${noFace.join(', ')} · 로켓단 보스 곡 ${rocketBgm}`);
 console.log(`  인물 곡 없음 (공통 보스 곡): ${noSong.join(', ')}`);
 const noGender = Object.keys(people).filter(sprite => !gender[sprite]);
-console.log(`  성별: 원본 ${Object.keys(sourceGender).length}, 손 목록 ${Object.keys(GENDER_BY_HAND).length}, 모름 ${noGender.length}${noGender.length ? ` (${noGender.join(', ')})` : ''}`);
+console.log(`  성별: 원본·Showdown 표 ${Object.keys(sourceGender).length}, 손 목록 ${Object.keys(GENDER_BY_HAND).length}, 모름 ${noGender.length}${noGender.length ? ` (${noGender.join(', ')})` : ''}`);

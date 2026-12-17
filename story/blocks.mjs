@@ -1,3 +1,4 @@
+import { costumeId } from '../engine/costume-pikachu.mjs';
 import speciesTable from '../data/names/species.json' with { type: 'json' };
 import movesTable from '../data/names/moves.json' with { type: 'json' };
 import abilitiesTable from '../data/names/abilities.json' with { type: 'json' };
@@ -53,7 +54,7 @@ const numberName = name => String(name ?? '').split(' ')[0];
 
 const itemRulesOff = reading => Object.keys(ITEM_NAMES_SINCE).filter(rule => reading?.[rule] === false);
 
-const SPECIES_RULES = Object.freeze([...new Set(Object.values(speciesTable).map(r => r.since).filter(Boolean))]);
+const SPECIES_RULES = Object.freeze([...new Set(['costumePikachu014', ...Object.values(speciesTable).map(r => r.since).filter(Boolean)])]);
 
 const speciesRulesOff = reading => SPECIES_RULES.filter(rule => reading?.[rule] === false);
 
@@ -67,7 +68,8 @@ function buildReverse(kind, official, off = [], discs = null) {
     if (kind === 'items' && isMachineId(id)) { add(toID(numberName(r.en)), id), add(norm(numberName(r.en)), id), add(norm(numberName(r.ko)), id); continue; }
     if (r.en) add(toID(r.en), id), add(norm(r.en), id);
     if (kind === 'items') for (const other of ITEM_ALIASES[id] ?? []) alias(norm(other), id);
-    const [ko, ...before] = koSpellings(r, { officialKo: official });
+    const [ko, ...before] = kind === 'species' && costumeId(id) && off.includes('costumePikachu014')
+      ? r.old ?? [] : koSpellings(r, { officialKo: official });
     if (!ko) continue;
     add(norm(ko), id);
     for (const other of before) alias(norm(other), id);
@@ -103,11 +105,12 @@ export const readsBattleRegion = reading => reading?.battleRegion !== false;
 
 export const readsRaidBlock = reading => reading?.raidBlock011 !== false;
 
-export const readsWrittenAll = reading => reading?.writtenAll013 !== false;
+const readsWrittenAll = reading => reading?.writtenAll013 !== false;
 
 const readsWildTera = reading => reading?.wildTera013 !== false;
 const readsTeraRaids = reading => reading?.teraRaids013 !== false;
 const readsTitans = reading => reading?.titanBattles013 !== false;
+const readsTeraLegends = reading => reading?.teraLegends014 !== false;
 
 export const readsBattleShape = reading => reading?.battleShape011 !== false;
 
@@ -480,7 +483,7 @@ const SHINY = words({
 const NOT_SHINY = new Set(['notshiny', 'nonshiny', 'noshiny', '이로치아님', '이로치아니다', '이로치아니']);
 const OPPONENT = words({ wild: ['wild', '야생'], trainer: ['trainer', '트레이너', '사람'] });
 const TITAN = words({ yes: ['yes', 'y', 'true', 'on', 'titan', '예', '네', '응'], no: ['no', 'n', 'false', 'off', 'none', '아니', '아니오', '아니요', '없음'] });
-const RANK = words({ normal: ['normal', '일반', '보통'], boss: ['boss', '보스', 'ace', '강적'] });
+const RANK = words({ normal: ['normal', '일반', '보통'], elite: ['elite', '엘리트'], boss: ['boss', '보스', 'ace', '강적'] });
 const BOSS_CLASS = /관장|사천왕|챔피언|gym\s*leader|elite\s*four|champion/i;
 
 const LOOKS = words({
@@ -582,8 +585,14 @@ function cutStart(text, block, edges) {
 }
 
 export function blockCuts(text, reading) {
+  const s = String(text ?? '');
+  return blockCutsFromBlocks(s, findBlocks(s, reading), reading);
+}
+
+/** Cut ranges for blocks found in this text with the same reading. */
+export function blockCutsFromBlocks(text, blocks, reading) {
   const s = String(text ?? ''), edges = readsBlockEdges(reading);
-  const cuts = findBlocks(s, reading).map(block => ({ start: cutStart(s, block, edges), end: block.end, block }));
+  const cuts = blocks.map(block => ({ start: cutStart(s, block, edges), end: block.end, block }));
   if (edges) spanCuts(s, cuts);
 
   const narrow = narrowFor(reading);
@@ -628,7 +637,9 @@ export const messageId = (message, index) => message?.chatId ?? `#${index}`;
 
 export const battleKey = (id, n, body) => hashKey(`${id}\n${n}\n${hashKey(String(body ?? '').trim())}`);
 
-export const battlesInText = (text, id, reading) => findBlocks(text, reading).filter(b => b.kind === 'battle').map((b, n) => ({ ...b, hash: b.key, key: battleKey(id, n, b.body) }));
+export const battlesFromBlocks = (blocks, id) => blocks.filter(b => b.kind === 'battle').map((b, n) => ({ ...b, hash: b.key, key: battleKey(id, n, b.body) }));
+
+export const battlesInText = (text, id, reading) => battlesFromBlocks(findBlocks(text, reading), id);
 
 export const battlesIn = (message, index, reading) => battlesInText(message?.data ?? '', messageId(message, index), reading);
 
@@ -651,12 +662,14 @@ export function actBlock(body, id) {
   return { text: `<pkb-act>\nid: ${id}\n${String(body ?? '').trim()}\n</pkb-act>`, key: hashKey(`act-id\n${id}`) };
 }
 
-export const shopsInText = (text, id, reading) => findBlocks(text, reading).filter(b => b.kind === 'shop')
+export const shopsFromBlocks = (blocks, id) => blocks.filter(b => b.kind === 'shop')
   .map((b, n) => ({ ...b, hash: b.key, key: battleKey(`shop:${id}`, n, b.body), shop: parseShop(b.body) }));
+export const shopsInText = (text, id, reading) => shopsFromBlocks(findBlocks(text, reading), id);
 export const shopsIn = (message, index, reading) => shopsInText(message?.data ?? '', messageId(message, index), reading);
 
-export const zonesInText = (text, id, reading) => findBlocks(text, reading).filter(b => b.kind === 'zone')
+export const zonesFromBlocks = (blocks, id) => blocks.filter(b => b.kind === 'zone')
   .map((b, n) => ({ ...b, hash: b.key, key: battleKey(`zone:${id}`, n, b.body), zone: parseZone(b.body) }));
+const zonesInText = (text, id, reading) => zonesFromBlocks(findBlocks(text, reading), id);
 export const zonesIn = (message, index, reading) => zonesInText(message?.data ?? '', messageId(message, index), reading);
 
 export function findTags(text) {
@@ -698,6 +711,7 @@ const BATTLE_KEYS = words({
   region: ['region', '지방', '지역'],
 
   weather: ['weather', '날씨', '기상'], date: ['date', 'day', '날짜', '일자'],
+  boss: ['boss', '보스'],
   // a Titan partner battle (public PR #85 - read only with readsTitans)
   titan: ['titan', 'titanbattle', '타이탄', '주인포켓몬', '주인포켓몬배틀'],
   // a Max Raid's stars (read only with readsRaidBlock)
@@ -966,7 +980,7 @@ export function parseMonLine(value) {
 export function parseBattle(body, reading) {
   const errors = [];
   let fatal = false;
-  const spec = { wild: null, name: null, gender: null, look: null, trainerClass: null, boss: null, place: null, time: null, team: [] };
+  const spec = { wild: null, name: null, gender: null, look: null, trainerClass: null, rank: null, place: null, time: null, team: [] };
 
   let titan = null, format = null, partnerName = null, foePartnerName = null, foePartnerLook = null, foePartnerGender = null;
   const partnerTeam = [], foePartnerTeam = [];
@@ -985,6 +999,7 @@ export function parseBattle(body, reading) {
     const k = (!foeLooks && (read === 'foePartnerLook' || read === 'foePartnerGender')) || (!colorFields && COLOR_KEYS.has(read))
       || (!styleFields && STYLE_KEYS.has(read)) || (!regionField && read === 'region') || (!raidField && read === 'raid')
       || (!sceneField && (read === 'weather' || read === 'date')) || (read === 'lead' && reading?.lead013 === false) || (read === 'titan' && !readsTitans(reading))
+      || (read === 'boss' && !readsTeraLegends(reading))
       ? null : battlePlaceKey(read, key, reading);
     if (!k) { errors.push(note('unknownKey', { line })); continue; }
     if (k === 'pokemon' || k === 'partnerPokemon' || k === 'foePartnerPokemon') {
@@ -1005,9 +1020,15 @@ export function parseBattle(body, reading) {
     } else if (k === 'look') {
       const l = readLook(value, styleFields);
       if (l) spec.look = l; else errors.push(note('unknownLook', { value }));
+    } else if (k === 'boss') {
+      if (['ogerpon', '오거폰', 'オーガポン'].includes(norm(value))) spec.ogerponBoss = true;
+      else if (['terapagos', '테라파고스', 'テラパゴス'].includes(norm(value))) spec.terapagosBoss = true;
+      else errors.push(note('bossWord', { value }));
     } else if (k === 'rank') {
       const r = RANK.get(norm(value));
-      if (r) spec.boss = r === 'boss'; else errors.push(note('rankWord', { value }));
+      if (r && (r !== 'elite' || reading?.battleRank014 !== false)) {
+        spec.rank = r;
+      } else errors.push(note(reading?.battleRank014 === false ? 'rankWord' : 'rankWord014', { value }));
     } else if (k === 'place') {
       const b = storyNames.biomes[norm(value)];
       if (b) spec.place = b; else errors.push(note('unknownPlace', { value }));
@@ -1114,18 +1135,49 @@ export function parseBattle(body, reading) {
   if (titan && !fatal) {
     if (spec.wild !== true || n !== 1 || !spec.partner || spec.raid || foePartner) errors.push(note('titanShape'));
     else if (partnerGroups.filter(group => group.team.length).length > 1) errors.push(note('titanShape'));
-    else { spec.titan = true; spec.boss ??= true; }
+    else { spec.titan = true; spec.rank = reading?.battleRank014 === false ? spec.rank ?? 'boss' : 'boss'; }
+  }
+
+  if (spec.ogerponBoss && !fatal) {
+    if (!spec.wild || n !== 1 || double || spec.raid || titan || foePartnerTeam.length || !/^Ogerpon(?:-|$)/.test(spec.team[0].species)) {
+      errors.push(note('ogerponShape'));
+      fatal = true;
+    } else {
+      spec.rank = 'boss'; // the rank is the one fact (spec.boss follows it below)
+      spec.wildTera = 'Grass';
+      spec.team[0].teraType = 'Grass';
+    }
+  }
+  if (!fatal && spec.terapagosBoss) {
+
+    const groups = partnerGroups.map(({ name, team }, i) => ({ name, phase: i ? 3 : 1, count: team.length }));
+    if (!spec.terapagosBoss || !spec.wild || n !== 1 || spec.raid || titan || foePartnerName || foePartnerTeam.length
+        || format === 'double' || !/^Terapagos(?:-|$)/.test(spec.team[0].species)
+        || groups.some(g => !g.name || !g.count || g.count > (g.phase === 1 ? 1 : 5))
+        || new Set(groups.map(g => g.phase)).size !== groups.length || new Set(groups.map(g => g.name)).size !== groups.length) {
+      errors.push(note('terapagosShape'));
+      fatal = true;
+    } else {
+      spec.rank = 'boss'; // the rank is the one fact (spec.boss follows it below)
+      spec.wildTera = spec.team[0].teraType = 'Stellar';
+      if (groups.length) {
+        spec.terapagosPartners = groups;
+        spec.partner.name = (groups.find(g => g.phase === 1) ?? groups[0]).name;
+        delete spec.partners;
+      }
+    }
   }
 
   const teraType = spec.team[0]?.teraType;
   if (readsWildTera(reading) && !fatal && spec.wild === true && n === 1 && teraType && !double && !spec.raid && !spec.titan) spec.wildTera = teraType;
 
-  if (!fatal && spec.wild === true && n === 1 && spec.partner && !spec.raid && !spec.titan && spec.boss !== true && readsBattleShape(reading)) spec.team.push(wildSecond(spec.team[0], body));
+  if (!fatal && spec.wild === true && n === 1 && spec.partner && !spec.raid && !spec.titan && spec.rank !== 'boss' && readsBattleShape(reading)) spec.team.push(wildSecond(spec.team[0], body));
   // Without a rank, guess from the class (else the name)
-  if (spec.boss == null) spec.boss = !spec.wild && BOSS_CLASS.test(`${spec.trainerClass ?? ''} ${spec.name ?? ''}`);
+  spec.rank ??= !spec.wild && BOSS_CLASS.test(`${spec.trainerClass ?? ''} ${spec.name ?? ''}`) ? 'boss' : 'normal';
 
   if (spec.look && LOOK_GENDER[spec.look]) spec.gender = LOOK_GENDER[spec.look];
 
+  spec.boss = spec.rank === 'boss';
   if (spec.wild === false && Object.keys(colors).length) spec.colors = colors;
 
   if (spec.wild === false && styleFields) spec.style = style;
@@ -1135,6 +1187,7 @@ export function parseBattle(body, reading) {
   if (!readsNamedJapanese(reading)) spec.oldJapanese = true;
 
   if (!readsNamedTokens(reading)) spec.oldNamed = true;
+  if (reading?.showdownPeople014 !== false && (!spec.wild || spec.partner)) spec.showdownPeople014 = true;
   return { spec: fatal ? null : spec, errors };
 }
 

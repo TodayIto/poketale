@@ -263,7 +263,7 @@ function fillAuto(mon, ctx, fields) {
   if (!refill.size) return;
   delete mon.fillError;
   const species = sim.Dex.species.get(mon.set.species || '');
-  const fixed = { item: '', shiny: false, evs: zeroEvs() };
+  const fixed = { item: mon.set.item ?? '', shiny: false, evs: zeroEvs() };
   if (species.exists) fixed.teraType = autoTeraType(species, `import:${mon.seed}`);
 
   const free = () => {
@@ -368,7 +368,7 @@ function followPair(mon, hit, ctx) {
     if (gaps.length) fillAuto(mon, ctx, gaps);
     return;
   }
-  const back = free.filter(f => mon.from[f] === 'current');
+  const back = free.filter(f => mon.from[f] === 'current' && f !== 'item');
   for (const f of back) { putField(mon, f, f in blankOf ? clone(blankOf[f]) : f === 'hpPercent' ? 100 : ''); mon.from[f] = 'auto'; }
   fillAuto(mon, ctx, back);
 }

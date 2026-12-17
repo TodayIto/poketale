@@ -3100,6 +3100,7 @@
 						"nlunarizer",
 						"reinsofunity",
 						"rotomcatalog",
+						"costumeset",
 						"zygardecube"
 					],
 					"tickets": 2,
@@ -4164,6 +4165,7 @@
 			"nlunarizer": 7000,
 			"reinsofunity": 7000,
 			"rotomcatalog": 7000,
+			"costumeset": 7000,
 			"zygardecube": 7000,
 			"tm001": 5000,
 			"tm002": 3000,

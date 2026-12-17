@@ -34,14 +34,24 @@ async function playerGender(vars, myGender) {
   return (await myGender?.()) ?? null;
 }
 
-export async function victoryChoices({ chat, index, survey, myGender = null }) {
+export async function victoryChoices({ chat, index, survey, place = 'result', myGender = null }) {
   if (!hasSettlement(chat)) return '';
   const info = survey?.battles.get(survey.lastBattleKey);
-  if (info?.phase !== 'done' || info.result?.outcome !== 'win' || info.result.index !== index) return '';
+  if (info?.phase !== 'done' || info.result?.outcome !== 'win') return '';
   const messages = chat?.message ?? [];
-  if (index < messages.length - 2) return ''; // same recent-message window as the native display rules
-  const tail = messages.slice(index).map(m => String(m?.data ?? '')).join('\n');
-  if (/\[(?:Settlement (?:Choice|Outcome)\s*\||Select (?:Money|Sexual Forfeit)(?:\s*\||\]))/.test(tail)) return '';
+  const result = info.result.index;
+  if (index < messages.length - 2 || index < result) return '';
+  let target = result;
+  if (place === 'next') {
+    for (let i = result + 1; i < messages.length; i++) {
+      if (messages[i]?.role === 'char') { target = i; break; }
+    }
+  }
+  if (index !== target) return '';
+
+  const since = from => messages.slice(from).map(m => String(m?.data ?? '')).join('\n');
+  if (/\[(?:Settlement Outcome\s*\||Select (?:Money|Sexual Forfeit)(?:\s*\||\]))/.test(since(result))) return '';
+  if (/\[Settlement Choice\s*\|/.test(since(index))) return '';
   const block = battlesIn(messages[info.index], info.index, rulesAt(chat)(info.index)).find(b => b.key === info.key);
   const battle = block && readBattleAt(chat, info.index, block.body).spec;
   if (!battle || battle.wild) return '';

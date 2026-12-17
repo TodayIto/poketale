@@ -1,3 +1,4 @@
+import { isCostume } from './costume-pikachu.mjs';
 import { genHas } from './generation.mjs';
 
 /** level 1-100 */
@@ -63,6 +64,11 @@ export function completeSet(dex, set, rng, { levelUp, label = set.species, tera 
 		out.moves = movesUpTo ? levelUpMoves(learnset, out.level, known) : [];
 		if (!out.moves.length) out.moves = levelUpMoves(learnset, out.level);
 		if (!out.moves.length) throw new Error(`${label}: 레벨 ${out.level}에 채울 레벨업 기술이 없습니다 (${species.id})`);
+	}
+
+	if (isCostume(species)) {
+		if (out.ability) out.ability = species.abilities[0];
+		if (species.requiredTeraType) out.teraType = species.requiredTeraType;
 	}
 	if (!out.ability) {
 		const normal = ['0', '1'].map(k => species.abilities[k]).filter(Boolean);
@@ -216,8 +222,8 @@ export const autoTeraType = (species, key = '') => {
 	const { types } = species;
 	return types[keyIndex(String(key), types.length)];
 };
-/** A string -> 0 .. n-1, the same every time (FNV-1a 32-bit) */
-function keyIndex(key, n) {
+
+export function keyIndex(key, n) {
 	let h = 0x811c9dc5;
 	for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193) >>> 0;
 	return h % n;

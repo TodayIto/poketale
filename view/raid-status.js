@@ -77,6 +77,16 @@ export class RaidInfoBox {
   async update(next, { instant = false } = {}) {
     const prev = this.state;
     this.state = { ...next };
+
+    if (next.phase) {
+      // The ordinary enemy HP box occupies the left side in this encounter.
+      this.container.x = this.x = INFO_SPOTS.right.x;
+      this.stars.forEach((star, i) => star.setVisible(i < 3).setPosition(12 + 9 * i, next.orb ? 6 : 12).setFrame(i < next.phase ? 'on' : 'off'));
+      for (const icon of [...this.balls, ...this.turns, ...this.cheers]) icon.setVisible(false);
+      this.orb.forEach((icon, i) => icon.setVisible(next.orb && i < 2).setPosition(16 + 10 * i, 18)
+        .setFrame(next.teraUsed ? 'used' : i < next.teraCharge ? 'on' : 'off'));
+      return;
+    }
     const count = Math.max(STARS.count, next.stars), compact = this.tera && count > STARS.count;
     this.stars.forEach((star, i) => {
       star.setFrame(i < next.stars ? 'on' : 'off');
@@ -305,9 +315,9 @@ export class RaidStatus {
   }
 
   /** instant: no animation when restoring a battle. */
-  async show({ stars = this.scene.raid?.stars ?? (this.tera ? 1 : 0), turnLimit = this.scene.raid?.turnLimit ?? (this.tera ? 15 : 10),
+  async show({ phase, orb, stars = this.scene.raid?.stars ?? (this.tera ? 1 : 0), turnLimit = this.scene.raid?.turnLimit ?? (this.tera ? 15 : 10),
     turnsLeft = turnLimit, bars = 0, faints = 0, cheersLeft = 3, teraCharge = 0, teraUsed = false, shield = 0, shieldMax = 0 } = {}, { instant = false } = {}) {
-    this.state = { stars, turnLimit, turnsLeft, bars, faints, ...(this.tera && { cheersLeft, teraCharge, teraUsed, shield, shieldMax }) };
+    this.state = { ...(phase && { phase, orb }), stars, turnLimit, turnsLeft, bars, faints, ...(this.tera && { cheersLeft, teraCharge, teraUsed, shield, shieldMax }) };
     this.container.setVisible(true);
     this.scene.ui.bringToTop?.(this.container);
     await Promise.all([this.info.update(this.state, { instant }), this.tera ? this.gauge.updateShield(shield, shieldMax) : this.gauge.update(bars, { instant })]);

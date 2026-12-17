@@ -12,6 +12,7 @@ import { ENTRY_CSS, mountEntry, backToChat, entryNamed, entryFoes, fadeScreen, e
 import { entryPictures, entrySound, entryLevel } from './entry-art.js';
 import { PLAYER_NAME } from '../../story/state.mjs';
 import { mountLoading } from './loading.js'; // preparing Poke Ball (the same ball wherever something is loading)
+import { wildTeraCatchFor } from '../../story/wild-tera-catch.mjs';
 import { outcomeOf, isLoss } from '../../story/outcome.mjs';
 import { noteLooks, noteRule } from '../../story/card.mjs'; // look of a note line by its kind (same as the card's line)
 import { WHAT, failureLines, failureText } from '../../story/failure.mjs'; // every failure line: what, then the reason
@@ -303,11 +304,11 @@ export function mountBattle({ parent = document.body, fetchBytes, onClose = () =
     if (mode === 'running') { hideConfirm(); onCollapse?.(); }
   };
 
-  async function raidCatchFirst(result) {
-    const catcher = story?.raidCatch;
-    if (!catcher || !result?.raid?.won || result.captured || closed) return result;
+  async function victoryCatchFirst(result) {
+    const catcher = story && result?.wildTeraCatch ? wildTeraCatchFor(story.from?.spec ?? startSpec, names, story.currentBag) : story?.raidCatch;
+    if (!catcher || (!result?.raid?.won && !result?.wildTeraCatch) || result.captured || closed) return result;
     let balls = [];
-    try { balls = await catcher.balls(); } catch (error) { console.warn('[poke-battle] 레이드 볼 목록', error); }
+    try { balls = await catcher.balls(); } catch (error) { console.warn('[poke-battle] 배틀 후 볼 목록', error); }
     if (closed) return result;
     root.dataset.mode = 'end';
     const ball = await new Promise(resolve => {
@@ -320,7 +321,7 @@ export function mountBattle({ parent = document.body, fetchBytes, onClose = () =
     let busy = false, ui = null, shownAt = 0;
     const openEnd = () => {
       if (ui || closed) return;
-      ui = mountEndScreen(screenBox, { outcome: outcomeOf(result), lang, caught: result.captured ? names.species(result.captured.species) : '', retry: !!story?.onRetry && !iron && isLoss(result), send: !!story?.onSend,
+      ui = mountEndScreen(screenBox, { outcome: outcomeOf(result), lang, caught: result.captured ? names.species(result.captured.species) : '', ogerponMasks: !!result.captured?.ogerponBoss, retry: !!story?.onRetry && !iron && isLoss(result), send: !!story?.onSend,
         onChoice: kind => endChoice(kind) });
       shownAt = Date.now();
       root.dataset.mode = 'end';
@@ -369,7 +370,7 @@ export function mountBattle({ parent = document.body, fetchBytes, onClose = () =
 
     session.waitDismiss().then(async pressed => {
       if (!pressed) return;
-      result = await raidCatchFirst(result); // a won raid: the ball first, then the end screen with the catch
+      result = await victoryCatchFirst(result);
       openEnd();
     }, () => {});
     stage.focus?.({ preventScroll: true });

@@ -165,6 +165,10 @@ export const OUTSIDE_ITEMS = {
 	rotomcatalog: { name: 'Rotom Catalog', kind: 'key', pick: { base: 'Rotom', fallback: 'thundershock', forms: { Rotom: null, 'Rotom-Heat': 'overheat',
 		'Rotom-Wash': 'hydropump', 'Rotom-Frost': 'blizzard', 'Rotom-Fan': 'airslash', 'Rotom-Mow': 'leafstorm' } } },
 
+	costumeset: { name: 'Costume Set', kind: 'key', pick: { base: 'Pikachu', forms: {
+		'Pikachu-Cosplay': 'floatyfall', 'Pikachu-Rock-Star': 'meteormash', 'Pikachu-Belle': 'iciclecrash',
+		'Pikachu-Pop-Star': 'drainingkiss', 'Pikachu-PhD': 'trailblaze', 'Pikachu-Libre': 'flyingpress',
+	} } },
 	zygardecube: { name: 'Zygarde Cube', kind: 'key', cube: { forms: ['Zygarde-10%', 'Zygarde'], abilities: ['Aura Break', 'Power Construct'],
 		moves: ['thousandarrows', 'thousandwaves', 'coreenforcer', 'extremespeed', 'dragondance'] } },
 
@@ -254,6 +258,7 @@ export const ITEM_NAMES_SINCE = Object.freeze({
 		'armorpass', 'crownpass', 'woodencrown', 'radiantpetal', 'whitemanehair', 'blackmanehair', 'icerootcarrot', 'shaderootcarrot', 'carrotseeds',
 		'scarletbook', 'violetbook', 'tealmask', 'glimmeringcharm', 'sealcase', 'redchain', 'ridepager']),
 	sparkle013: Object.freeze(Object.keys(HERBA_MYSTICA)),
+	costumePikachu014: Object.freeze(['costumeset']),
 });
 
 export const DYNAMAX_BAND_NAMES = Object.freeze(['Dynamax Band', '다이맥스 밴드', 'ダイマックスバンド', 'ダイマックスＢ']);

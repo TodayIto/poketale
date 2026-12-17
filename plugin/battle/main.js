@@ -1,6 +1,6 @@
 import { createFetchBytes } from './fetch-bytes.js';
 import { mark } from './marks.js';
-import { startStoryLink, openSettings, currentSettings, soundFeed, openLang, queueAction, storyNow, onStoryChange, showWindow, hideWindow, resumeHere, openHere, toggleAux, debugAdd, debugEdit, debugHeal, debugBadges, debugLock, fishCast, fishPeek, writeBotTravel, quickImport, importLater, battleFormat, watchReplies, useScreens,
+import { startStoryLink, openSettings, currentSettings, soundFeed, openLang, queueAction, storyNow, onStoryChange, showWindow, hideWindow, resumeHere, openHere, toggleAux, debugAdd, debugEdit, debugHeal, debugBadges, debugLock, fishCast, fishPeek, writeBotTravel, quickImport, importLater, battleFormat, watchReplies,
   panelShiftNow, setPanelShift, taleValues, setTale, voicePacks } from './story-link.js';
 import { startPanel } from '../panel/panel.js'; // right panel
 import { createPanelScreens } from '../panel/screens.js';
@@ -50,7 +50,6 @@ guardContextMenu(globalThis.document);
       useMainDocument(doc, () => currentSettings().aboveOthers, () => currentSettings().debug);
       const screens = createPanelScreens({ fetchBytes, settings: currentSettings, volume: soundFeed, voicePacks: voicePacks.source, lang: openLang, battleFormat,
         show: showWindow, hide: hideWindow, replies: watchReplies, sound, trainer: () => personaName(risuai).catch(() => null) });
-      useScreens(screens);
       await startPanel({ doc, read: storyNow, queueAction, screens, changes: onStoryChange, resume: resumeHere, toggleAux, debugAdd, debugEdit, debugHeal, debugBadges, debugLock, fish: fishCast, fishPeek, openBattle: openHere, botTravel: writeBotTravel, quickImport, importLater, pictures,
         place: () => currentSettings().outsideScreens, shift: panelShiftNow, open: () => currentSettings().panelOpen, trainer: () => personaName(risuai).catch(() => null),
 

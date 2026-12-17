@@ -123,7 +123,12 @@ function baseSpeciesName(s, official) {
   return official ? { ko: fix.ko, src: 'official' } : base;
 }
 
+const COSTUME_KO = {
+  pikachucosplay: '옷갈아입기 피카츄', pikachurockstar: '록스타 피카츄', pikachubelle: '마담 피카츄',
+  pikachupopstar: '팝스타 피카츄', pikachuphd: '박사 피카츄', pikachulibre: '리브레 피카츄',
+};
 function translateSpecies(s, official = true) {
+  if (official && COSTUME_KO[s.id]) return { ko: COSTUME_KO[s.id], src: 'story' };
   const base = baseSpeciesName(s, official);
   if (!s.forme || !base.ko) return base;
   const direct = rogueForms.get(s.id) || formKo[rogueFormAliases[s.id]];
@@ -198,7 +203,7 @@ for (const kind of kinds) {
 
   if (kind === 'items') for (const [id, item] of [...Object.entries(BAG_ITEMS), ...Object.entries(FIELD_ITEMS), ...Object.entries(OUTSIDE_ITEMS)]) {
     if (table[id]) continue;
-    let name = translate(kind, item.name);
+    let name = id === 'costumeset' ? { ko: '코스튬세트', src: 'story' } : translate(kind, item.name);
     if (OFFICIAL_ITEMS_KO[id]) {
       if (name.ko) throw new Error(`OFFICIAL_ITEMS_KO.${id}: PokeAPI 에 한국어 이름 "${name.ko}" 이 생겼다 — 손으로 보고 빼세요`);
       name = { ko: OFFICIAL_ITEMS_KO[id], src: 'official' };

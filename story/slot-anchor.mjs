@@ -1,7 +1,7 @@
 import { findTags, hashKey } from './blocks.mjs';
 import { IMPORT_VAR, SLOT_LOAD_KIND, inForce, readImports } from './import.mjs';
-import { PROGRESS_VAR, progressMessage, readProgress } from './progress.mjs';
-import { TABLE_VAR, readTable, tableStatus } from './state.mjs';
+import { PROGRESS_VAR, progressMessage, progressTimeline, readProgress } from './progress.mjs';
+import { TABLE_VAR, readTable, stateHistory, tableStatus } from './state.mjs';
 import { SAVE_VAR, readSave } from './save.mjs';
 import { LAST_VAR, readLast } from './chat.mjs';
 import { BATTLE_RULE_VAR } from './battle-rule.mjs';
@@ -21,14 +21,15 @@ const last = chat => chat.message?.findLast(progressMessage);
 const stamp = chat => hashKey(chat.scriptstate?.[PROGRESS_VAR] ?? '');
 
 export function markSlotLoad(chat, record) {
+  delete chat.pkbSlotSource;
   if (!chat.id && !chat.pkbSlotChatId) chat.pkbSlotChatId = crypto.randomUUID();
   const message = last(chat);
   const at = message?.chatId ?? null;
   (message ?? chat).pkbSlotLoad = { chat: scope(chat), id: record.id, at, on: at };
 }
 
-export function slotAnchor(chat) {
-  const valid = (mark, on) => mark && mark.chat === scope(chat) && mark.on === on && typeof mark.id === 'string';
+export function slotAnchor(chat, owner = scope(chat)) {
+  const valid = (mark, on) => mark && mark.chat === owner && mark.on === on && typeof mark.id === 'string';
   const message = chat.message?.findLast(m => progressMessage(m) && valid(m.pkbSlotLoad, m.chatId));
   if (message) return message.pkbSlotLoad;
   return valid(chat.pkbSlotLoad, null) ? chat.pkbSlotLoad : null;
@@ -54,13 +55,39 @@ export async function saveAnchor(storage, chat) {
   const tags = results(chat).filter(([, key]) => Object.hasOwn(table.snaps, key));
   const text = JSON.stringify({ v: 1, mark: next, vars, tags });
   const key = keyOf(mark);
+  // A late copy of the pre-cancellation variables may itself be saved again.
+  if (readStored(await storage.getItem(key)).value?.canceled) return;
   await storage.setItem(key, text);
   return { mark: next, key, text };
+}
+
+export async function cancelAnchor(storage, chat, id) {
+  const record = readImports(chat).imports.find(i => i.id === id && i.kind === SLOT_LOAD_KIND && i.canceled);
+  if (!record || !scope(chat)) return;
+  const key = keyOf({ chat: scope(chat), id });
+  const { value } = readStored(await storage.getItem(key));
+  if (value?.mark?.chat !== scope(chat) || value.mark.id !== id || value.mark.at !== record.at.chatId || value.canceled) return;
+  await storage.setItem(key, JSON.stringify({ ...value, canceled: record.canceled }));
 }
 
 function inForceRecord(imports, mark) {
   const record = loadOf(imports, mark);
   return record && inForce(record);
+}
+
+export function separateSlotChat(chat, chats, index) {
+  const id = chat.pkbSlotChatId;
+  if (!Array.isArray(chats) || chats[index]?.pkbSlotChatId !== id) return 'unknown';
+  const siblings = chats.filter(other => !other?.id && other?.pkbSlotChatId === id);
+  if (siblings.length < 2) return 'unique';
+  const owner = siblings.find(other => {
+    const mark = slotAnchor(other);
+    return mark && inForceRecord(readImports(other).imports, mark);
+  });
+  if (owner === chats[index]) return 'shared';
+  chat.pkbSlotSource = id;
+  chat.pkbSlotChatId = crypto.randomUUID();
+  return 'split';
 }
 
 const indexKey = chat => `pkb_slot_index_${encodeURIComponent(chat)}`;
@@ -86,17 +113,17 @@ export async function indexAnchor(storage, chat, actual, pending) { // -> verifi
   const discard = new Set();
   if (verified) {
     const keep = new Set();
-    const unmarked = new Set();
+    const positions = new Set();
     const visit = (witness, on) => {
       if (witness?.chat === mark.chat && witness.on === on) keep.add(witness.id);
-      else if (on) unmarked.add(on); // a missing mark on an earlier load may still be repaired
+      if (on) positions.add(on);
     };
     visit(actual.pkbSlotLoad, null);
     for (const message of actual.message ?? []) visit(message.pkbSlotLoad, message.chatId);
-    // Only the newest copy per unmarked position can be offered.
+    // A late write can leave an older mark. Keep the newest offer as well.
     for (let i = loads.length - 1; i >= 0; i--) {
       const { id, at } = loads[i];
-      if (unmarked.delete(at)) keep.add(id);
+      if (positions.delete(at)) keep.add(id);
       if (!keep.has(id)) discard.add(id);
     }
   }
@@ -113,7 +140,12 @@ export async function indexAnchor(storage, chat, actual, pending) { // -> verifi
 
 async function missingMark(storage, chat) {
 
-  if (!chat.id) return null;
+  if (!chat.id) {
+    if (!chat.pkbSlotSource || slotAnchor(chat)) return null;
+    const mark = slotAnchor(chat, chat.pkbSlotSource);
+    if (mark?.on && chat.message.filter(m => m.chatId === mark.on).length !== 1) return null;
+    return mark;
+  }
   const loads = await readIndex(storage, chat.id);
   if (!loads) return null;
   const messages = (chat.message ?? []).filter(progressMessage);
@@ -143,7 +175,7 @@ async function readRepair(storage, chat, mark, manual) {
     console.warn('[poke-battle] 저장 슬롯 사본을 읽지 못함', error);
     return false;
   }
-  if (saved?.v !== 1 || saved.mark?.chat !== mark.chat || saved.mark.id !== mark.id || saved.mark.at !== mark.at
+  if (saved?.v !== 1 || saved.canceled || saved.mark?.chat !== mark.chat || saved.mark.id !== mark.id || saved.mark.at !== mark.at
     || !isRecord(saved.vars) || !Array.isArray(saved.tags)
     || !saved.tags.every(pair => Array.isArray(pair) && typeof pair[1] === 'string')) return false;
   const copy = { scriptstate: saved.vars };
@@ -152,7 +184,8 @@ async function readRepair(storage, chat, mark, manual) {
   if (!record || !inForce(record) || isUnreadable(tableStatus(copy)) || isUnreadable(readProgress(copy).status)
     || slotProblem({ ...record.slot, kind: SLOT_KIND, v: SLOT_VERSION, state: record.state })) return false;
   // A cancellation or an independent import is not a late copy.
-  if (imports.some((entry, i) => !(manual && entry === current && entry.id === original[i]?.id)
+  const active = readImports(stateHistory(chat).chat).imports;
+  if (active.some((entry, i) => !(manual && entry.id === current?.id && entry.id === original[i]?.id)
     && JSON.stringify(entry) !== JSON.stringify(original[i]))) return false;
 
   const matches = (id, key) => live.some(([on, tag]) => tag === key && on === id);
@@ -168,6 +201,27 @@ async function readRepair(storage, chat, mark, manual) {
   return { raw, record, saved, copy, table, archived, current, matches, live };
 }
 
+function repairProgress(chat, copy, at) {
+  const current = readProgress(chat).value;
+  const saved = readProgress(copy).value;
+  const raw = copy.scriptstate[PROGRESS_VAR];
+  if (!current || !saved || !at) return raw;
+  const start = current.steps.findIndex(step => step.id === at);
+  const end = saved.steps.findIndex(step => step.id === at);
+  const timeline = progressTimeline(chat, current);
+  if (start < 0 || end < 0 || !timeline || timeline.at <= start) return raw;
+  const tail = current.steps.slice(start + 1, timeline.at + 1);
+  const steps = saved.steps.slice(0, end + 1);
+  const used = new Set([...steps.map(step => step.id), ...(saved.prefix ?? []).map(row => row[0])]);
+  for (const step of tail) {
+    if (used.has(step.id)) return false;
+    steps.push({ ...step, changes: [] });
+  }
+  const merged = { ...saved, steps, inputs: undefined };
+  if (!progressTimeline(chat, merged)) return false;
+  return JSON.stringify(merged);
+}
+
 /** Validate the same copy and conflicts for the question and the write. */
 export async function anchorOffer(storage, chat) {
   const mark = await missingMark(storage, chat);
@@ -181,17 +235,23 @@ export async function anchorOffer(storage, chat) {
 export async function restoreAnchor(storage, chat, { manual = false, offer = null } = {}) {
   if (offer && !manual) return false;
   const mark = offer ? await missingMark(storage, chat) : slotAnchor(chat);
-  if (!mark || offer && (mark.chat !== offer.mark.chat || mark.id !== offer.mark.id || mark.at !== offer.mark.at)) return false;
+  if (!mark || offer && (mark.chat !== offer.mark.chat || mark.id !== offer.mark.id || mark.at !== offer.mark.at || mark.on !== offer.mark.on)) return false;
   const repair = await readRepair(storage, chat, mark, manual);
   if (!repair || offer && repair.raw !== offer.raw) return false;
   const { saved, copy, table, archived, current, matches, live } = repair;
-  if (offer) chat.message.find(m => m.chatId === mark.at && progressMessage(m)).pkbSlotLoad = mark;
+  const progress = offer ? repairProgress(chat, copy, mark.at) : saved.vars[PROGRESS_VAR];
+  if (progress === false) return false;
+  if (offer) {
+    const witness = mark.on == null ? chat : chat.message.find(m => m.chatId === mark.on && progressMessage(m));
+    witness.pkbSlotLoad = { ...mark, chat: scope(chat) };
+    delete chat.pkbSlotSource;
+  }
   const vars = chat.scriptstate ??= {};
   vars[IMPORT_VAR] = saved.vars[IMPORT_VAR];
   for (const key of rules) {
     if ((!current || vars[key] == null) && saved.vars[key] !== undefined) vars[key] = saved.vars[key];
   }
-  if (saved.vars[PROGRESS_VAR]) vars[PROGRESS_VAR] = saved.vars[PROGRESS_VAR];
+  if (progress) vars[PROGRESS_VAR] = progress;
   for (const [id, key] of saved.tags) {
     if (!matches(id, key)) continue;
     for (const part of ['snaps', 'meta', 'acts']) {

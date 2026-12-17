@@ -1,3 +1,5 @@
+import { costumeSim } from './costume-pikachu.mjs';
+import { pickAlphaMove, withAlphaMove } from './alpha-move.mjs';
 import { DEFAULT_FORMAT, DEFAULT_GEN, doublesFormat, multiFormat, formatRules, hasDoubles, pointEvs } from './rules.mjs';
 import { installExtensions, extensionResults } from './extensions.mjs';
 import { completeSet, heldItemForm, gmaxFactor, withDynamaxLevel, hasOneSpecial } from './mon.mjs';
@@ -9,6 +11,7 @@ import { checkSpec } from './input.mjs';
 import { startsFainted } from './initial-state.mjs';
 import { countsResult } from './counts.mjs';
 import { RAID, raidFormat, checkRaid, raidPartners, ownerSlots, raidKind } from './raid.mjs';
+import { wildTeraSet } from './wild-tera.mjs';
 import { titanFormat, titanShape } from './titan.mjs';
 
 // Format defaults and HP, PP and EV rules live in engine/rules.mjs
@@ -20,6 +23,7 @@ const openFor = (spec, key) => (!Array.isArray(spec.gimmicksOpen) ? null : key =
 
 export function createStoryBattle(sim, given, options = {}) {
 
+	sim = costumeSim(sim, given.costumePikachu014);
 	checkSpec(sim.Dex, given);
 	const shape = battleShape(given);
 
@@ -33,7 +37,7 @@ export function createStoryBattle(sim, given, options = {}) {
 	});
 
 	const context = { spec: given, options, seats: shape.seats, sets: {}, whole: {}, raid: shape.kind === 'raid' ? { stars: given.raid.stars, slots: shape.slots,
-		...(given.raid.kind === 'tera' ? { kind: 'tera' } : {}), ...(given.raid.revive013 ? { revive013: true } : {}), ...(shape.owners ? { owners: shape.owners } : {}) } : null,
+		...(given.raid.kind === 'tera' ? { kind: 'tera' } : {}), ...(given.raid.revive013 ? { revive013: true } : {}), ...(given.raid.teraStun014 ? { teraStun014: true } : {}), ...(shape.owners ? { owners: shape.owners } : {}) } : null,
 		titan: shape.kind === 'titan' ? { owners: shape.owners } : null };
 	installExtensions(sim, battle, 'create', context);
 
@@ -50,19 +54,23 @@ export function createStoryBattle(sim, given, options = {}) {
 
 	const complete = (m, key) => {
 		const requiredMove = m.trainerGimmicks?.includes('mega') && sim.Dex.species.get(m.set.species).id === 'rayquaza' ? 'dragonascent' : null;
-		const set = completeSet(sim.Dex, m.set, rng, {
+		const input = given.wildTera && key === 'p2' ? wildTeraSet(sim.Dex, m.set, given.ogerponBoss) : m.set;
+		const set = completeSet(sim.Dex, input, rng, {
 			levelUp: levelUpAt(options.levelUp, key === 'p1' ? m.learnGen : movesUpTo), label: m.uid, tera: !m.noTera,
 			...(hasOneSpecial(gen) ? { oneSpecial: true } : {}), ...((key === 'p2' || key === 'p4' || key === 'waiting') && movesUpTo ? { movesUpTo } : {}),
 			requiredMove,
 			shinyRolls: m.shinyRolls,
 		});
+
+		if (m.alpha && !m.set.moves?.length) set.moves = withAlphaMove(set.moves, pickAlphaMove(sim.Dex, set.species, m.alpha, gen, set.moves));
 		return points(lift(set, m), m);
 	};
 	for (const [key, seat] of Object.entries(shape.seats)) {
 		context.sets[key] = seat.team.map(m => complete(m, key));
 
+		const formGen = key === 'p2' && battle.storyWildTera?.persistent ? null : generationOf(ruleGen(given));
 		const team = context.sets[key].map((set, i) => heldItemForm(sim.Dex, gmax(withDynamaxLevel(set, key === 'p1')),
-			{ own: key === 'p1', status: seat.team[i].status, gen: generationOf(ruleGen(given)), writtenForms: !!given.writtenForms, open: seat.team[i].trainerGimmicks ?? openFor(given, key), slot: seat.team[i].abilitySlot ?? null }));
+			{ own: key === 'p1', status: seat.team[i].status, gen: formGen, writtenForms: !!given.writtenForms, open: seat.team[i].trainerGimmicks ?? openFor(given, key), slot: seat.team[i].abilitySlot ?? null }));
 
 		const era = team.map(set => eraSet(gen, set));
 		if (era.some((set, i) => set !== team[i])) context.whole[key] = team;
@@ -78,7 +86,7 @@ const able = team => team.filter(member => !startsFainted(member)).length;
 
 export function battleShape(spec) {
 
-	if (spec.titan) return titanShape(spec);
+	if (spec.titan || (spec.terapagosBoss && spec.partner && hasDoubles(spec.formatid || DEFAULT_FORMAT))) return titanShape(spec);
 
 	if (spec.raid) {
 		checkRaid(spec);
@@ -135,9 +143,10 @@ export function extractResult(sim, battle) {
 
 		...(battle.activePerHalf > 1 ? { double: true } : {}),
 		...(battle.storyTitan ? { titan: true } : {}),
+		...(battle.storyWildTera?.terapagos ? { terapagos: true } : {}),
 		sides: [half(mine, [], sideMon), half(theirs, split, sideMon)],
 
-		...(partner.length ? { partner: partner.map(p => resultMon(sim, p)) } : {}),
+		...(partner.length ? { partner: partner.map(p => (battle.storyWildTera?.terapagos ? { ...sideMon(p), owner: p.m.partner } : resultMon(sim, p))) } : {}),
 		// a second opposing trainer's Pokemon, apart from p2's team
 		...(foePartner.length ? { foePartner: foePartner.map(sideMon) } : {}),
 

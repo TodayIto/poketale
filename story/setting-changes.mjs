@@ -1,6 +1,6 @@
 import { readStored, isRecord, isUnreadable } from './stored.mjs';
 import { failed } from './failure.mjs';
-import { importPlace, anchorAtEnd } from './anchor.mjs';
+import { markPlace, anchorAtEnd } from './anchor.mjs';
 import { isExpRate } from '../engine/exp.mjs';
 import { TRADE_EVOLUTIONS, ABSENT_TRADE_EVOLUTION } from '../engine/evolution.mjs';
 import { RULE_IDS, DEFAULT_RULE } from '../engine/rules.mjs';
@@ -24,6 +24,7 @@ const FROM_NOW = Object.freeze({ old: false, now: true });
 export const RULES = Object.freeze({ startFull: FROM_NOW, officialKo: FROM_NOW, aiFormNames: FROM_NOW, itemTags: FROM_NOW,
   boxHeal: FROM_NOW, foeLooks: FROM_NOW, trainerColors: FROM_NOW, mobStyles: FROM_NOW, duskLycanroc: FROM_NOW, blockEdges: FROM_NOW,
   levelSpellings: FROM_NOW, friendshipSv: FROM_NOW, battleRegion: FROM_NOW, wildHiddenAbility: FROM_NOW, fishChain: FROM_NOW, formNames009: FROM_NOW, partnerLock: FROM_NOW, everstoneWaiting: FROM_NOW,
+
   keyStoneMega: FROM_NOW, zCrystalShare: FROM_NOW, zMoveWord: FROM_NOW, ultraBurstWord: FROM_NOW, namedTitles: FROM_NOW, namedJapanese: FROM_NOW, gmaxFactor: FROM_NOW, dynamaxWord: FROM_NOW, ...Object.fromEntries(Object.keys(ITEM_NAMES_SINCE).map(name => [name, FROM_NOW])),
   regionMachines: FROM_NOW, genEvolve010: FROM_NOW, genStats010: FROM_NOW, metGen010: FROM_NOW, catchTera010: FROM_NOW, discTeach010: FROM_NOW, discStoryItem010: FROM_NOW, shopTown010: FROM_NOW, hatchOnScreen010: FROM_NOW,
   discNext011: FROM_NOW, addBall011: FROM_NOW, shopDays011: FROM_NOW, shopTownField011: FROM_NOW, zoneBlock011: FROM_NOW, fishBand011: FROM_NOW,
@@ -74,7 +75,12 @@ export const RULES = Object.freeze({ startFull: FROM_NOW, officialKo: FROM_NOW, 
 
   writtenAll013: FROM_NOW,
 
-  switchStyle013: FROM_NOW });
+  switchStyle013: FROM_NOW,
+
+  showdownPeople014: FROM_NOW,
+  battleRank014: FROM_NOW,
+
+  teraLegends014: FROM_NOW });
 const RULE_NAMES = Object.freeze(Object.keys(RULES));
 
 export const ruleValues = ctx => Object.fromEntries(RULE_NAMES.map(name => [name, ctx?.[name] ?? RULES[name].now]));
@@ -143,16 +149,30 @@ export function settingsBehind(chat, settings) {
   return values !== null && (Object.keys(behindOf(values, settings)).length > 0 || RULE_NAMES.some(name => !Object.hasOwn(rules, name)));
 }
 
-export const rulesAt = chat => rulesIn(chat?.message ?? [], readSettingChanges(chat).rules);
+export function rulesAt(chat) {
+  const at = rulesIn(chat?.message ?? [], readSettingChanges(chat).rules);
+  return (i, time) => ({ ...at(i, time) });
+}
+
 function rulesIn(messages, rules) {
 
   const starts = Object.fromEntries(RULE_NAMES.map(name => {
     const mark = rules?.[name];
-    return [name, mark?.at === null || (!mark && !messages.length) ? -Infinity : !mark ? messages.length - 1 : importPlace(messages, mark)];
+    return [name, mark?.at === null || (!mark && !messages.length) ? -Infinity : !mark ? messages.length - 1 : markPlace(messages, mark)];
   }));
 
   const after = (name, i, time) => i > starts[name] || (i === starts[name] && typeof time === 'number' && typeof rules?.[name]?.time === 'number' && time >= rules[name].time);
-  return (i, time) => Object.fromEntries(RULE_NAMES.map(name => [name, after(name, i, time) ? RULES[name].now : RULES[name].old]));
+  const read = (i, time) => Object.fromEntries(RULE_NAMES.map(name => [name, after(name, i, time) ? RULES[name].now : RULES[name].old]));
+  const boundaries = [...new Set(Object.values(starts))].sort((a, b) => a - b);
+  const byRange = [];
+
+  return (i, time) => {
+    if (time !== undefined || !Number.isInteger(i)) return read(i, time);
+    // Without a time, the boundary message itself still uses the old rule.
+    const boundary = boundaries.findIndex(start => i <= start);
+    const range = boundary < 0 ? boundaries.length : boundary;
+    return byRange[range] ??= read(i);
+  };
 }
 
 export function settingsAt(chat, ctx) {
@@ -168,7 +188,7 @@ export function settingsAt(chat, ctx) {
   return (i, time) => { const marks = ruleAt(i, time); return { ...valueAt(i, time, !!marks.editedImports), ...marks }; };
 }
 
-export const changePlace = (messages, change) => (change.at === null || (change.at?.index === -1 && change.at.chatId == null) ? -Infinity : importPlace(messages, change));
+export const changePlace = (messages, change) => (change.at === null || (change.at?.index === -1 && change.at.chatId == null) ? -Infinity : markPlace(messages, change));
 
 export function orderedPlaces(messages, changes) {
   const places = changes.map(change => changePlace(messages, change));

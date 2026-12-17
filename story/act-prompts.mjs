@@ -78,7 +78,7 @@ export function battleStatusLines(result, n, battle = null) {
   return [
     ...half([
       { team: mine.team, line: (pos, mon) => `[{{user}}'s Pokémon${pos}: ${monText(mon, n)} | ${myMoves(mon, n)}]` },
-      { team: result.partner, line: (pos, mon) => `[${partnerName(battle)}'s Pokémon${pos}: ${monText(mon, n)}]` },
+      { team: result.partner, line: (pos, mon) => `[${mon.owner || partnerName(battle)}'s Pokémon${pos}: ${monText(mon, n)}]` },
     ]),
     ...half([
       { team: theirs.team.map(seen), line: (pos, mon) => `[Opponent's Pokémon${pos}${trainers[0]}: ${monText(mon, n)} | ${foeMoves(mon, n)}]` },
@@ -122,13 +122,13 @@ export function gimmickLine(gimmicks) {
   return `To ${orList(list.map(g => GIMMICK_PARTS[g][0]))}, write ${orList(list.map(g => GIMMICK_PARTS[g][1]))} after the move (e.g. player Thunderbolt ${example}).`;
 }
 
-export const OPPONENT_GIMMICK_LINE_DRAFT = (doWhat, words, example) => `To have the opponent ${doWhat}, write ${words} after its move (e.g. opponent Flamethrower ${example}).`;
+const OPPONENT_GIMMICK_LINE = (doWhat, words, example) => `To have the opponent ${doWhat}, write ${words} after its move (e.g. opponent Flamethrower ${example}).`;
 /** The same for the opponent's move (public PR #79): null for none */
-export function opponentGimmickLine(gimmicks) {
+function opponentGimmickLine(gimmicks) {
   const list = GIMMICK_ORDER.filter(g => gimmicks.includes(g));
   if (!list.length) return null;
   const example = EXAMPLE_FIRST.find(g => list.includes(g)) ?? list[0];
-  return OPPONENT_GIMMICK_LINE_DRAFT(orList(list.map(g => GIMMICK_PARTS[g][0])), orList(list.map(g => GIMMICK_PARTS[g][1])), example);
+  return OPPONENT_GIMMICK_LINE(orList(list.map(g => GIMMICK_PARTS[g][0])), orList(list.map(g => GIMMICK_PARTS[g][1])), example);
 }
 
 export const CONFIRMED_GIMMICK_LINES = Object.freeze({
@@ -201,9 +201,10 @@ ${MAINLINE_LINE}${ITEM_RULE_LINE}
   In the story, show the command being given (e.g. Pikachu is told to use Thunderbolt), not its result. The result comes in a later message.`;
 /** Added at the end of the double rule in a tag battle */
 export const PARTNER_RULE = "  A partner's Pokémon act on their own.";
+const TAG_ACT_RULES = `${DOUBLE_ACT_RULES}\n${PARTNER_RULE}`;
 
 export const actRules = (status, { tools = true, gimmicks = MAINLINE_GIMMICKS, opponent = [] } = {}) => {
-  const rules = { single: ACT_RULES, double: DOUBLE_ACT_RULES, tag: `${DOUBLE_ACT_RULES}\n${PARTNER_RULE}` }[battleKind(status)];
+  const rules = { single: ACT_RULES, double: DOUBLE_ACT_RULES, tag: TAG_ACT_RULES, titan: TAG_ACT_RULES }[battleKind(status)];
 
   const lines = [gimmickLine(gimmicks), opponentGimmickLine(opponent ?? [])].filter(Boolean).map(line => `\n  ${line}`).join('');
   const own = rules.replace(`\n${MAINLINE_LINE}`, () => lines);

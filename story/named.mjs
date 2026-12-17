@@ -11,8 +11,14 @@ const words = text => String(text ?? '').split(/[\s·,]+/).map(norm).filter(Bool
 
 const SPLIT = /[\s·,]+/, SPLIT_JA = /[\s·,・･、､]+/;
 
-const JAPANESE = Object.freeze({ ...named.ja });
-const WITH_JAPANESE = Object.freeze({ ...named.names, ...JAPANESE });
+export const SHOWDOWN_TRAINER = 'showdown:';
+const added = new Set(named.people014);
+const original = table => Object.freeze(Object.fromEntries(Object.entries(table).filter(([, key]) => !added.has(key))));
+const ORIGINAL = original(named.names), JAPANESE = original(named.ja);
+const ALL_NAMES = Object.freeze({ ...named.names, ...named.ja });
+const WITH_JAPANESE = Object.freeze({ ...ORIGINAL, ...JAPANESE });
+const variants = new Map(Object.entries(named.outfits ?? {}).flatMap(([key, faces]) =>
+  Object.values(faces).map(id => [SHOWDOWN_TRAINER + id, key])));
 
 const JA_HONORIFICS = ['さん', 'くん', '君', 'ちゃん', '様', 'さま', '先生', 'せんせい', '氏', '殿', 'どの', '先輩', 'せんぱい'];
 const JA_HONORIFIC_SUFFIX = [...JA_HONORIFICS].sort((a, b) => b.length - a.length); // attached forms - longest first
@@ -36,7 +42,7 @@ const titleNo = (word, titles) => {
 export const HONORIFICS = ['님', '씨', '군', '양', '선생', '선생님', '선배', '선배님', 'mr', 'mrs', 'ms', 'miss', 'mister', 'sir', 'madam', 'maam'];
 const HONORIFIC_SUFFIX = ['선생님', '선배님', '선배', '님', '씨']; // attached forms - longest first
 const unsuffixed = word => {
-  if (Object.hasOwn(named.names, word) || TITLES.has(word) || CLASSES.has(word)) return word;
+  if (Object.hasOwn(ORIGINAL, word) || TITLES.has(word) || CLASSES.has(word)) return word;
   const suffix = HONORIFIC_SUFFIX.find(s => word.length > s.length && word.endsWith(s));
   return suffix ? word.slice(0, -suffix.length) : word;
 };
@@ -48,9 +54,9 @@ const NO_NAME = '상대';
 
 const NAMELESS = ['이름 없음', '이름 모를', '무명', 'unnamed', 'nameless', 'no name'];
 
-function stripName({ wild = false, name, trainerClass, oldTitles = false, oldJapanese = false } = {}, names = named.names, ja = JAPANESE) {
+function stripName({ wild = false, name, trainerClass, oldTitles = false, oldJapanese = false } = {}, names = ORIGINAL, ja = JAPANESE) {
   if (wild || !name) return { hit: null, rest: [] };
-  if (!oldJapanese) names = names === named.names && ja === JAPANESE ? WITH_JAPANESE : { ...names, ...ja };
+  if (!oldJapanese) names = names === ORIGINAL && ja === JAPANESE ? WITH_JAPANESE : { ...names, ...ja };
   const titles = new Set([...TITLES, ...(oldTitles ? [] : MORE_TITLES)]);
   const strip = new Set([...titles, ...HONORIFICS, ...(oldJapanese ? [] : JA_HONORIFICS), ...CLASSES, ...words(trainerClass), norm(trainerClass), NO_NAME, ...NAMELESS.map(norm)]);
   const joined = list => list.map(w => w.key).join('');
@@ -102,7 +108,8 @@ const lastWord = (rest, ok = trailing) => {
 };
 
 function wholeNamed(name, names, ja) {
-  const text = readName(name, { ...names, ...ja });
+  const dictionary = names === named.names ? ALL_NAMES : names === ORIGINAL ? WITH_JAPANESE : { ...names, ...ja };
+  const text = readName(name, dictionary);
   const hits = [];
   for (const [list, ok] of [[matchersOf(names), trailing], [matchersOf(ja), trailingJa]]) {
     for (const m of list) {
@@ -117,7 +124,17 @@ function wholeNamed(name, names, ja) {
 }
 const titleStripped = battle => !!(battle.oldNamed || battle.oldTitles || battle.oldJapanese);
 
-export const namedTrainer = battle => namedIn(battle, named.names, JAPANESE);
+export function namedTrainer(battle) {
+  if (!battle?.showdownPeople014 || titleStripped(battle)) return namedIn(battle, ORIGINAL, JAPANESE);
+
+  const name = battle.name?.replace(/博士(?=$|さん|先生|[\s・])/gu, ' 博士');
+  const hit = namedIn({ ...battle, name }, named.names, named.ja);
+
+  return hit === 'showdown:greta' && /섬킹\s+나리/u.test(name) ? 'showdown:nanu' : hit;
+}
+
+export const trainerReading = ({ oldTitles, oldJapanese, oldNamed, showdownPeople014 }, name) =>
+  ({ name, oldTitles, oldJapanese, oldNamed, showdownPeople014 });
 
 export function namedIn(battle, names, ja = {}) {
   if (!battle || battle.wild || !battle.name) return null;
@@ -126,16 +143,18 @@ export function namedIn(battle, names, ja = {}) {
 
 export const personalName = battle => stripName(battle).rest.map(w => w.text).join(' ');
 
-export const SHOWDOWN_TRAINER = 'showdown:';
-
-export const isNamedSprite = key => typeof key === 'string' && Object.hasOwn(named.people, key);
+const personKey = key => variants.get(key) ?? key;
+export const isNamedSprite = key => typeof key === 'string' && Object.hasOwn(named.people, personKey(key));
 
 /** Picture key -> [Korean, English] name (official spelling) | null */
-export const namedPerson = key => (isNamedSprite(key) ? named.people[key] : null);
+export const namedPerson = key => (isNamedSprite(key) ? named.people[personKey(key)] : null);
 
-export const cardFace = key => (isNamedSprite(key) && Object.hasOwn(named.showdown, key) ? named.showdown[key] : null);
+export function cardFace(key, gen) {
+  if (variants.has(key)) return key.slice(SHOWDOWN_TRAINER.length);
+  return isNamedSprite(key) ? named.outfits[key]?.[gen] ?? named.showdown[key] ?? null : null;
+}
 
-export const namedGender = key => (isNamedSprite(key) ? named.gender[key] ?? null : null);
+export const namedGender = key => (isNamedSprite(key) ? named.gender[personKey(key)] ?? null : null);
 
 export const cardBounds = face => named.faceBounds?.[face] ?? poolBounds(face);
 

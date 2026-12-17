@@ -7,6 +7,21 @@ export const TITAN = Object.freeze({
 });
 
 export function titanShape(spec) {
+	if (spec.terapagosBoss) {
+
+		const mine = spec.p1.team, lead = mine.find(p => !startsFainted(p));
+		const allies = [];
+		for (const { name, count, phase } of spec.terapagosPartners) {
+			for (const member of spec.partner.team.slice(allies.length, allies.length + count)) {
+				allies.push({ ...member, partner: name, phase });
+			}
+		}
+		const early = allies.find(p => p.phase === 1 && !startsFainted(p));
+		const late = allies.find(p => p.phase === 3 && !startsFainted(p));
+		if (!lead || allies.length !== spec.partner.team.length) throw new Error('Invalid Terapagos party.');
+		const team = [lead, early, late, ...allies.filter(p => p !== early && p !== late), ...mine.filter(p => p !== lead)].filter(Boolean);
+		return { kind: 'titan', owners: early ? [null, early.partner] : [null], seats: { p1: { ...spec.p1, team }, p2: spec.p2 } };
+	}
 	if (!spec.wild || spec.raid || spec.wildTera || spec.foePartner || spec.p2?.team?.length !== 1
 		|| !spec.partner?.team?.length || !spec.partner.name || Array.isArray(spec.partner) || spec.partners?.length > 1) {
 		throw new Error('Titan battles require one wild boss and one partner trainer, without raid or wild Tera rules.');
@@ -23,13 +38,13 @@ const base = (self, scripts, name) => scripts?.[name] ?? Object.getPrototypeOf(s
 const TITAN_RULES = {
 	onBegin() {
 		if (!this.storyTitan) throw new Error('Titan format requires spec.titan.');
-		this.sides[0].active = [null, null];
-		this.sides[0].slotConditions = [{}, {}];
+		this.sides[0].active = this.storyTitan.owners.map(() => null);
+		this.sides[0].slotConditions = this.storyTitan.owners.map(() => ({}));
 		this.sides[1].active = [null];
 		this.sides[1].slotConditions = [{}];
 	},
 	onSwitchIn(pokemon) {
-		if (pokemon.side.n !== 1 || pokemon.m.titanHpScale) return;
+		if (this.storyWildTera?.terapagos || pokemon.side.n !== 1 || pokemon.m.titanHpScale) return;
 		const scale = this.storyTitan.hpMultiplier;
 		pokemon.m.titanHpScale = scale;
 		pokemon.baseMaxhp *= scale;

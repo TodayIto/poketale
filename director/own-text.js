@@ -2,6 +2,7 @@ import { checkLang, DEFAULT_LANG } from './lang.js';
 
 const KO = {
   'own.switchStyleQuestion': '{{trainerName}}[[는]] {{pokemonName}}[[를]] 내보내려 한다!\n포켓몬을 교체하시겠습니까?',
+  "own.teraStun": "{{pokemonNameWithAffix}}[[는]]\n충격으로 움직일 수 없다!",
 
   'own.itemObtained': '{{pokemonNameWithAffix}}[[는]]\n{{itemName}}[[를]] 손에 넣었다!',
 
@@ -70,6 +71,11 @@ const KO = {
   'own.raidBlownOut': '{{trainerName}}[[와]] 일행은\n굴 밖으로 날려지고 말았다...', // _Boss_17
   'own.raidWin': '신난다~!\n{{pokemonName}}[[를]] 쓰러뜨렸다!', // _Boss_08
   'own.raidAppeared': '{{pokemonName}}[[가]] 튀어나왔다!',
+  'own.terapagosPhase': '실드 {{phase}}/3\n테라파고스는 {{type}}타입이 되었다!',
+  'own.terapagosBreak': '테라파고스의 실드가 깨졌다!',
+  'own.terapagosBlock': '실드가 기술을 막았다!',
+  'own.terapagosReady': '테라스탈오브에 에너지가 가득 찼다!',
+  'own.ogerponMask': '가면 배틀 {{phase}}/4\n{{pokemonNameWithAffix}}[[는]] {{mask}}[[를]] 썼다!',
 
   'own.teraShield': '{{pokemonNameWithAffix}}[[는]]\n실드를 펼쳤다!',
   'own.teraShieldBreak': '{{pokemonNameWithAffix}}의\n실드가 깨졌다!',
@@ -165,6 +171,7 @@ const KO = {
 
 const EN = {
   'own.switchStyleQuestion': '{{trainerName}} is about to send out {{pokemonName}}!\nWould you like to switch Pokémon?',
+  "own.teraStun": "{{pokemonNameWithAffix}} is stunned\nand can't move!",
   'own.itemObtained': '{{pokemonNameWithAffix}} obtained\n{{itemName}}.', // default addItem
   'own.airBalloon': '{{pokemonNameWithAffix}} floats in the air\nwith its Air Balloon!', // items airballoon.start
   'own.airBalloonPopped': '{{pokemonNameWithAffix}}\'s\nAir Balloon popped!', // items airballoon.end
@@ -224,6 +231,11 @@ const EN = {
   'own.raidBlownOut': '{{trainerName}} was blown out of the den!',
   'own.raidWin': 'Victory!\n{{pokemonName}} was defeated!',
   'own.raidAppeared': '{{pokemonName}} appeared!',
+  'own.terapagosPhase': 'Shield {{phase}}/3\nTerapagos is now {{type}} type!',
+  'own.terapagosBreak': 'The shield shattered!',
+  'own.terapagosBlock': 'The shield blocked the move!',
+  'own.terapagosReady': 'The Tera Orb is fully charged!',
+  'own.ogerponMask': 'Phase {{phase}}/4\n{{pokemonNameWithAffix}} put on the {{mask}}!',
   'own.teraShield': '{{pokemonNameWithAffix}} raised\na shield!',
   'own.teraShieldBreak': '{{pokemonNameWithAffix}}\'s\nshield shattered!',
   'own.teraBlock': '{{pokemonNameWithAffix}}\nis unaffected by the move!',

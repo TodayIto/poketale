@@ -37,7 +37,8 @@ export function customInfo(holder, id) {
   const ownerMon = owner && typeof info.ownerMon === 'string' && info.ownerMon ? info.ownerMon : '';
 
   return { name: info.name, emoji: info.emoji, ...(effect ? { effect } : {}), ...(owner ? { owner } : {}), ...(ownerMon ? { ownerMon } : {}),
-    ...(owner && info.namedTokens === true ? { namedTokens: true } : {}) };
+    ...(owner && info.namedTokens === true ? { namedTokens: true } : {}),
+    ...(owner && info.showdownPeople014 === true ? { showdownPeople014: true } : {}) };
 }
 
 export function ownerName(state, id, speciesName = species => species) {
@@ -88,7 +89,7 @@ export function splitEmoji(text) {
 
 export function addCustomItem(state, id, info, { story = false } = {}) {
   if (!isCustomItem(id)) return;
-  const { name, emoji, effect, owner, ownerMon, tags, namedTokens } = info ?? {};
+  const { name, emoji, effect, owner, ownerMon, tags, namedTokens, showdownPeople014 } = info ?? {};
   const old = customInfo(state, id);
   const entry = old ? { ...old } : { name: String(name).trim(), emoji: emoji || DEFAULT_EMOJI };
   const disc = storyDisc(state, id); // the disc noted where it was first had stays (storyDiscs)
@@ -101,7 +102,8 @@ export function addCustomItem(state, id, info, { story = false } = {}) {
     entry.owner = who;
     if (typeof ownerMon === 'string' && ownerMon) entry.ownerMon = ownerMon; else delete entry.ownerMon;
     if (namedTokens === true) entry.namedTokens = true; else delete entry.namedTokens;
-  } else if (!story && given('owner')) { delete entry.owner; delete entry.ownerMon; delete entry.namedTokens; }
+    if (showdownPeople014 === true) entry.showdownPeople014 = true; else delete entry.showdownPeople014;
+  } else if (!story && given('owner')) { delete entry.owner; delete entry.ownerMon; delete entry.namedTokens; delete entry.showdownPeople014; }
   state.customItems = { ...state.customItems, [id]: withTags(entry) };
 }
 
