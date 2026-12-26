@@ -908,7 +908,7 @@ function sidesOf(read, sides = {}, namer = null) {
   const person = factPerson(sides.firstPerson);
   const who = { mine: person.subj, person, firstPerson: sides.firstPerson === true,
     theirs: sides.theirs || read.players?.theirs || 'Opponent', wild: !!sides.wild,
-    partner: sides.partner ?? null, second: sides.second ?? null, allies: sides.allies, boss: sides.boss, sameHpQuiet: !!sides.sameHpQuiet };
+    partner: sides.partner ?? null, second: sides.second ?? null, allies: sides.allies, boss: sides.boss, sameHpQuiet: !!sides.sameHpQuiet, over: sides.over ?? null };
   return { ...who, clash: namer ? clashesOf(read, namer, who) : new Set() };
 }
 
@@ -949,6 +949,26 @@ function sentOutText(owner, mons, sides) {
   if (owner === 'theirs' && sides.boss) return ENCOUNTER_KEY_EN.appeared(sides.boss, mons);
   if (owner === 'theirs' && sides.wild) return `Wild ${mons} appeared`;
   return `${ownerName(owner, sides)} sent out ${mons}`;
+}
+
+const andList = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
+
+function openingSent(mons, namer, sides) {
+  const { gone, count, at } = sides.over ?? {}, out = mons.slice(0, count);
+  if (!gone || out.length < count) return null;
+  const inPlace = out.filter((_, i) => at.includes(i)), kept = out.filter((_, i) => !at.includes(i));
+  const said = new Set(gone.map(m => nameKey(m, namer)));
+  if (!inPlace.length || inPlace.some(m => said.has(nameKey(m.real ?? m, namer)))) return null;
+  return { count, text: () => {
+    const came = andList(inPlace.map(m => sentMonText(m, namer))), stayed = andList(gone.map(m => monText(m, namer)));
+    return sentOutText('mine', `${came}${inPlace.at(-1).real ? ',' : ''} instead of ${stayed}${kept.length ? `, and ${andList(kept.map(m => sentMonText(m, namer)))}` : ''}`, sides);
+  } };
+}
+
+function openingTexts(read, namer, sides) {
+  if (!sides.over) return new Map();
+  const mons = read.turns.flatMap(t => t.events).filter(e => e.type === 'switch' && ownerOf(e.mon, sides) === 'mine').map(e => e.mon), open = openingSent(mons, namer, sides);
+  return new Map(open ? mons.slice(0, open.count).map((m, i) => [m, i ? () => '' : open.text]) : []);
 }
 
 export const OWNED_EN = { trainer: (owner, name) => `${owner}'s ${name}`, wild: name => `Wild ${name}` };
@@ -1235,7 +1255,7 @@ export function keyLines(read, namer, sides = {}, { battle = null, own = null } 
 
   const who = sidesOf(read, encounter ? { ...sides, boss: battle?.terapagosBoss ? null : ENCOUNTER_KEY_EN.boss[encounter], sameHpQuiet: !!battle?.terapagosBoss,
     allies: keyAllies(read, battle) } : sides, namer);
-  const ctx = reasonCtx(read, battle, own);
+  const ctx = reasonCtx(read, battle, own), opening = openingTexts(read, namer, who);
   const byTurn = new Map();
   for (const t of read.turns) {
     const turn = Math.max(1, t.turn);
@@ -1244,7 +1264,7 @@ export function keyLines(read, namer, sides = {}, { battle = null, own = null } 
   const lines = [];
   for (const [turn, events] of byTurn) {
     const compact = events.some(e => e.hitMove !== undefined) ? hitFollowups(events) : events;
-    const sentences = compact.map(e => eventText(e, namer, who, ctx)).filter(Boolean);
+    const sentences = compact.map(e => (e.type === 'switch' ? opening.get(e.mon)?.() : null) ?? eventText(e, namer, who, ctx)).filter(Boolean);
     if (!encounter || sentences.length) lines.push(`Turn ${turn}: ${sentences.join('. ')}${sentences.length ? '.' : ''}`);
   }
   return lines;
@@ -1255,14 +1275,20 @@ export function turnSpan(read, format = 'key') {
   return list.length ? { fromTurn: Math.min(...list), toTurn: Math.max(...list) } : null;
 }
 
-export function summaryLine(read, namer, { evolutions = [], sides = {}, ended = false } = {}) {
-  const s = read.summary;
+export const withAllies = (sides, read, battle) => (read?.encounter ? { ...sides, allies: keyAllies(read, battle) } : sides);
+
+export function summaryLine(read, namer, { evolutions = [], sides: given = {}, ended = false, battle = null } = {}) {
+  const s = read.summary, sides = withAllies(given, read, battle);
   const who = sidesOf(read, sides, namer);
   const list = mons => mons.map(m => sentMonText(m, namer)).join(', ') || '-';
   const parts = [];
-  for (const owner of OWNERS) {
-    const sent = s.sent.filter(m => ownerOf(m, who) === owner);
-    if (sent.length) parts.push(`${sentOutText(owner, list(sent), who)}.`);
+
+  const allies = [...new Set(Object.values(who.allies ?? {}))].map(name => Object.keys(who.allies).filter(seat => who.allies[seat] === name));
+  for (const owners of [['mine'], ...allies, ...OWNERS.slice(1).map(owner => [owner])]) {
+    const [owner] = owners, sent = s.sent.filter(m => owners.includes(ownerOf(m, who)));
+    const open = owner === 'mine' ? openingSent(sent, namer, who) : null, rest = open ? sent.slice(open.count) : sent;
+    if (open) parts.push(`${open.text()}.`);
+    if (rest.length) parts.push(`${sentOutText(owner, list(rest), who)}.`);
   }
   for (const e of s.gimmicks ?? []) parts.push(`${gimmickText(e, namer, who)}.`);
   const facts = endFacts(read, namer, { evolutions, sides, ended, faintReasons: true });
@@ -1302,13 +1328,13 @@ export function sceneNames(read, namer, sides, battle) {
   const who = sidesOf(read, read.encounter ? { ...sides, allies: keyAllies(read, battle) } : sides, namer);
   const boss = m => ['max', 'tera'].includes(read.encounter) && m?.side === 'theirs';
   const wild = m => sides.wild && m.side === 'theirs';
-  const owner = m => ownerName(ownerOf(m, who), who);
+  const owner = m => ownerName(ownerOf(m, who), who), opening = openingTexts(read, namer, who);
   return {
     boss, owner, person: who.person,
     name: (m, actor = false) => boss(m) ? `the raid boss ${monText(m, namer)}`
       : wild(m) ? `the wild ${monText(m, namer)}` : actor ? userText(m, namer, who, false) : monName(m, namer, who),
     switchIn: m => boss(m) ? `The raid boss ${sentMonText(m, namer)} appeared`
-      : sentOutText(ownerOf(m, who), sentMonText(m, namer), who),
+      : opening.get(m)?.() ?? sentOutText(ownerOf(m, who), sentMonText(m, namer), who),
     weather: id => WEATHER_EN[id]?.[0],
     cheer: (m, kind) => ENCOUNTER_KEY_EN.raid.cheer(owner(m), kind),
     reset: ENCOUNTER_KEY_EN.raid.reset,

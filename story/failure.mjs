@@ -3,13 +3,13 @@ import { say } from './screen-text.mjs';
 /** Kinds of why (screen text fail.why.<kind>) */
 export const WHY = Object.freeze(Object.fromEntries([
   'noChat', 'chatGone', 'chatMoved', 'oocMoved', 'blockGone', 'blockBroken', 'unreadable', 'denied', 'noMainScreen', 'writeBlocked', 'replying',
-  'storyOn', 'busy', 'inBattle', 'ironMode', 'emptyParty', 'allFainted', 'unresumable', 'notOpened', 'noRecord', 'parkFailed', 'notPicture',
+  'storyOn', 'busy', 'inBattle', 'ironMode', 'emptyParty', 'allFainted', 'unresumable', 'notOpened', 'noRecord', 'parkFailed', 'notPicture', 'spriteFile', 'spriteShape', 'spriteFull', 'spriteNoThrow', 'spriteNoFront', 'spriteGone',
   'download', 'aiCall', 'aiFail', 'aiMany', 'noBlock', 'badBlock', 'sceneMoved', 'battlesOff', 'noScene', 'usedUp', 'raidClosed', 'teraClosed', 'slotFile', 'slotVersion', 'slotBig', 'slotEmpty', 'noFormat', 'unknown'
 ].map(kind => [kind, kind])));
 
 export const WHAT = Object.freeze(Object.fromEntries([
   'open', 'resume', 'retry', 'discard', 'restore', 'send', 'sendOn', 'result', 'storyEnd', 'autosave', 'record', 'buttons',
-  'settings', 'picture', 'pictureRemove', 'compat', 'action', 'screen', 'forge', 'fish', 'zone', 'importOpen', 'import', 'importCancel', 'debugAdd', 'debugEdit', 'debugHeal', 'debugBadges', 'botSetting', 'botGuide',
+  'settings', 'picture', 'pictureRemove', 'sprite', 'spriteRemove', 'compat', 'action', 'screen', 'forge', 'fish', 'zone', 'importOpen', 'import', 'importCancel', 'debugAdd', 'debugEdit', 'debugHeal', 'debugBadges', 'botSetting', 'botGuide',
   'slotSave', 'slotLoad', 'slotFile', 'slotExport', 'slotDelete', 'den', 'latest', 'format'
 ].map(what => [what, what])));
 

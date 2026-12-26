@@ -1,5 +1,5 @@
 // from pokerogue src/battle-scene.ts @ 7d7da4a8 (AGPL-3.0-only)
-// Modified for PokeTale on 2026-12-13. See view/LICENSE-NOTE.md.
+// Modified for PokeTale on 2026-12-26. See view/LICENSE-NOTE.md.
 // from pokerogue src/field/arena.ts @ 7d7da4a8 (AGPL-3.0-only)
 // from pokerogue src/field/arena-base.ts @ 7d7da4a8 (AGPL-3.0-only)
 // from pokerogue src/phases/summon-phase.ts @ 7d7da4a8 (AGPL-3.0-only)
@@ -79,7 +79,7 @@ export class BattleScene extends Phaser.Scene {
     this.encounter = new BattleEncounter(this); // battle start sequence (view/encounter.js)
     this.stopTapBack = installTapBack(this); // view/ui/tap-back.js
   }
-  async prepare({ mons, moves = [], biome, biomeProps, enemyTrainer, enemyBlack, playerTrainer, playerBlack, enemyTrainer2, enemyBlack2, double = false, tag = false, raid = null, titan = false }) {
+  async prepare({ mons, moves = [], biome, biomeProps, enemyTrainer, enemyBlack, playerTrainer, playerBlack, playerSheet, enemyTrainer2, enemyBlack2, double = false, tag = false, raid = null, titan = false }) {
     this.raid = raid ?? null;
 
     this.double = titan ? TITAN : double && raid?.slots > 2 ? QUAD : !!double; // more than two of ours: the 4-slot raid layout (positions.js QUAD)
@@ -90,7 +90,7 @@ export class BattleScene extends Phaser.Scene {
     if (biome != null && !biomeKey(biome)) this.assets.diagnostics.push({ unknownBiome: String(biome) });
     const props = chooseBiomeProps(arena, biomeProps);
     await Promise.all([this.assets.preload(mons, arena, this.double, props), loadFont(this.assets.base), this.audio.preload(mons), this.effects.preload(), this.tera.preload(), this.dynamax.preload(), this.levels.preload(),
-      this.encounter.preload({ enemyTrainer, enemyBlack, playerTrainer, playerBlack, enemyTrainer2, enemyBlack2 }),
+      this.encounter.preload({ enemyTrainer, enemyBlack, playerTrainer, playerBlack, playerSheet, enemyTrainer2, enemyBlack2 }),
       this.assets.image('pb_particles', 'images/effects/pb_particles.png', BAG_ICONS.pb_particles), // ball-open particles (loading-scene.ts also loads them up front)
       this.raid ? this.assets.image('pb_tray_ball', 'images/ui/pb_tray_ball.png') : null]) // a raid's faint balls (view/raid-status.js)
       .finally(this.assets.clearPrefetch);
@@ -140,17 +140,18 @@ export class BattleScene extends Phaser.Scene {
     if (partner) info.setPartner(true);
     this.audio.startBattleMusic();
 
-    if (fromBall && player && !partner) await this.encounter?.throwFromPlayer();
+    const hand = fromBall && player && !partner ? await this.encounter?.throwFromPlayer() : null;
 
     const key = pokemon.ballFrame = ballFrame(ball); // recall flashes the same colour
     if (fromBall) {
-      const ball = this.add.sprite(player ? 36 : 248, player ? 80 : 44, 'pb', key).setOrigin(0.5, 0.625);
+      const ball = this.add.sprite(hand ? Math.min(hand.x, pokemon.placement.x) : player ? 36 : 248, hand ? hand.y : player ? 80 : 44, 'pb', key).setOrigin(0.5, 0.625);
       this.field.add(ball);
       const [, fy] = pokemon.getFieldPositionOffset(); // summon-phase.ts:143 fpOffset
+      const top = (player ? 70 : 34) + fy; // up 10 first, from a higher hand too
       await Promise.all([
         tween(this, { targets: ball, duration: 650, x: pokemon.placement.x }),
         (async () => {
-          await tween(this, { targets: ball, duration: 150, ease: 'Cubic.easeOut', y: (player ? 70 : 34) + fy });
+          await tween(this, { targets: ball, duration: 150, ease: 'Cubic.easeOut', y: hand ? Math.min(top, hand.y - 10) : top });
           await tween(this, { targets: ball, duration: 500, ease: 'Cubic.easeIn', angle: 1440, y: pokemon.placement.y });
         })(),
       ]);

@@ -1,5 +1,5 @@
 // from pokerogue src/phases/encounter-phase.ts (doEncounter, doEncounterCommon) @ 7d7da4a8 (AGPL-3.0-only)
-// Modified for PokeTale on 2026-12-16. See view/LICENSE-NOTE.md.
+// Modified for PokeTale on 2026-12-26. See view/LICENSE-NOTE.md.
 // from pokerogue src/phases/battle-phase.ts (hideEnemyTrainer) @ 7d7da4a8 (AGPL-3.0-only)
 // from pokerogue src/phases/summon-phase.ts (preSummon's player ball throw) @ 7d7da4a8 (AGPL-3.0-only)
 // from pokerogue src/field/trainer.ts (sprites, tint/untint, playAnim) @ 7d7da4a8 (AGPL-3.0-only)
@@ -22,6 +22,28 @@ const ENTER_DISTANCE = 300, TRAINER_STEP = 16;
 
 const ITEM_TRAINER = Object.freeze({ single: Object.freeze([44, 186]), double: Object.freeze([26, 186]), quad: Object.freeze([184, 150]) });
 export const itemTrainerSpot = double => ITEM_TRAINER[double === QUAD ? 'quad' : double ? 'double' : 'single'];
+
+const PLAYER_SHEET = 'player_sheet', SHEET_FEET = 132;
+
+const BALL_AT = 750, SLIDE_OUT = 1000, PLAYER_X = 106, OUT_X = -36;
+
+const BALL_X = 36, SHEET_BALL_AT = Math.round((SLIDE_OUT * (PLAYER_X - BALL_X)) / (PLAYER_X - OUT_X));
+
+export function throwTimes({ frames, release }) {
+  const opens = frames.slice(0, release - 1).reduce((sum, [, ms]) => sum + ms, 0);
+  const slide = Math.max(0, opens - SHEET_BALL_AT);
+  return { start: Math.max(0, SHEET_BALL_AT - opens), slide, ball: slide + SHEET_BALL_AT };
+}
+
+export function handOf(rgba, w, h) {
+  const rows = x => Array.from({ length: h }, (_, y) => y).filter(y => rgba[(y * w + x) * 4 + 3] >= 128);
+  for (let x = w - 1; x >= 0; x--) {
+    if (!rows(x).length) continue;
+    const at = [x, x - 1, x - 2].filter(v => v >= 0), ys = at.flatMap(rows);
+    return [at.at(-1), Math.round(ys.reduce((sum, y) => sum + y, 0) / ys.length)];
+  }
+  return null;
+}
 
 const BLACK_SHADOW = Object.freeze({ enemy: Object.freeze({ x: -1, y: 1 }), player: Object.freeze({ x: 1, y: 1 }), alpha: 0x55 / 0xff });
 
@@ -70,7 +92,7 @@ export class BattleEncounter {
     this.enemyTrainer = null; this.playerTrainer = null; this.itemTrainer = null;
   }
 
-  async preload({ enemyTrainer, enemyBlack = false, playerTrainer, playerBlack = false, enemyTrainer2, enemyBlack2 = false } = {}) {
+  async preload({ enemyTrainer, enemyBlack = false, playerTrainer, playerBlack = false, playerSheet = null, enemyTrainer2, enemyBlack2 = false } = {}) {
     this.enemyBlack = enemyBlack; this.playerBlack = playerBlack; this.enemyBlack2 = enemyBlack2;
     const { trainers } = await fieldAtlases();
     const pick = (name, ok, fallback, what) => {
@@ -91,7 +113,42 @@ export class BattleEncounter {
     this.playerKey = pick(playerTrainer, key => PLAYER_TRAINERS.includes(key) || ['m', 'f'].includes(key), PLAYER_TRAINERS[0], 'player trainer');
     if (['m', 'f'].includes(this.playerKey)) this.playerKey = `trainer_${this.playerKey}_back`;
     const enemy = enemyTrainer != null || this.scene.options.wild === false;
-    await Promise.all([this.load(this.playerKey), this.load(`${this.playerKey}_pb`), enemy ? this.loadEnemy() : null]);
+    this.playerSheet = playerSheet;
+    await Promise.all([this.loadPlayer(), enemy ? this.loadEnemy() : null]);
+  }
+  /** My own sheet, else (none, or it cannot be read) PokeRogue's back sprite */
+  async loadPlayer() {
+    if (this.playerSheet) {
+      try { return await this.loadSheet(); } catch (error) {
+        this.scene.assets.life.check();
+        this.diagnostics.push(`player sheet unavailable (${error?.message ?? error})`);
+        this.playerSheet = null;
+      }
+    }
+    await Promise.all([this.load(this.playerKey), this.load(`${this.playerKey}_pb`)]);
+  }
+  async loadSheet() {
+    const s = this.scene;
+    if (s.textures.exists(PLAYER_SHEET) && this.playerHand !== undefined) return;
+    const img = await s.assets.loadImageOnce(this.playerSheet.src);
+    s.assets.life.check();
+    const [frameWidth, frameHeight] = this.playerSheet.cell;
+    if (!s.textures.exists(PLAYER_SHEET)) s.textures.addSpriteSheet(PLAYER_SHEET, img, { frameWidth, frameHeight });
+    this.playerHand = this.playerSheet.hand ?? this.findHand(img);
+  }
+  findHand(img) {
+    const { cell: [w, h], frames, release } = this.playerSheet, cell = frames[release - 1][0], cols = Math.floor(img.width / w);
+    const g = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d');
+    g.drawImage(img, (cell % cols) * w, Math.floor(cell / cols) * h, w, h, 0, 0, w, h);
+    return handOf(g.getImageData(0, 0, w, h).data, w, h);
+  }
+
+  makePlayer(x, feet) {
+    const shadow = this.playerBlack && !this.playerSheet ? BLACK_SHADOW.player : null;
+    if (!this.playerSheet) return this.makeFigure(this.playerKey, x, feet, shadow);
+    const figure = this.makeFigure(PLAYER_SHEET, x, feet - 186 + SHEET_FEET);
+    figure.sprite.setFrame(this.playerSheet.frames[0][0]);
+    return figure;
   }
   /** Enemy sprites (both with two opposing trainers) */
   async loadEnemy() {
@@ -186,13 +243,13 @@ export class BattleEncounter {
     if (kind === 'wild' && !enemy) throw new Error('Wild encounter needs the enemy MonView');
     const wild = kind === 'wild' ? [{ position: 'enemy', mon: enemy }, ...others] : [];
     for (const { position } of wild) if (teamOf(checkPosition(s.double, position)) !== 'enemy') throw new Error(`Wild mon on the player side: ${position}`);
-    await Promise.all([kind === 'trainer' ? this.loadEnemy() : null, this.load(this.playerKey), this.load(`${this.playerKey}_pb`)]);
+    await Promise.all([kind === 'trainer' ? this.loadEnemy() : null, this.loadPlayer()]);
     const assets = await Promise.all(wild.map(({ mon }) => s.assets.mon(mon, false)));
     s.life.check();
     const [, arenaPlayer, arenaEnemy] = s.biomeObjects;
 
     this.playerTrainer?.container.destroy(); this.enemyTrainer?.container.destroy();
-    const player = this.playerTrainer = this.makeFigure(this.playerKey, 406, 186, this.playerBlack ? BLACK_SHADOW.player : null);
+    const player = this.playerTrainer = this.makePlayer(406, 186);
     arenaPlayer.x = 300; arenaEnemy.x = -280;
     s.field.addAt(player.container, s.field.getIndex(arenaEnemy) + 1);
     const enemyTargets = [arenaEnemy];
@@ -260,11 +317,11 @@ export class BattleEncounter {
   async itemTrainerIn() {
     const s = this.scene;
     s.requireReady();
-    await this.load(this.playerKey);
+    await this.loadPlayer();
     s.life.check();
     this.itemTrainer?.container.destroy();
     const [x, feet] = itemTrainerSpot(s.double);
-    const trainer = this.itemTrainer = this.makeFigure(this.playerKey, x - ENTER_DISTANCE, feet, this.playerBlack ? BLACK_SHADOW.player : null);
+    const trainer = this.itemTrainer = this.makePlayer(x - ENTER_DISTANCE, feet);
     s.field.addAt(trainer.container, s.field.getIndex(s.biomeObjects[2]) + 1);
     await tween(s, { targets: trainer.container, x, duration: 2000 });
   }
@@ -281,11 +338,25 @@ export class BattleEncounter {
   async throwFromPlayer() {
     const s = this.scene, trainer = this.playerTrainer?.container, figures = this.playerTrainer?.figures;
     if (!trainer?.visible) return;
+    if (this.playerSheet) return this.throwFromSheet(trainer, this.playerTrainer.sprite);
     const key = `${this.playerKey}_pb`;
     const frame = name => { if (trainer.active) for (const figure of figures) figure.setFrame(name); };
     for (const figure of figures) figure.setTexture(key);
     s.time.delayedCall(562, () => { frame('2'); s.time.delayedCall(64, () => frame('3')); });
-    s.tweens.add({ targets: trainer, x: -36, duration: 1000, onComplete: () => trainer.setVisible(false) });
-    await delay(s, 750);
+    s.tweens.add({ targets: trainer, x: OUT_X, duration: SLIDE_OUT, onComplete: () => trainer.setVisible(false) });
+    await delay(s, BALL_AT);
+  }
+
+  async throwFromSheet(trainer, sprite) {
+    const s = this.scene, { start, slide, ball } = throwTimes(this.playerSheet);
+    let at = start;
+    for (const [cell, ms] of this.playerSheet.frames) {
+      s.time.delayedCall(at, () => { if (trainer.active) sprite.setFrame(cell); });
+      at += ms;
+    }
+    s.tweens.add({ targets: trainer, x: OUT_X, delay: slide, duration: SLIDE_OUT, onComplete: () => trainer.setVisible(false) });
+    await delay(s, ball);
+    const [w, h] = this.playerSheet.cell, hand = this.playerHand;
+    return hand && trainer.active ? { x: trainer.x + hand[0] + 0.5 - w / 2, y: trainer.y + hand[1] + 0.5 - h } : undefined;
   }
 }

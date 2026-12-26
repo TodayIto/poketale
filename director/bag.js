@@ -1,4 +1,4 @@
-import { installBag, checkBagItem, chooseBagItem, chooseBagParts, BAG_ITEMS, isBall, bagItem, onNoPokemon } from '../engine/bag.mjs';
+import { installBag, bagResult, checkBagItem, chooseBagItem, chooseBagParts, BAG_ITEMS, isBall, bagItem, onNoPokemon } from '../engine/bag.mjs';
 import { BALLS } from '../engine/capture.mjs';
 import catchRates from '../data/catch-rates.json' with { type: 'json' };
 import ko from './text-bag-ko.json' with { type: 'json' };
@@ -134,6 +134,22 @@ export function createBag({ sim, battle, names, spec, wild, lang = DEFAULT_LANG 
     owns: choice => typeof choice === 'object' && (!!choice?.bag || Array.isArray(choice?.parts)),
     commit: choice => (choice.bag ? chooseBagItem(battle, choice.bag)
       : chooseBagParts(battle, choice.parts.map(part => (typeof part === 'string' ? part : part.bag)))).ok,
+
+    hold(now) {
+      const used = new Map();
+      for (const { item } of bagResult(battle).itemsUsed ?? []) used.set(item, (used.get(item) ?? 0) + 1);
+      const more = Object.keys(now).filter(id => (BAG_ITEMS[id] || isBall(id)) && now[id] > 0);
+      for (const id of new Set([...counts.keys(), ...more])) counts.set(id, Math.max(0, (now[id] ?? 0) - (used.get(id) ?? 0)));
+    },
+    /** Whether the bag has what a choice uses */
+    covers(choice) {
+      const taken = new Map();
+      for (const part of choice.bag ? [choice.bag] : choice.parts.map(part => part?.bag).filter(Boolean)) {
+        if (!(left(part.item, taken) > 0)) return false;
+        taken.set(part.item, (taken.get(part.item) ?? 0) + 1);
+      }
+      return true;
+    },
 
     spend(id) { if (counts.get(id) > 0) counts.set(id, counts.get(id) - 1); },
 

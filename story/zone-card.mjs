@@ -29,7 +29,7 @@ export function zoneCardView(zone, { lang, sim, mem = {}, buttonsOff = false, ba
   const tableName = zone.place?.[lang === 'en' ? 'en' : 'ko']?.[0] ?? null;
   const place = tableName ?? (zone.zone.place || placeName(zone.terrain, lang));
   const sub = [regionName(zone.region, lang), placeName(zone.terrain, lang)].filter(Boolean).join(' · ');
-  const rows = zone.rows.map(r => (r.seen ? { seen: true, species: r.species, name: speciesName(r.species), freq: r.freq, spriteId: spriteId(r.species), searching: !!r.searching } : { seen: false }));
+  const rows = zone.rows.map(r => (r.seen ? { seen: true, species: r.species, name: speciesName(r.species), freq: r.freq, spriteId: spriteId(r.species), searching: !!r.searching, ...(r.once ? { once: true } : {}) } : { seen: false }));
   const past = zone.past;
 
   const fighting = !!zone.fighting || zone.history.some(r => r.battle && r.phase !== 'discarded' && battleNow(r.battle)?.status === 'progress');
@@ -57,7 +57,7 @@ export function zoneCardView(zone, { lang, sim, mem = {}, buttonsOff = false, ba
       : zone.ended ? null : { action: 'zonego', label: say(lang, 'zone.go'), grey: (zone.locked && !mem.found) || elsewhere };
   const scene = sceneOf(zone.terrain);
   return { key: zone.key, phase: past ? 'past' : 'open', place, sub, look: lookOf(zone), scene, time: fieldTime(scene, zone.time), arena: arenaOf(zone.terrain), water: zone.water, rows,
-    tries: zone.tries, ended: zone.ended, locked: zone.locked, why: zone.why,
+    tries: zone.ended ? { ...zone.tries, left: 0 } : zone.tries, ended: zone.ended, locked: zone.locked, why: zone.why,
 
     ...(zone.tera?.available && !past && !zone.ended ? { tera: say(lang, 'zone.tera.ready') } : {}),
     search: zone.search ? { species: zone.search, spriteId: spriteId(zone.search) } : null,
@@ -69,6 +69,8 @@ export function zoneCardView(zone, { lang, sim, mem = {}, buttonsOff = false, ba
     repel: !past && zone.repel ? { id: zone.repel, name: names.item(zone.repel), icon: itemIcon(zone.repel, sim) } : null,
     den: denView(zone, { lang, names, battleNow, open, buttonsOff, busy: !!mem.busy, elsewhere }),
     wish: zone.wish && !past && !buttonsOff && !zone.den ? { label: say(lang, 'zone.den.wish', { item: names.item('wishingpiece') }), off: !!mem.busy || !!zone.waiting } : null,
+
+    folded: !!mem.folded && !past && !buttonsOff && !own?.act, foldable: !past && !buttonsOff && !own?.act && mem.folded !== undefined, grow: !!mem.grow,
     rustle: !!mem.rustle, found: !!mem.found, busy: !!mem.busy, note: mem.note ?? null, buttonsOff };
 }
 
@@ -108,6 +110,7 @@ function lastTry(z, { lang, names, sim, speciesName, spriteId, row = null }) {
   }
 }
 
+const ICON_INFINITY = '<svg viewBox="0 0 26 13" role="img" aria-label="∞"><path d="M13 6.5C10.8 3.4 9 2 6.7 2a4.5 4.5 0 0 0 0 9C9 11 10.8 9.6 13 6.5s4-4.5 6.3-4.5a4.5 4.5 0 0 1 0 9C17 11 15.2 9.6 13 6.5z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg>';
 const ICON_SEARCH = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.6" cy="6.6" r="4.3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.8 9.8 14 14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 function btn(key, action, inner, { cls = '', label = '', item = '', off = false, style = '' } = {}) {
   return `<button type="button" class="x-risu-pkb-btn${cls ? ` ${cls}` : ''} x-risu-pkbk-${safeKey(key)} x-risu-pkba-${action}${item ? ` x-risu-pkbs-${safeKey(item)}` : ''} x-risu-pkbi-{{chat_index}}"`
@@ -117,13 +120,13 @@ function btn(key, action, inner, { cls = '', label = '', item = '', off = false,
 const img = (src, cls) => `<img class="${cls}"${src == null ? '' : ` src="${esc(src)}"`} alt="" loading="lazy">`;
 const directPicture = slot => slot.url ?? panelSpriteUrl(slot.spriteId, slot.shiny);
 
-const pips = ({ left, max }) => `<span class="x-risu-pkb-znpips">${Array.from({ length: max }, (_, i) => `<i class="x-risu-pkb-znpip${i < left ? '' : ' x-risu-pkb-znused'}"></i>`).join('')}</span>`;
+const pips = ({ left, max }) => (max === Infinity ? `<span class="x-risu-pkb-znpips x-risu-pkb-zninf${left ? '' : ' x-risu-pkb-znused'}">${ICON_INFINITY}</span>` : !max ? '' : `<span class="x-risu-pkb-znpips">${Array.from({ length: max }, (_, i) => `<i class="x-risu-pkb-znpip${i < left ? '' : ' x-risu-pkb-znused'}"></i>`).join('')}</span>`);
 
 function listRows(view, lang, picture) {
   const live = !view.ended && !view.buttonsOff;
   return view.rows.map(r => {
     if (!r.seen) return '<div class="x-risu-pkb-znrow x-risu-pkb-znunseen"><span class="x-risu-pkb-znq"></span><span class="x-risu-pkb-znn">---</span></div>';
-    const find = live ? btn(view.key, 'zonesearch', `${ICON_SEARCH}<span>${esc(say(lang, 'zone.search'))}</span>`, { cls: 'x-risu-pkb-znsb', item: r.species, off: view.busy }) : '';
+    const find = live && !r.once ? btn(view.key, 'zonesearch', `${ICON_SEARCH}<span>${esc(say(lang, 'zone.search'))}</span>`, { cls: 'x-risu-pkb-znsb', item: r.species, off: view.busy }) : '';
     return `<div class="x-risu-pkb-znrow${r.searching ? ' x-risu-pkb-znon' : ''}"><span class="x-risu-pkb-znic">${img(picture({ spriteId: r.spriteId }), 'x-risu-pkb-znicp')}</span>`
       + `<span class="x-risu-pkb-znn">${esc(r.name)}</span><span class="x-risu-pkb-znf x-risu-pkb-znf-${r.freq}">${esc(say(lang, `zone.freq.${r.freq}`))}</span>${find}</div>`;
   }).join('');
@@ -230,16 +233,21 @@ const historyToggle = (view, lang) => (!view.history.length || view.buttonsOff ?
   : btn(view.key, 'zonehist', `${ICON_LIST}<span>${esc(say(lang, 'zone.hist'))}</span><b>${view.history.length}</b>`,
     { cls: `x-risu-pkb-znht${view.histOpen ? ' x-risu-pkb-znhton' : ''}`, label: say(lang, 'zone.hist') }));
 
+const ICON_FOLD = '<svg viewBox="0 0 10 10" aria-hidden="true"><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M1.5 6.8 5 3.2l3.5 3.6"/></svg>';
+/** The band's fold button (the shop card's - turned over while folded) */
+const foldButton = (view, lang) => (!view.foldable && !view.folded ? ''
+  : btn(view.key, view.folded ? 'zoneopen' : 'zonefold', ICON_FOLD, { cls: `x-risu-pkb-x x-risu-pkb-znfold${view.folded ? ' x-risu-pkb-znfolded' : ''}`, label: say(lang, view.folded ? 'zone.open' : 'zone.fold'), off: view.busy }));
+
 const redoAsk = (view, lang) => (!view.ask ? '' : `<div class="x-risu-pkb-pop"><div class="x-risu-pkb-dlg"><div class="x-risu-pkb-ask">${esc(say(lang, 'zone.redo.ask', { n: view.ask.cancels }))}</div>`
   + `<div class="x-risu-pkb-duo">${btn(view.key, 'zoneredono', esc(say(lang, 'card.cancel')), { cls: 'x-risu-pkb-sec' })}${btn(view.key, 'zoneredook', esc(say(lang, 'card.retry')), { item: `n${view.ask.n}` })}</div></div></div>`);
 
 export function renderZoneInside(view, lang, { picture = directPicture, battleLine = plainBattleLine(lang) } = {}) {
   const past = view.phase === 'past';
   const look = past ? 'locked' : `zn${view.look}`;
-  const head = `<div class="x-risu-pkb-hd"><span class="x-risu-pkb-znhdi"></span><span class="x-risu-pkb-hdt">${esc(say(lang, past ? 'zone.band.past' : 'zone.band'))}</span>${historyToggle(view, lang)}</div>`;
+  const head = `<div class="x-risu-pkb-hd"><span class="x-risu-pkb-znhdi"></span><span class="x-risu-pkb-hdt">${esc(say(lang, past ? 'zone.band.past' : 'zone.band'))}</span>${view.folded ? '' : historyToggle(view, lang)}${foldButton(view, lang)}</div>`;
   const top = `<div class="x-risu-pkb-bd"><span class="x-risu-pkb-zntile">${img(picture({ url: arenaUrl(view.arena, 'bg') }), 'x-risu-pkb-zntilep')}<i></i></span>`
     + `<div class="x-risu-pkb-info"><div class="x-risu-pkb-title"><span class="x-risu-pkb-name">${esc(view.place)}</span></div>${view.sub ? `<div class="x-risu-pkb-sub">${esc(view.sub)}</div>` : ''}</div>`
-    + `${past ? '' : pips(view.tries)}</div>`;
+    + `${past ? '' : pips(view.tries)}${view.folded ? btn(view.key, 'zoneopen', '', { cls: 'x-risu-pkb-znrowb', label: say(lang, 'zone.open') }) : ''}</div>`;
   if (past) {
 
     const own = view.own ? `<div class="x-risu-pkb-znown">${btn(view.key, 'zonebattle', esc(say(lang, view.own.act === 'open' ? 'card.open' : 'card.resume')), { item: `n${view.own.n}`, off: view.busy || view.own.off })}</div>` : '';
@@ -247,16 +255,20 @@ export function renderZoneInside(view, lang, { picture = directPicture, battleLi
     const hist = view.histOpen ? `<div class="x-risu-pkb-znhstack" style="--zn-rows:${Math.min(view.history.length, 5)}">${historyPanel(view, lang, picture, { close: false })}</div>` : '';
     return `<div class="x-risu-pkb-box x-risu-pkb-l-${look}">${head}${top}${own}${why}${note(view.note)}${hist}</div>`;
   }
+  const tera = view.tera ? `<div class="x-risu-pkb-znden x-risu-pkb-zntera"><span class="x-risu-pkb-zndent">${esc(view.tera)}</span></div>` : '';
+  if (view.folded) return `<div class="x-risu-pkb-box x-risu-pkb-l-${look} x-risu-pkb-znshut">${head}${top}${denRow({ ...view, wish: null })}${tera}${note(view.note)}</div>`;
 
   const main = `<div class="x-risu-pkb-znmain">${top}<div class="x-risu-pkb-znlist">${listRows(view, lang, picture)}</div>${denRow(view)}`
-    + (view.tera ? `<div class="x-risu-pkb-znden x-risu-pkb-zntera"><span class="x-risu-pkb-zndent">${esc(view.tera)}</span></div>` : '')
-    + `${resultLine(view, lang, picture, battleLine)}${note(view.note)}${fieldWindow(view, lang, picture)}</div>`;
+    + `${tera}${resultLine(view, lang, picture, battleLine)}${note(view.note)}${fieldWindow(view, lang, picture)}</div>`;
   const hist = view.histOpen ? `<div class="x-risu-pkb-znhcell">${historyPanel(view, lang, picture)}</div>` : '';
-  return `<div class="x-risu-pkb-box x-risu-pkb-l-${look}${view.histOpen ? ' x-risu-pkb-znopen' : ''}${view.slide ? ' x-risu-pkb-znslide' : ''}">${head}`
+  return `<div class="x-risu-pkb-box x-risu-pkb-l-${look}${view.histOpen ? ' x-risu-pkb-znopen' : ''}${view.slide ? ' x-risu-pkb-znslide' : ''}${view.grow ? ' x-risu-pkb-zngrow' : ''}">${head}`
     + `<div class="x-risu-pkb-zncols">${main}${hist}</div>${redoAsk(view, lang)}</div>`;
 }
 
-export const renderZoneCard = (view, lang, options = {}) => `\n\n<div class="x-risu-pkb-card x-risu-pkb-zone x-risu-pkbzn-${safeKey(view.key)}">${renderZoneInside(view, lang, options)}</div>\n\n`;
+const zoneShell = (key, inside) => `\n\n<div class="x-risu-pkb-card x-risu-pkb-zone x-risu-pkbzn-${safeKey(key)}">${inside}</div>\n\n`;
+export const renderZoneCard = (view, lang, options = {}) => zoneShell(view.key, renderZoneInside(view, lang, options));
+
+export const renderZoneEmpty = key => zoneShell(key, '');
 
 const LOOKS = { grass: ['#3f8a5a', '#245a37'], rock: ['#8a6a3f', '#5c4426'], water: ['#2f86b8', '#1d5a80'] };
 export const ZONE_CSS = [
@@ -268,9 +280,12 @@ export const ZONE_CSS = [
   `.x-risu-pkb-zntile img:not([src]),.x-risu-pkb-znic img:not([src]),.x-risu-pkb-znfind img:not([src]){visibility:hidden;}`,
   `.x-risu-pkb-zntile i{position:absolute;left:7px;top:7px;width:32px;height:30px;background:url("${RADAR}") 0 0/100% 100%;image-rendering:pixelated;filter:drop-shadow(0 1.5px 0 rgba(0,0,0,.35));}`,
   // tries left: small dots, no number
-  `.x-risu-pkb-znpips{display:flex;flex:none;gap:4px;margin-left:auto;align-self:flex-start;margin-top:4px;}`,
+  `.x-risu-pkb-znpips{display:grid;grid-template-columns:repeat(5,11px);flex:none;gap:4px;margin-left:auto;align-self:flex-start;margin-top:4px;}`,
   `.x-risu-pkb-znpip{display:block;width:11px;height:11px;border-radius:50%;background:var(--pkb-band);box-shadow:inset 0 0 0 1.5px var(--pkb-edge),0 1.5px 0 var(--pkb-edge);}`,
   `.x-risu-pkb-znpip.x-risu-pkb-znused{background:#e6edf2;box-shadow:inset 0 0 0 1.5px #b9c6d0;}`,
+  `.x-risu-pkb-znpips.x-risu-pkb-zninf{display:block;color:var(--pkb-edge);}`,
+  `.x-risu-pkb-znpips.x-risu-pkb-zninf.x-risu-pkb-znused{color:#b9c6d0;}`,
+  `.x-risu-pkb-zninf svg{display:block;width:26px;height:13px;}`,
   // the list (DexNav-like)
   `.x-risu-pkb-znlist{display:flex;flex-direction:column;gap:4px;padding:0 12px 10px;}`,
   `.x-risu-pkb-znrow{display:flex;align-items:center;gap:6px;min-height:34px;padding:1px 4px 1px 2px;border:2px solid #c9d9e5;border-radius:10px;background:#fff;}`,
@@ -411,6 +426,18 @@ export const ZONE_CSS = [
   `.x-risu-pkb-znhstack .x-risu-pkb-znhist{position:absolute;}`,
 
   `.x-risu-pkb-card.x-risu-pkb-zone{max-width:760px;}`,
+  `.x-risu-pkb-card.x-risu-pkb-zone:empty{margin:0;}`,
+
+  `.x-risu-pkb-znshut .x-risu-pkb-bd{position:relative;}`,
+  `.x-risu-pkb-zone .x-risu-pkb-btn.x-risu-pkb-znrowb{position:absolute;inset:0;width:auto;height:auto;min-width:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;}`,
+  `.x-risu-pkb-zone .x-risu-pkb-btn.x-risu-pkb-znrowb:hover{background:rgba(47,127,193,.07);}`,
+  `.x-risu-pkb-zone .x-risu-pkb-btn.x-risu-pkb-znrowb:active{transform:none;box-shadow:none;background:rgba(47,127,193,.14);}`,
+  `.x-risu-pkb-hd .x-risu-pkb-btn.x-risu-pkb-znfold{position:relative;color:var(--pkb-band);}`,
+  `.x-risu-pkb-hd .x-risu-pkb-znht + .x-risu-pkb-btn.x-risu-pkb-znfold{margin-left:0;}`,
+  `.x-risu-pkb-znfolded svg{transform:rotate(180deg);}`,
+  `.x-risu-pkb-zngrow .x-risu-pkb-znlist,.x-risu-pkb-zngrow .x-risu-pkb-znwin{animation:x-risu-pkbzngrow .2s ease-out;}`,
+  `@keyframes x-risu-pkbzngrow{from{opacity:0;transform:translateY(-8px);} to{opacity:1;transform:none;} }`,
+  `@media (prefers-reduced-motion:reduce){ .x-risu-pkb-zngrow .x-risu-pkb-znlist,.x-risu-pkb-zngrow .x-risu-pkb-znwin{animation:none;} }`,
   `.x-risu-pkb-zone > .x-risu-pkb-box{max-width:470px;}`,
   `.x-risu-pkb-zone > .x-risu-pkb-box.x-risu-pkb-znopen{max-width:none;}`,
   `@container (min-width:600px){ .x-risu-pkb-znopen .x-risu-pkb-zncols{display:grid;grid-template-columns:minmax(0,1fr) 270px;} .x-risu-pkb-znopen .x-risu-pkb-znhcell{position:relative;width:auto;z-index:auto;box-shadow:none;border-left:2px solid #c9d9e5;} .x-risu-pkb-znslide .x-risu-pkb-znhcell{animation:none;} }`,

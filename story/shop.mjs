@@ -114,6 +114,12 @@ export function storyDay(dateText) {
   return `${at.year === null ? 'md' : ''}${days}`;
 }
 
+/** The month (1-12) of a status window's date | null (none, or Day N) */
+export function storyMonth(dateText) {
+  const at = storyDate(dateText);
+  return at?.date ? at.date.getUTCMonth() + 1 : null;
+}
+
 // -- What is on the shelves ---------------------------------
 
 /** k of items in a seeded order (the same seed, the same picks) */

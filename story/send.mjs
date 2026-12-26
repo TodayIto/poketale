@@ -64,7 +64,7 @@ export function buildOoc(format, source, range, { lang = 'ko', en = null, guide 
   const whole = form === 'result' && Array.isArray(source.log) ? readLog(source.log, { illusions: illusionsOf(source) }) : null;
   const text = storyOoc(form, { battle: source.battle, own: source.own ?? null, result: source.result, ended, first: range.first, read: range.read, whole,
     previous: range.previous, onScenes: count => { lines = count; if (!count) form = 'summary'; },
-    stage: source.stage, lang, en, firstPerson });
+    stage: source.stage, over: source.over ?? null, lang, en, firstPerson });
   const span = turnSpan(range.read, form);
 
   const raid = format === 'scenes' && range.read.encounter === 'tera' ? 'tera' : source.raid;

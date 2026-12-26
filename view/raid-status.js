@@ -3,7 +3,6 @@ import { fixed } from './game-speed.js';
 import { raidTextures, RAID_THEME, CRYSTAL, TERA_CRYSTAL } from './ui/raid-art.js';
 import { boxFrame } from './ui/cut-box.js';
 import { themeOf, themeColors } from './ui/theme.js';
-import { RED_TINT } from './ui/compact-box.js';
 
 const TOP = -180; // ui containers: y up from the bottom edge
 const range = n => [...Array(Math.max(0, n)).keys()];

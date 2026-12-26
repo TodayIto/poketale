@@ -9,7 +9,7 @@ import { SPRITE_STYLES as SPRITE_STYLE_IDS, DEFAULT_SPRITE_STYLE } from '../../v
 import { RULE_IDS, DEFAULT_RULE, GENS } from '../../engine/rules.mjs'; // rule ids and their engine formats are owned by the rules
 import { BATTLE_STYLES } from '../../engine/switch-style.mjs';
 import { BATTLE_RULES, GEN_OPTIONS } from '../../story/battle-rule.mjs';
-import { PRESETS, PRESET_IDS, presetOf, chatStartOf, battleAiOf, LEVEL_IDS, levelIn, GIMMICK_MODE_IDS, FOE_GIMMICK_MODE_IDS } from '../../story/chat-rules.mjs';
+import { PRESETS, PRESET_IDS, presetOf, chatStartOf, battleAiOf, LEVEL_IDS, levelIn, GIMMICK_MODE_IDS, FOE_GIMMICK_MODE_IDS, ZONE_TRIES } from '../../story/chat-rules.mjs';
 import { EXP_RATES, RATES, DEFAULT_EXP_RATE, EXP_RATE_DIGITS, EXP_RATE_MIN, EXP_RATE_MAX, isExpRate, isExpRateSetting } from '../../engine/exp.mjs'; // experience rates are owned by the experience formula
 import { TRADE_EVOLUTIONS as TRADE_EVOLUTION_IDS, DEFAULT_TRADE_EVOLUTION_SETTING } from '../../engine/evolution.mjs'; // trade evolution modes are owned by the evolution rules
 import { FOE_GIMMICK_VALUES, DEFAULT_FOE_GIMMICKS } from '../../story/gimmicks.mjs';
@@ -17,7 +17,7 @@ import { numberPadCss, openNumberPad } from './number-pad.js';
 import { pushBack } from './contextmenu.js'; // right click = Escape
 import { controlsCss, switchControl, stepperControl, segmentControl, stepBarControl, genSegmentControl, genSegmentCss } from './controls.js'; // switches, steppers, segments, bars (the import screen uses the same)
 import { PICTURE_ROUTES, DEFAULT_PICTURE_ROUTE } from './picture-route.js';
-import { shrinkPicture } from './my-picture.js';
+import { mountMyLook, myLookCss } from './my-look.js'; // my front and my throw, and the sprite zips
 import { loadFont } from '../../view/fonts.js';
 import { FONT, noteRule } from '../../story/card.mjs'; // same font and note line look as the card and panel
 import { WHAT, failureText } from '../../story/failure.mjs'; // failure lines: what, then the reason
@@ -132,11 +132,8 @@ export const VOLUME_BAR = Object.freeze({ min: 0, max: VOLUME_MAX, step: VOLUME_
 const volumeOn = settings => settings?.volume > 0;
 
 export const LOOKS = labelled(LOOK_IDS, 'settings.look');
-export const PICTURE_LOOKS = labelled(PICTURE_LOOK_IDS, 'settings.look');
 /** My gender = m/f of the protagonist sprites (back and front) */
 export const GENDERS = labelled(GENDER_IDS, 'settings.gender');
-
-export const pictureLocked = look => look.myPicture !== 'image';
 
 export const SEND_FORMAT_NOTES = perLang((t, lang) => Object.freeze(SEND_FORMATS(lang).map(([id, name]) => Object.freeze([name, t(`settings.sendFormatNote.${id}`)]))));
 
@@ -147,6 +144,8 @@ export const AUX_RECENTS = perLang(t => Object.freeze(AUX_RECENT_COUNTS.map(coun
 
 const IMPORT_RECENT_COUNTS = [8, 16, 24, 32];
 export const IMPORT_RECENTS = perLang(t => Object.freeze(IMPORT_RECENT_COUNTS.map(count => Object.freeze([count, t('settings.importRecent', { count })]))));
+
+const ZONE_TRIES_CHOICES = perLang(t => Object.freeze(ZONE_TRIES.map(n => Object.freeze([n, n === 0 ? t('settings.zoneTries.none') : n === 'unlimited' ? t('settings.zoneTries.unlimited') : t('settings.zoneTries.count', { count: n })]))));
 
 export const SETTING_GROUPS = perLang(t => Object.freeze({ aux: t('settings.group.aux'), chat: t('settings.group.chat'), ease: t('settings.group.ease') }));
 const GROUP_LINES = new Set(['chat']);
@@ -212,7 +211,7 @@ export const SETTING_TABS = perLang((t, lang) => {
       row('spriteStyle', SPRITE_STYLES(lang)),
       row('silhouette', LOOKS(lang), { get: s => (s.silhouette ? 'silhouette' : 'color'), set: id => ({ silhouette: id === 'silhouette' }) }),
       row('persona'),
-      row('gender', GENDERS(lang), { look: true }), row('myBack', LOOKS(lang), { look: true }), row('myPicture', PICTURE_LOOKS(lang), { look: true }),
+      row('gender', GENDERS(lang), { look: true }), row('myLook'),
       row('theme', THEMES(lang)), row('quality', QUALITIES(lang)), row('panelPicture', PANEL_PICTURES(lang)), row('outsideScreens', OUTSIDE_SCREENS(lang)),
       row('panelDrag', onOff), row('panelOpen', PANEL_OPEN_CHOICES(lang)), row('panelStay', onOff), row('aboveOthers', onOff),
     ] },
@@ -220,7 +219,7 @@ export const SETTING_TABS = perLang((t, lang) => {
     { id: 'story', rows: [row('sendFormat', SEND_FORMATS(lang), { help: SEND_FORMAT_NOTES(lang) }), row('autoSend', onOff, { permission: 'sendChat' }),
       row('commands', onOff), row('oocTrial', onOff), row('debug', onOff),
       row('aux', onOff, { ...underCommands, ...helper }), row('auxRecent', AUX_RECENTS(lang), { ...underCommands, ...ordered, ...helper })] },
-    { id: 'bot', rows: [row('bot', onOff, { help: undefined }), row('bots'), row('battlesOff', onOff, thisChat), row('gameWorld', GAME_WORLD_CHOICES(lang), thisChat), row('import', null, thisChat),
+    { id: 'bot', rows: [row('bot', onOff, { help: undefined }), row('bots'), row('battlesOff', onOff, thisChat), row('zoneTries', ZONE_TRIES_CHOICES(lang), { ...ownRow, ...thisChat }), row('gameWorld', GAME_WORLD_CHOICES(lang), thisChat), row('import', null, thisChat),
       row('importRecent', IMPORT_RECENTS(lang), { ...ordered, ...thisChat, typed: IMPORT_RECENT_TYPED(lang), help: '' }), row('slots', null, thisChat)] },
   ].map(tab => Object.freeze({ ...tab, label: t(`settings.tab.${tab.id}`) })));
 });
@@ -240,6 +239,7 @@ const normalizeLook = l => ({
   gender: pick(l.gender, GENDER_IDS, null),
   myBack: pick(l.myBack, LOOK_IDS, DEFAULT_LOOK.myBack),
   myPicture: pick(l.myPicture, PICTURE_LOOK_IDS, DEFAULT_LOOK.myPicture),
+  ...(l.myPicture === 'image' && l.plain === 'color' ? { plain: 'color' } : {}),
 });
 
 const lookMap = value => Object.fromEntries(Object.entries(isRecord(value) ? value : {})
@@ -424,7 +424,7 @@ export function importSummary({ time, count, names = [] }, lang) {
   return `${when} · ${what}`;
 }
 
-export function mountSettings({ parent = document.body, settings, bot = null, persona = null, notice = '', picture = null, imports = null, battlesOff = null, gameWorld = null, chatRules = null, progressRecovery = '',
+export function mountSettings({ parent = document.body, settings, bot = null, persona = null, notice = '', picture = null, sprites = null, spriteBox = null, myFigure = async () => document.createElement('canvas'), imports = null, battlesOff = null, gameWorld = null, chatRules = null, progressRecovery = '',
   voicePacks = [], inUse = {}, lang, onChange = () => {}, onPicture = async () => {}, onPermission = async () => false, onImport = async () => {}, onCancelImport = async () => imports, onSlots = async () => {},
   onBattlesOff = async () => battlesOff, onGameWorld = async () => gameWorld, onChatRules = async () => chatRules, onVoicePackAdd = async () => ({ packs: voicePacks, results: [] }), onVoicePackRemove = async () => ({ packs: voicePacks, removed: true }),
   copy = copyText, onRebuildProgress = async () => false, onClose = () => {} }) {
@@ -492,23 +492,13 @@ export function mountSettings({ parent = document.body, settings, bot = null, pe
     .pkb-settings .btn.fold { display:flex; align-items:center; gap:6px; justify-self:end; }
     .pkb-settings .btn.fold i { width:0; height:0; border:4px solid transparent; border-top:5px solid currentColor; border-bottom:0; margin-top:1px; }
     .pkb-settings .btn.fold[aria-expanded="true"] i { transform:rotate(180deg); margin-top:-1px; }
-    /* Buttons (picture field, adding a bot name) */
+    /* Buttons (my look, adding a bot name) */
     .pkb-settings .btn { flex:none; padding:5px 9px 4px; border:2px solid var(--navy); border-radius:7px; background:#fff; color:#23435f; font-size:12px;
       box-shadow:0 2px 0 var(--navy-dark); cursor:pointer; }
     .pkb-settings .btn:not(:disabled):active { transform:translateY(2px); box-shadow:none; }
     .pkb-settings .btn:disabled { cursor:default; box-shadow:none; }
-    /* My picture field: open only for "picture" */
-    .pkb-settings .pic { grid-column:2 / 4; display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:4px 0 2px; padding:8px; border:1.5px solid #789db7; border-radius:9px;
-      background:#f4f9fc; box-shadow:0 2px 0 #466c87; }
-    .pkb-settings .pic.locked { display:none; }
-    .pkb-settings .pic .preview { flex:none; width:44px; height:52px; display:flex; align-items:center; justify-content:center; overflow:hidden;
-      border:1.5px solid #8fb0c8; border-radius:7px; background:#dbe8f2; }
-    .pkb-settings .pic .preview img { display:block; max-width:100%; max-height:100%; }
-    .pkb-settings .pic .btns { display:flex; flex-wrap:wrap; gap:6px; }
-    .pkb-settings .pic:not(.locked) .btn:disabled { opacity:.45; }
-    ${noteRule('.pkb-settings .pic .fail', 'error')}
-    .pkb-settings .pic .fail { flex-basis:100%; margin:0 0 3px; font-size:12px; }
-    .pkb-settings .pic .fail[hidden] { display:none; }
+    /* My look (my-look.js) */
+    ${myLookCss('.pkb-settings')}
     /* Bot name field */
     .pkb-settings .add { grid-column:2 / 4; display:flex; gap:6px; margin-top:4px; }
     .pkb-settings .add input { flex:1; min-width:0; font:inherit; font-size:13px; padding:6px 8px; border:2px solid var(--navy); border-radius:7px; background:#fff; color:#23435f; }
@@ -670,45 +660,8 @@ export function mountSettings({ parent = document.body, settings, bot = null, pe
     }
   }
 
-  const pic = document.createElement('div'); pic.className = 'pic';
-  const preview = document.createElement('span'); preview.className = 'preview';
-  const fileInput = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', hidden: true });
-  const failLine = document.createElement('p'); failLine.className = 'fail'; failLine.setAttribute('role', 'alert'); failLine.hidden = true;
-  let image = picture, busy = false;
-
-  const setPicture = async next => {
-    busy = true; failLine.hidden = true; drawPicture();
-    try { await onPicture(next); image = next; } catch (error) {
-      console.warn('[poke-battle] 내 그림을 저장하지 못함', error);
-      failLine.textContent = failureText(next ? WHAT.picture : WHAT.pictureRemove, error, lang); failLine.hidden = false;
-    } finally { busy = false; drawPicture(); }
-  };
-  const uploadButton = button(t('settings.upload'), () => fileInput.click());
-  const changeButton = button(t('settings.change'), () => fileInput.click());
-  const removeButton = button(t('settings.remove'), () => setPicture(null));
-  fileInput.onchange = async () => {
-    const [file] = fileInput.files; fileInput.value = '';
-    if (!file) return;
-    let next;
-    try { next = await shrinkPicture(file); } catch (error) {
-      console.warn('[poke-battle] 고른 파일을 그림으로 읽지 못함', error);
-      failLine.textContent = failureText(WHAT.picture, 'notPicture', lang); failLine.hidden = false;
-      return;
-    }
-    await setPicture(next);
-  };
-  const picButtons = document.createElement('div'); picButtons.className = 'btns';
-  picButtons.append(uploadButton, changeButton, removeButton);
-  pic.append(preview, picButtons, fileInput, failLine);
-  function drawPicture() {
-    const locked = pictureLocked(lookOf(current, persona));
-    pic.classList.toggle('locked', locked);
-    pic.setAttribute('aria-disabled', String(locked));
-    uploadButton.disabled = locked || busy || !!image;
-    changeButton.disabled = removeButton.disabled = locked || busy || !image;
-    if (image && preview.firstChild?.src !== image) preview.replaceChildren(Object.assign(document.createElement('img'), { src: image, alt: t('settings.myPictureAlt') }));
-    else if (!image) preview.replaceChildren();
-  }
+  const myLook = mountMyLook({ t, lang, usable: !!persona && !!sprites, sprites, box: spriteBox, picture, look: () => lookOf(current, persona), setLook: patch => commit(setLook(current, persona, patch)),
+    keepPicture: onPicture, figure: myFigure, button, ask, closeAsk, looks: LOOKS(lang) });
 
   const enabledNow = () => !!bot?.name && botEnabled(current, bot.name);
 
@@ -1095,15 +1048,19 @@ export function mountSettings({ parent = document.body, settings, bot = null, pe
       } else if (row.key === 'slots') {
         slotsRow = line(page, row.label, () => row.help, slotButtons);
         slotsRow.append(slotsFail);
+      } else if (row.key === 'myLook') {
+        const r = line(page, row.label, () => row.help, myLook.fold);
+        r.classList.toggle('off', !persona);
+        r.append(myLook.element);
+        myLook.draw();
       } else if (row.key === 'persona') {
         line(page, t('settings.personaOf', { label: row.label, name: persona ?? t('settings.unknown') }), () => row.help).classList.toggle('off', !persona);
       } else if (row.look) {
-        const r = line(page, row.label, () => row.help, choices(row.control, row.options, rowValue(row, shownLook(current, persona)), row.label, id => {
+        const group = choices(row.control, row.options, rowValue(row, shownLook(current, persona)), row.label, id => {
           commit(setLook(current, persona, rowPatch(row, id)));
-          if (row.key === 'myPicture') drawPicture();
-        }, { disabled: !persona }).el);
-        r.classList.toggle('off', !persona);
-        if (row.key === 'myPicture') r.append(pic);
+          myLook.draw(); // the figure of that gender
+        }, { disabled: !persona });
+        line(page, row.label, () => row.help, group.el).classList.toggle('off', !persona);
       } else {
         const group = choices(row.control, row.options, rowValue(row, current, inUse), row.label, async id => {
           if (row.permission && id === true && rowValue(row, current) !== true && !(await onPermission(row.permission))) {
@@ -1128,7 +1085,6 @@ export function mountSettings({ parent = document.body, settings, bot = null, pe
     list.scrollTop = 0;
     pick(pages.get(id).querySelector('.row'));
   }
-  drawPicture();
   drawVoice();
   drawBots();
   drawImports();
@@ -1141,7 +1097,7 @@ export function mountSettings({ parent = document.body, settings, bot = null, pe
   showTab(SETTING_TABS(lang)[0].id);
 
   let closed = false;
-  const close = async () => { if (closed) return; closed = true; popBack(); try { await onClose(); } finally { root.remove(); } };
+  const close = async () => { if (closed) return; closed = true; popBack(); if (myLook.working) await myLook.settle(); try { await onClose(); } finally { root.remove(); } };
 
   const back = () => { if (asking) closeAsk(); else close(); };
   const popBack = pushBack(root, back);

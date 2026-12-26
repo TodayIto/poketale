@@ -54,7 +54,7 @@ export function battleMusicOptions(sim, spec, viewOptions = {}) {
     enemies: (spec.p2?.team ?? []).map(member => sim.Dex.species.get(member?.set?.species ?? '').id).filter(Boolean) };
 }
 
-export function createBattleSession({ sim, spec, options, createView, viewOptions = {}, onPrepared = () => {}, development = false, from, onTurn, commands, lang = DEFAULT_LANG }) {
+export function createBattleSession({ sim, spec, options, createView, viewOptions = {}, onPrepared = () => {}, development = false, from, onTurn, commands, bagNow = null, lang = DEFAULT_LANG }) {
   const names = battleNamesIn(lang, sim.Dex); // throws for an unknown language before anything starts
   const controller = new AbortController();
   const { signal } = controller;
@@ -152,7 +152,7 @@ export function createBattleSession({ sim, spec, options, createView, viewOption
 
         await wait(() => view.preload({ ...preview, biome, biomeProps,
           enemyTrainer: battleSpec.p2?.trainerSprite, enemyBlack: !!battleSpec.p2?.trainerSilhouette,
-          playerTrainer: battleSpec.p1?.trainerSprite, playerBlack: !!battleSpec.p1?.trainerSilhouette,
+          playerTrainer: battleSpec.p1?.trainerSprite, playerBlack: !!battleSpec.p1?.trainerSilhouette, playerSheet: viewOptions.playerSheet ?? null,
 
           ...(battleSpec.foePartner && !waitingTrainer(battleSpec) ? { enemyTrainer2: battleSpec.foePartner.trainerSprite ?? battleSpec.p2?.trainerSprite, enemyBlack2: !!battleSpec.foePartner.trainerSilhouette } : {}) }));
         mark('pb:preload');
@@ -174,7 +174,7 @@ export function createBattleSession({ sim, spec, options, createView, viewOption
         const result = await runBattle({ sim, spec: battleSpec, options, view: guarded, names, lang, development,
 
           enemyAI: createEnemyAI(sim, { ...enemyOptions(battleSpec), onDecision }),
-          from, onTurn: turnStart, replayView, commands, onBattle: c => { control = c; } });
+          from, onTurn: turnStart, replayView, commands, bagNow, onBattle: c => { control = c; } });
 
         return result && { ...result, screen: [...screen.lines], screenHp: screen.hp.map(line => ({ ...line })) };
       } catch (error) {

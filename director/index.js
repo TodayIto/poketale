@@ -279,7 +279,7 @@ export const isWild = spec => !!(spec?.wild ?? spec?.bag?.wild);
 export const silentView = new Proxy({}, { get: (_, key) => (key === 'then' ? undefined : async () => undefined) });
 
 export async function runBattle({ sim, spec, options = {}, view, names, lang = DEFAULT_LANG, enemyAI = simpleAI,
-  warnings = [], development = true, from, onTurn, onBattle, replayView = silentView, commands = null }) {
+  warnings = [], development = true, from, onTurn, onBattle, replayView = silentView, commands = null, bagNow = null }) {
   checkLang(lang);
   if (from) { checkSnapshot(from); spec = from.spec; }
   for (const side of [spec.p1, spec.p2]) {
@@ -389,11 +389,14 @@ export async function runBattle({ sim, spec, options = {}, view, names, lang = D
     const step = createSteps({ battle, view: stepView, names, warn, bag, options, run, mode, wild, lang, // run
       onInput: entry => inputs.push(structuredClone(entry)) });
     let turns = 0;
+
+    const holdBag = async () => { const now = bag && bagNow ? await bagNow() : null; if (now) bag.hold(now); };
     if (from) {
       for (const item of arrange(reader.read(battle.log, battle.storyLogMeta))) await step(item);
       await step.flush();
       shown = reader.cursor; // past logs are already over
       mode.silent = false; current = view;
+      await holdBag();
 
       if (!battle.ended) await view.restore?.(step.restoreState());
     }
@@ -438,7 +441,11 @@ export async function runBattle({ sim, spec, options = {}, view, names, lang = D
         }
       }
       const planned = request && !request.wait ? commands?.take(battlePoint(battle)) : null;
-      if (planned) {
+      const usesItem = planned?.inputs.map(([who, choice]) => (who === 'p1' && bag?.owns(choice) ? choice : null)).find(Boolean);
+      if (usesItem) await holdBag();
+
+      if (usesItem && !bag.covers(usesItem)) { await commands.drop(takeSnapshot()); await view.message(ownText('own.bagGone', {}, lang), { wait: true }); }
+      else if (planned) {
         for (const entry of planned.inputs) if (!input(entry)) throw new Error(`Engine rejected planned input: ${JSON.stringify(entry)}`);
         enemyAI.loadState?.(battle, planned.ai);
         continue;
@@ -449,6 +456,11 @@ export async function runBattle({ sim, spec, options = {}, view, names, lang = D
       if (playerChoice && run.ends(playerChoice)) {
         if (!input(['p1', playerChoice])) throw new Error('Engine rejected forfeit');
         continue;
+      }
+
+      if (playerChoice && bag?.owns(playerChoice)) {
+        await holdBag();
+        if (!bag.covers(playerChoice)) { await view.message(ownText('own.bagGone', {}, lang), { wait: true }); continue; }
       }
 
       const otherChoices = [];

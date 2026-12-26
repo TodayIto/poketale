@@ -130,7 +130,7 @@ Move animation data, by upstream `battle-anims/REUSE.toml`:
   and fishing-spot methods, their slots, conditions, locations and English location names —
   stored, trimmed, in `data/sources/fishing/`), as converted into `data/fishing.json` by
   `tools/build-fishing.mjs`; the wild zone's land encounter tables (`encounters.csv` rows of the land
-  methods of one game set per region, with their conditions — stored, trimmed, in `data/sources/zone/`),
+  and surf methods of each game, with their conditions — stored, trimmed, in `data/sources/zone/`),
   as converted into `data/zone.json` by `tools/build-zone.mjs`; item prices and the first generation each shop item appears in
   (`items.csv`, `item_game_indices.csv`), in `data/shop.json`.
 
@@ -153,6 +153,8 @@ Move animation data, by upstream `battle-anims/REUSE.toml`:
   at the same revision, stored trimmed in `data/sources/encounters-lgpe/`).
   `tools/build-zone.mjs` reads `data/encounters.json` into the wild zone tables of `data/zone.json`, which the
   plugin includes (the wild zone card of those games).
+  The Let's Go encounter percentages and spawn limits there are facts checked on Serebii.net's Pokéarth pages
+  (numbers only, `data/sources/lgpe-rates/`; no text or image of the site is included).
 - Wild alpha moves in `data/alpha-moves.json` come from the same revision. Under `PKHeX.Core/Resources/`,
   `tools/build-alpha-moves.mjs` reads `legality/wild/Gen8/encounter_la.pkl`, `legality/wild/Gen9/encounter_za.pkl`
   and `legality/wild/Gen9/encounter_hyperspace_za.pkl` for wild species and forms, and `byte/personal/personal_la`

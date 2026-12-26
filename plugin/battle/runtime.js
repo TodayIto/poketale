@@ -10,6 +10,7 @@ import { pushBack } from './contextmenu.js'; // right click = the window's B
 import { mountScreenButtons } from './screen-buttons.js'; // strip back button and summary page arrows (PC)
 import { ENTRY_CSS, mountEntry, backToChat, entryNamed, entryFoes, fadeScreen, entrySoundFiles } from './entry.js';
 import { entryPictures, entrySound, entryLevel } from './entry-art.js';
+export { myFigure } from './entry-art.js';
 import { PLAYER_NAME } from '../../story/state.mjs';
 import { mountLoading } from './loading.js'; // preparing Poke Ball (the same ball wherever something is loading)
 import { wildTeraCatchFor } from '../../story/wild-tera-catch.mjs';
@@ -134,7 +135,7 @@ export function mountBattle({ parent = document.body, fetchBytes, onClose = () =
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const foes = named ? entryFoes(startSpec).slice(0, 1) : entryFoes(startSpec), second = foes[1] ?? null;
-    const pictures = entryPictures(startSpec, { fetchBytes, wild: kind === 'wild', named: !!named, image: me.image, pictureWays: extraViewOptions.pictureWays,
+    const pictures = entryPictures(startSpec, { fetchBytes, wild: kind === 'wild', named: !!named, image: me.image, sheet: me.sprite?.front ?? null, still: reduced, pictureWays: extraViewOptions.pictureWays,
       second: second?.sprite ?? null }); // start downloading before the board covers the screen
     const myName = startSpec.p1?.name && startSpec.p1.name !== PLAYER_NAME ? startSpec.p1.name : say(lang, 'window.me');
 
@@ -406,8 +407,8 @@ export function mountBattle({ parent = document.body, fetchBytes, onClose = () =
 
         const runOne = (spec, { from, commands, reveal }) => {
           session = createBattleSession({ sim, spec, options, createView, lang,
-            viewOptions: { ...extraViewOptions, parent: stage, fetchBytes, bgm, speed },
-            from, commands, onTurn: story?.onTurn && autosave,
+            viewOptions: { ...extraViewOptions, parent: stage, fetchBytes, bgm, speed, playerSheet: me.sprite?.back ?? null },
+            from, commands, bagNow: story?.currentBag ?? null, onTurn: story?.onTurn && autosave,
             onPrepared: async () => {
               await loaded();
               preparing.hide();

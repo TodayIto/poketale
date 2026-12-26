@@ -60,10 +60,14 @@ CSV 내용은 그대로 두고 CRLF 줄바꿈만 LF로 정규화했다. `source.
 
 `zone/` (야생 구역, 0.1.1): `tools/build-zone.mjs --fetch` 가 PokeAPI 같은 고정 커밋 `2bf639e5…` 의 `encounters.csv`·`encounter_condition_value_map.csv` 에서
 **땅·파도타기 만남 줄만**(걷기·풀숲·동굴·흔들리는 자리·꽃·거친 땅·가라르 들판의 포켓몬, 파도타기·물 위 — 낚시·바위깨기·박치기·무리·SOS 는 빼고), **게임 표들**
-(`GAMES`: 레드·블루, 골드·실버, 루비·사파이어, 파이어레드·리프그린, DP, 하트골드·소울실버, BW·BW2 (한 표), XY, 썬·문, 소드실드 + 두 DLC — 규칙 `zoneGames011` 부터 세대별 게임,
+(`GAMES`: 레드·블루, 골드·실버, 루비·사파이어, 파이어레드·리프그린, DP, 하트골드·소울실버, BW, BW2 (`bw2` — 호환 봇의 시대 값이 블랙2·화이트2 일 때), XY, 썬·문, 소드실드 + 두 DLC — 규칙 `zoneGames011` 부터 세대별 게임,
 그리고 그 전 기록용 지방 묶음 `LEGACY` 의 에메랄드·Pt·USUM)을 남긴다. ORAS·레츠고·BDSP·SV·Z-A 는 `data/encounters.json` 을 읽어 넣는다 (비율 없는 게임의 몫 = `NO_RATES`, BDSP = DP 비율 + DP 에 없는 종 1%; 시간대마다 다른 SV 표는 진화 단계 무게 + 나오는 시간으로 담음).
 규칙과 원본 체크섬은 `zone/source.json` 의 `derived`. 장소 표·장소 이름(영어 줄·PKHeX 한국어 글)·조건 값은 낚시 원본(`fishing/`)을 같이 쓴다.
 `--fetch` 없이는 네트워크 없이 체크섬만 확인하고 `data/zone.json` 을 만든다 (`story/zone.mjs`·`story/wild-bands.mjs` 가 읽음).
+서로 다른 땅의 표는 섞지 않는다 (`tableSet`): 풀숲 / 흔들리는 자리 / 꽃밭(색마다) / 늪 / 가라르 보이는 포켓몬·돌아다니는 포켓몬 / 층·구역(`areas`). 짙은 풀숲은 그곳에 다른 땅이 없을 때만.
+
+`lgpe-rates/` (레츠고 야생 확률, 2026-12-21): Serebii 포켓어스의 관동 35곳 쪽에서 **숫자만** — 구역·판·땅/하늘/물 표마다 종별 확률 %, 한 번에 띄우는 최대 수, 레벨. 모든 표의 합 = 100, 종 목록은 PokeAPI 와 맞춰 봄
+(다른 곳 둘과 드문 출현 0.5%·전설의 새 1/2000 의 출처는 `source.json`). 손으로 고치지 않는다.
 원본의 잘못된 값 두 가지는 이름으로 읽는다: 날씨 값의 조건 번호(이름 `weather-*`), 와일드에리어 땅 줄의 `max-den-rarity-special`(= 전당 등록 전).
 
 `pokeapi-machines/` (0.1.1 게임 디스크 표): 레츠고 피카츄·이브이(version group 19)·BDSP(23)·레전드 Z-A(30)의 기술머신 표. 위 고정 커밋 `2bf639e5…` 의 `machines.csv` 에는

@@ -2376,7 +2376,7 @@ export function nextStageSpec(spec, result, state, ctx, { seed }) {
   const before = [...battlesBefore(spec), battleRecord(spec, ended)];
   const applied = applyBattles(state, before, ctx);
   const now = inRule(ctx.sim, applied, numbersOf(spec.formatid, applied));
-  const { foePartner, double, partner, ...same } = spec;
+  const { foePartner, double, partner, leadOver: _, ...same } = spec; // leadOver: the first battle's opening only
 
   const learned = new Map(spec.p1.team.map(member => [member.uid, member.learnGen]));
   const champions = formatRules(ctx.sim, spec.formatid || stateFormat(now)).champions;
@@ -2412,6 +2412,23 @@ function leadsFirst(team, lead) {
   return [...first, ...team.filter(member => !first.includes(member))];
 }
 
+export function partyMoved(before, after) {
+  const was = (before ?? []).map(m => m.uid), now = (after ?? []).map(m => m.uid);
+  const kept = was.filter(uid => now.includes(uid)), first = now.slice(0, now.findLastIndex(uid => was.includes(uid)) + 1);
+  return first.some((uid, i) => uid !== kept[i]);
+}
+
+export function inPartyOrder({ lead: _, leadOver: _over, ...spec }, party) {
+  const order = new Map(party.map((m, i) => [m.uid, i])), at = member => order.get(member.uid) ?? party.length;
+  return { ...spec, p1: { ...spec.p1, team: [...spec.p1.team].sort((a, b) => at(a) - at(b)) } };
+}
+
+export function withBag(spec, state) {
+  if (!spec.bag) return spec;
+  const { held: _, ...now } = battleBag(state, toolsIn(spec), { held: false }), { items, foods, tools, offTools, ...rest } = spec.bag;
+  return { ...spec, bag: { ...rest, ...now } };
+}
+
 function leadIds(spec, names, ctx) {
   const available = spec.p1.team.filter(member => !startsFainted(member));
   const slots = battleShape(spec).kind === 'double' ? 2 : 1;
@@ -2424,6 +2441,16 @@ function leadIds(spec, names, ctx) {
     available.splice(available.indexOf(member), 1);
   }
   return lead;
+}
+
+export function leadOver(spec, names, ctx) {
+  const lead = names?.length ? leadIds(spec, names, ctx) : [];
+  if (!lead.length) return null;
+  const shape = battleShape(spec), count = shape.kind === 'raid' ? shape.owners?.filter(owner => owner === null).length ?? shape.slots : shape.kind === 'double' ? 2 : 1;
+  const out = spec.p1.team.filter(member => !startsFainted(member)).slice(0, count).map(member => member.uid);
+  const gone = lead.filter(uid => !out.includes(uid)).map(uid => spec.p1.team.find(member => member.uid === uid).set);
+  return gone.length ? { gone: gone.map(set => ({ species: ctx.sim.Dex.species.get(set.species).name, nick: set.name && toID(set.name) !== toID(set.species) ? set.name : null })),
+    count: out.length, at: out.flatMap((uid, i) => (lead.includes(uid) ? [] : [i])) } : null;
 }
 
 function foePoints(dex, members, wild, seed) {

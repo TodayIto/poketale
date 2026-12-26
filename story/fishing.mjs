@@ -53,8 +53,10 @@ export const evolvedShare = offset => (offset < 0 ? 0 : offset >= CURVE.topFrom 
 // -- Where ---------------------------------------------------------
 
 export const placeList = regions => Object.entries(regions).flatMap(([region, r]) => r.places.map(place => ({
-  region, place, match: [...place.ko, ...place.en].filter(name => routeOf(name) === null).map(placeMatcher), length: Math.max(0, ...[...place.ko, ...place.en].map(n => norm(n).length)),
+  region, place, names: [...place.ko, ...place.en].filter(name => routeOf(name) === null).map(name => ({ match: placeMatcher(name), length: norm(name).length })),
 })));
+/** The length of the place's longest name in the text (0: none of them) */
+const matched = (entry, text) => entry.names.reduce((most, { match, length }) => (length > most && match(text) ? length : most), 0);
 const PLACES = placeList(FISHING.regions);
 
 export function findPlace(list, region, names) {
@@ -65,8 +67,8 @@ export function findPlace(list, region, names) {
       const hit = here.find(p => p.place.route === route);
       if (hit) return { region, place: hit.place };
     }
-    const hits = here.filter(p => p.match.some(m => m(name))).sort((a, b) => b.length - a.length);
-    if (hits.length) return { region: hits[0].region, place: hits[0].place };
+    const hits = here.map(p => [matched(p, name), p]).filter(([length]) => length > 0).sort((a, b) => b[0] - a[0]);
+    if (hits.length) return { region: hits[0][1].region, place: hits[0][1].place };
   }
   return null;
 }

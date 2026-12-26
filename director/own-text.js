@@ -133,6 +133,7 @@ const KO = {
   'own.toolDistract': '{{pokemonNameWithAffix}}[[는]]\n정신이 팔렸다!',
   'own.toolDistractEnd': '{{pokemonNameWithAffix}}[[는]]\n정신을 차렸다!',
   'own.bagLocked': '지금은 가방을\n사용할 수 없다!',
+  'own.bagGone': '그 도구는 이제\n가방에 없다!',
 
   'own.sentToBox': '{{pokemonName}}[[는]]\n박스로 전송되었다!',
 
@@ -285,6 +286,7 @@ const EN = {
   'own.toolDistract': '{{pokemonNameWithAffix}} got distracted!',
   'own.toolDistractEnd': '{{pokemonNameWithAffix}} regained its focus!',
   'own.bagLocked': 'You can\'t use\nthe Bag right now!',
+  'own.bagGone': 'That item is no longer\nin the Bag!',
   'own.sentToBox': '{{pokemonName}} was sent\nto the Box!',
   'own.expShare': 'The rest of your team\ngained Exp. Points!',
   'own.learnMoveForgetConfirm': 'Forget {{moveName}}?',

@@ -1,5 +1,5 @@
-import { zoneView, zoneAt, zonePositions, zoneTotals } from '../../story/zone.mjs';
-import { zoneCardView, renderZoneCard, renderZoneInside, ZONE_MS } from '../../story/zone-card.mjs';
+import { zoneView, zoneHidden, zoneAt, zonePositions, zoneTotals } from '../../story/zone.mjs';
+import { zoneCardView, renderZoneCard, renderZoneEmpty, renderZoneInside, ZONE_MS } from '../../story/zone-card.mjs';
 import { zonesIn } from '../../story/blocks.mjs';
 import { zoneActions } from '../../story/acts.mjs';
 import { WHAT, failureNote } from '../../story/failure.mjs';
@@ -49,22 +49,35 @@ export function createZoneCards(host) {
     const name = nameOf(pass, key), mem = free ? { ...mems.get(name), busy: false } : mems.get(name) ?? {};
 
     const live = host.virtual?.(pass) ?? pass;
-    const state = await live.state();
     const history = historyFor ? historyFor(live) : { actions: zoneActions(live.chat, { survey: live.survey }) };
+    if (hiddenKey(pass, at, history)) return null;
+    const state = await live.state();
     const zone = zoneView(live.chat, { at, state, ...history, search: mem.search ?? null,
       survey: live.survey, replying: !!host.replying?.(pass), ctx: host.settings?.() ?? null, ...denOptions(live) });
     if (!zone) return null;
 
-    const kept = zone.past ? { history: mem.history, note: mem.note, busy: mem.busy } : mem;
+    const kept = zone.past ? { history: mem.history, note: mem.note, busy: mem.busy } : { ...mem, folded: !mem.open };
+    if (zone.battle && !mem.open) mems.set(name, Object.assign(mems.get(name) ?? {}, { open: true })); // its battle is on the card: still unfolded once that is over
     return zoneCardView(zone, { lang: host.lang(pass.chat), sim: host.sim, mem: kept, buttonsOff: host.doc() === null, battleNow: key => host.battleNow?.(live, key) ?? null,
       iron: !!host.iron?.(), ...(host.battleKey ? { open: host.battleKey(live) } : {}) });
+  }
+
+  function hiddenKey(pass, at, history = null) {
+    const live = host.virtual?.(pass) ?? pass;
+    return zoneHidden(live.chat, { at, survey: live.survey, replying: !!host.replying?.(pass), ...(history ?? { actions: zoneActions(live.chat, { survey: live.survey }) }) });
   }
 
   /** The card of message at (display handler) - '' when it has none */
   async function draw(pass, at) {
     const scope = current;
     const view = await viewOf(pass, at);
-    if (!view) return '';
+    if (!view) { // its place, filled once it is shown (refresh)
+      const key = hiddenKey(pass, at);
+      if (!key) return '';
+      remember(pass, key);
+      if (scope === current && scope?.id === pass.id) scope.html.set(key, { html: '' });
+      return renderZoneEmpty(key);
+    }
     const lang = host.lang(pass.chat);
     remember(pass, view.key);
     if (scope === current && scope?.id === pass.id) scope.html.set(view.key, { html: renderZoneInside(view, lang, options(lang)) });
@@ -210,6 +223,8 @@ export function createZoneCards(host) {
     mem.busy = true;
     delete mem.note;
     switch (action) {
+    case 'zoneopen': sound('select'); mem.open = true; mem.grow = true; mem.busy = false; return swap(pass, found).finally(() => { mem.grow = false; });
+    case 'zonefold': sound('select'); mem.open = false; mem.busy = false; return swap(pass, found);
     case 'zonesearch': sound('select'); mem.search = mem.search === item ? null : item; mem.busy = false; return swap(pass, found);
     case 'zonehist': case 'zonetell': case 'zoneredo': case 'zoneredook': case 'zoneredono': case 'zonebattle': return historyPress(pass, found, mem, action, item);
     case 'zonepick': return pick(pass, found, mem, item);
@@ -260,8 +275,8 @@ export function createZoneCards(host) {
       if (mems.get(name)?.busy) continue;
       const previous = scope.html.get(key);
       const view = await viewOf(pass, at, { historyFor });
-      if (!view) continue;
-      const lang = host.lang(pass.chat), html = renderZoneInside(view, lang, options(lang));
+
+      const lang = host.lang(pass.chat), html = view ? renderZoneInside(view, lang, options(lang)) : '';
       if (html === previous?.html || current !== scope) continue;
       try {
         const doc = host.doc();
@@ -279,4 +294,4 @@ export function createZoneCards(host) {
   return { draw, press, refresh, clearHtml };
 }
 
-export const ZONE_ACTIONS = new Set(['zonego', 'zonesearch', 'zonehist', 'zonetell', 'zoneredo', 'zoneredook', 'zoneredono', 'zonebattle', 'zonepick', 'zoneden', 'zonedenbtl', 'zonewish']);
+export const ZONE_ACTIONS = new Set(['zoneopen', 'zonefold', 'zonego', 'zonesearch', 'zonehist', 'zonetell', 'zoneredo', 'zoneredook', 'zoneredono', 'zonebattle', 'zonepick', 'zoneden', 'zonedenbtl', 'zonewish']);

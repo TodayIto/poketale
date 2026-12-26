@@ -77,7 +77,7 @@ export const ENTRY_CSS = `
   .poke-battle .pkb-entry .who canvas { display:block; height:var(--fig); image-rendering:pixelated; }
   .poke-battle .pkb-entry .who.me { left:1.5%; top:3%; }
   .poke-battle .pkb-entry .who.me canvas { filter:drop-shadow(4px 4px 0 #0003); }
-  .poke-battle .pkb-entry .who.me.black canvas { filter:brightness(0) drop-shadow(4px 4px 0 #0005); }
+  .poke-battle .pkb-entry .who.me.black canvas:not(.own) { filter:brightness(0) drop-shadow(4px 4px 0 #0005); }
   /* My uploaded picture (entry-art.js pictureFrame): inside the figure box (--fig square) at its own ratio, only scaled down, smoothly. A square photo (framed) gets a thin border frame */
   .poke-battle .pkb-entry .who.me canvas.pic { height:auto; max-width:var(--fig); max-height:var(--fig); image-rendering:auto; }
   .poke-battle .pkb-entry .who.me canvas.pic.framed { border:max(2px, .45cqmin) solid #f8f8f8; border-radius:3px; filter:none;

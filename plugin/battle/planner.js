@@ -7,8 +7,8 @@ import { offToolReasons } from '../../story/tools.mjs';
 
 const enemyFor = spec => createEnemyAI(sim, enemyOptions(spec));
 
-export async function workOut(snapshot, turns, { options, lang }) {
-  const plan = await planTurns(sim, snapshot, turns, { options, enemyAI: enemyFor(snapshot.spec), names: battleNamesIn(lang, sim.Dex), lang });
+export async function workOut(snapshot, turns, { options, lang, bagNow = null }) {
+  const plan = await planTurns(sim, snapshot, turns, { options, enemyAI: enemyFor(snapshot.spec), names: battleNamesIn(lang, sim.Dex), lang, bagNow });
   return { ...plan, turns: offToolReasons(snapshot.spec, turns, plan.turns) };
 }
 

@@ -4,6 +4,7 @@ import { DEFAULT_TRAINER, SHOWDOWN_TRAINER_URL, showdownTrainerId, trainerKey, i
 import { createImageRoute, audioType } from '../../view/image-route.js';
 import { LoadError } from '../../view/retry.js';
 import { clearEdges } from './my-picture.js';
+import { playingCanvas } from './my-sprite.js';
 import { createEntrySounds } from './entry-sound.js';
 import { parseRecolorKey, recoloredCanvas, wholeFrame } from '../../view/sprites/recolor.js'; // a recoloured opponent picture (view/encounter.js load)
 
@@ -75,6 +76,13 @@ async function playerFrame(name, route) {
   return { full };
 }
 
+export async function myFigure(side, gender, options = {}) {
+  const sex = gender === 'f' ? 'f' : 'm', { box } = await pokerogueFrame(side === 'back' ? `trainer_${sex}_back` : `player_${sex}`, entryRoute(options));
+  const full = canvasOf(80, 80), h = Math.min(box.height, side === 'back' ? 72 : 80);
+  full.getContext('2d').drawImage(box, 0, 0, box.width, h, Math.round((80 - box.width) / 2), 80 - h, box.width, h);
+  return full;
+}
+
 async function pictureFrame(image) {
   const img = await loadImage(image);
   const full = canvasOf(img.naturalWidth, img.naturalHeight);
@@ -84,12 +92,14 @@ async function pictureFrame(image) {
   return { full };
 }
 
-export function entryPictures(spec, { fetchBytes, wild = false, named = false, image = null, pictureWays, second = null } = {}) {
+export function entryPictures(spec, { fetchBytes, wild = false, named = false, image = null, sheet = null, still = false, pictureWays, second = null } = {}) {
   if (wild) return Promise.resolve({ me: null, foe: null, foe2: null, named: null });
   const route = entryRoute({ fetchBytes, pictureWays });
   const foe = foeFrame(spec?.p2?.trainerSprite, fetchBytes, route).catch(() => null);
   const foe2 = second && !named ? foeFrame(second, fetchBytes, route).catch(() => null) : Promise.resolve(null);
-  const me = named ? Promise.resolve(null) : (image ? pictureFrame(image) : playerFrame(spec?.p1?.trainerSprite, route)).catch(() => null);
+  const mine = () => (image ? pictureFrame(image) : playerFrame(spec?.p1?.trainerSprite, route)).catch(() => null);
+
+  const me = named ? Promise.resolve(null) : sheet ? playingCanvas(sheet, { still }).then(full => { full.className = 'own'; return { full }; }, mine) : mine();
   return Promise.all([me, foe, foe2]).then(([mine, theirs, beside]) => ({ me: mine?.full ?? null, foe: named ? null : theirs?.full ?? null,
     foe2: beside?.full ?? null, named: named ? theirs?.box ?? null : null }));
 }

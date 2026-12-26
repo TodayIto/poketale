@@ -22,10 +22,10 @@ export function badgeBand(state, region) {
 /** The highest first level a band lets in */
 export const bandCap = band => BANDS.caps[band]?.[1] ?? Infinity;
 
-export function withinBand(list, region, band, speciesOf = row => row[0], levelOf = null) {
+export function withinBand(list, region, band, speciesOf = row => row[0]) {
   if (band === null || band === undefined) return list;
   const cap = bandCap(band);
-  const level = levelOf ?? (row => firstLevel(region, speciesOf(row)) ?? Infinity);
+  const level = row => firstLevel(region, speciesOf(row)) ?? Infinity;
   const kept = list.filter(row => level(row) <= cap);
   if (kept.length || !list.length) return kept;
   const lowest = Math.min(...list.map(level));

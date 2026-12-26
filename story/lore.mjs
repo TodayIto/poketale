@@ -204,7 +204,11 @@ terrain: terrain
 export const ZONE_TERRAIN_LINE = "- terrain: One of the Battle Block's terrain words for the ground there (e.g., tall grass, cave, lake).";
 const ZONE_TERRAIN_011 = "- terrain: One of the Battle Block's place words for the ground there (e.g., tall grass, cave, lake).";
 if (ZONE_ENTRY_013.split(ZONE_TERRAIN_011).length !== 2) throw new Error('ZONE_ENTRY_013: no single terrain line');
-export const ZONE_ENTRY = ZONE_ENTRY_013.replace(ZONE_TERRAIN_011, ZONE_TERRAIN_LINE);
+
+const ZONE_FIRST_LINE = "Whenever {{user}} is somewhere wild Pokémon live, such as tall grass, a cave or open water, output exactly one Zone Block at the end of that response. When a battle is about to begin in the same response, such as one with a wild Pokémon {{user}} has just run into, output its Battle Block as well, before the Zone Block.";
+const ZONE_FIRST_013 = /(?<=^## Zone Block\n).+$/m;
+if (!ZONE_FIRST_013.test(ZONE_ENTRY_013)) throw new Error('ZONE_ENTRY_013: no first paragraph');
+export const ZONE_ENTRY = ZONE_ENTRY_013.replace(ZONE_TERRAIN_011, ZONE_TERRAIN_LINE).replace(ZONE_FIRST_013, () => ZONE_FIRST_LINE);
 
 const after = (text, part, added, name) => {
   if (text.split(part).length !== 2) throw new Error(`${name}: no single ${JSON.stringify(part.slice(0, 40))}`);
@@ -495,6 +499,7 @@ const TRAINER_PREFIX = `${PREFIX}지난 배틀 · `;
 const comment = (name, content) => `${PREFIX}${name} (판 ${hashKey(content).slice(0, 6)})`;
 
 const LORE_INSERT_ORDER = 935;
+const ZONE_ENTRY_NAME = '야생 구역';
 /** The entries with their insert orders, in the listed order */
 const withOrder = entries => entries.map((e, i) => ({ ...e, insertorder: LORE_INSERT_ORDER - i }));
 
@@ -502,7 +507,7 @@ const entriesOf = (battle, change = CHANGE_ENTRY, other = false, game = false) =
   { name: '배틀 블록', content: battle, battle: true },
   { name: '상점', content: other ? SHOP_ENTRY_OTHER : SHOP_ENTRY },
   { name: '포켓몬 변경', content: change },
-  { name: '야생 구역', content: other ? ZONE_LORE_OTHER : ZONE_LORE, battle: true },
+  { name: ZONE_ENTRY_NAME, content: other ? ZONE_LORE_OTHER : ZONE_LORE, battle: true },
   ...(other && game ? [{ name: '게임 속', content: GAME_ENTRY }] : []),
 ].map(e => ({ ...e, comment: comment(e.name, e.content) }));
 
@@ -527,6 +532,8 @@ export function loreEntries(other, rule = MAINLINE_LORE) {
   const written = rows && rule?.written === true && (rule?.writtenAll !== true || (rule.heldMine === true ? 'all+held' : 'all'));
   const strength = strengthOf(other, rule), plain = sameLines(strength, STRENGTH_DEFAULT[!!other]);
   const rank3 = rule?.battleRank014 !== false;
+
+  if (rule?.zones === false) return loreEntries(other, { ...rule, zones: true }).filter(e => e.name !== ZONE_ENTRY_NAME);
   if (rank3 && gen === null && dynamax && lang === 'ko' && !tools && plain && !game && !ranks && !written && !firstPerson) return other ? LORE_ENTRIES_OTHER : LORE_ENTRIES;
   const key = `${!!other}:${gen}:${dynamax}:${rows}:${lang}:${tools}:${strength.join('\n')}:${game}:${ranks}:${normally ? 'normally' : ''}:${written}:${firstPerson}:${rank3}`;
   if (!ruleEntries.has(key)) {

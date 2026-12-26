@@ -5,7 +5,7 @@ import { battleItemName, battleKind, createNamer, trainerName, secondName, partn
 import { outcomeOf } from './outcome.mjs';
 import { OGERPON_MASKS } from '../engine/ogerpon.mjs';
 import { STATS } from '../engine/mon.mjs';
-import { keyLines, summaryLine, endFacts, turnSpan, endReveals } from './narrate.mjs';
+import { keyLines, summaryLine, endFacts, turnSpan, endReveals, withAllies } from './narrate.mjs';
 import { customText } from './custom-items.mjs';
 import { OUTSIDE_ITEMS, REPELS } from './items.mjs';
 
@@ -86,14 +86,14 @@ export const sentFormat = (format, ended) => (format === 'result' && !ended ? 's
 
 const turnsText = span => (span.fromTurn === span.toTurn ? `turn ${span.fromTurn}` : `turns ${span.fromTurn}–${span.toTurn}`);
 
-export function storyOoc(format, { battle, own = null, result = null, ended = false, first = true, read, whole = null, previous = null, onScenes = null, stage = 1, lang = 'ko', en = null, firstPerson = false }) {
+export function storyOoc(format, { battle, own = null, result = null, ended = false, first = true, read, whole = null, previous = null, onScenes = null, stage = 1, lang = 'ko', en = null, firstPerson = false, over = null }) {
   const namer = createNamer({ lang, en });
   const opponent = battle?.wild ? `the wild ${wildMons(battle).map(mon => namer.species(mon.species)).join(' and ')}` : trainersText(battle, ' and ');
   format = sentFormat(format, ended);
   const sides = { firstPerson, theirs: stageTrainer(battle, stage), wild: !!battle?.wild, partner: battle?.partner ? partnerName(battle) : null,
-    second: battle?.foePartner && stage === 1 ? secondName(battle) : null };
+    second: battle?.foePartner && stage === 1 ? secondName(battle) : null, ...(over && first && stage === 1 ? { over } : {}) };
   if (format === 'result') {
-    const facts = endFacts(whole ?? read, namer, { evolutions: result?.evolutions ?? [], sides, ended: true });
+    const facts = endFacts(whole ?? read, namer, { evolutions: result?.evolutions ?? [], sides: withAllies(sides, whole ?? read, battle), ended: true });
     return `(OOC: ${[resultHead(opponent, outcomeOf(result)), ...(facts ? [facts] : [])].join('\n')})`;
   }
   const scenes = format === 'scenes' ? sceneLines(read, namer, sides, { battle, previous }) : [];
@@ -121,7 +121,7 @@ export function storyOoc(format, { battle, own = null, result = null, ended = fa
     head = `The battle against ${opponent} is still going on. ${narrate}${facts}`;
   }
 
-  const body = scenes.length ? [...scenes, ...(ended ? [endReveals(read, namer, sides).join(' ')].filter(Boolean) : [])].join('\n') : summary ? summaryLine(read, namer, { evolutions: ended ? result?.evolutions : [], sides, ended })
+  const body = scenes.length ? [...scenes, ...(ended ? [endReveals(read, namer, sides).join(' ')].filter(Boolean) : [])].join('\n') : summary ? summaryLine(read, namer, { evolutions: ended ? result?.evolutions : [], sides, ended, battle })
     : [...keyLines(read, namer, sides, { battle, own }), ...(ended ? [endReveals(read, namer, sides).join(' ')].filter(Boolean) : [])].join('\n');
   if (!body) return `(OOC: ${head})`;
   const told = stage > 1 && first ? [BACK_TO_BACK.oocLine(battle, factPerson(firstPerson))] : [];

@@ -11,7 +11,7 @@ import { itemName, bagItemName, itemLabel, namesFor, canHold } from '../../story
 import { natureName, statName, moneyAmount } from '../../story/diary.mjs';
 import { editMon, setAction, setBag, refillMon, draftProblems, draftPartyCount, bagDraft, canTake, DEBUG_FIELDS, typedRange, mainlineBreaks } from '../../story/import.mjs';
 import { EGG_SPRITE } from '../../engine/breeding.mjs';
-import { isCustomItem, customText, DEFAULT_EMOJI, CUSTOM_EFFECTS, ownerName } from '../../story/custom-items.mjs';
+import { isCustomItem, customText, DEFAULT_EMOJI, ownerName } from '../../story/custom-items.mjs';
 import { learnableTms } from '../../story/item-info.mjs';
 import { DEFAULT_STANDARD, discDigits } from '../../story/machine-standards.mjs';
 import { expShareHeldIn } from '../../story/battle-rule.mjs';

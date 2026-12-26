@@ -172,7 +172,7 @@ export function sceneLines(read, namer, sides = {}, { battle = null, previous = 
           if (!sendOut) {
             const group = sendOut = [];
             chunk++;
-            add(() => group.map(switchIn).join('. '));
+            add(() => group.map(switchIn).filter(Boolean).join('. '));
           }
           sendOut.push(m);
           break;

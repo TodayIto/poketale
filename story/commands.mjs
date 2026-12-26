@@ -91,6 +91,16 @@ const liveRows = (chat, attempt) => livePlans(chat, attempt).map(({ block, ...r 
 export const addPlan = (chat, blockKey, row) => editAttempt(chat, blockKey, attempt =>
   ({ ...attempt, plans: [...liveRows(chat, attempt).filter(r => r.act !== row.act), row] }));
 
+export const cutPlans = (chat, blockKey, snapshot) => editAttempt(chat, blockKey, attempt => {
+  const rows = livePlans(chat, attempt), at = rows.findIndex(row => row.entries.some(entry => sameAt(entry.from, pointOf(snapshot))));
+  if (at < 0) return attempt;
+  const { block, ...row } = rows[at], played = row.entries.findIndex(entry => sameAt(entry.from, pointOf(snapshot)));
+
+  const part = Object.entries(block.turns[played] ?? {}).find(([key, command]) => key !== 'me' && key.startsWith('me') && command?.kind === 'item')?.[0];
+  return { ...attempt, plans: [...rows.slice(0, at).map(({ block: _, ...r }) => r), { ...row, entries: row.entries.slice(0, played), to: snapshot, told: null,
+    turns: row.turns.map((turn, i) => (i < played ? turn : i === played ? { state: 'rejected', reason: 'noItem', ...(part ? { part } : {}) } : { state: 'dropped' })) }] };
+});
+
 export const rewindPlans = (chat, blockKey, snapshot) => editAttempt(chat, blockKey, attempt => ({ ...attempt, auto: snapshot, plans: liveRows(chat, attempt) }));
 
 export const tellPlans = (chat, blockKey, acts, mark) => acts.length > 0 && editAttempt(chat, blockKey, attempt =>

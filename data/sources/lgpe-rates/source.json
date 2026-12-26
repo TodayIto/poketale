@@ -1,0 +1,59 @@
+{
+  "serebii": {
+    "title": "Serebii.net Pokéarth - Kanto (Let's Go), Let's Go Rare Spawns",
+    "checked": "2026-12-21",
+    "pages_sha256": {
+      "https://www.serebii.net/pokearth/kanto/ceruleancave.shtml": "c71def5d0e3ad44a79fc6f6f1c42893a90d6c1e16efed026a04945d8a27dc2db",
+      "https://www.serebii.net/pokearth/kanto/diglett'scave.shtml": "3684ae2d2cd3a7d41f7c4622143dca52c14f87f32aeca1ee734d5c8f2094dce4",
+      "https://www.serebii.net/pokearth/kanto/mt.moon.shtml": "d6ac030546e35139244b61273518a3261ccbf840eaa14b5057fcc588314056ef",
+      "https://www.serebii.net/pokearth/kanto/pokemonmansion.shtml": "30f4546bb79d035352c8aeec3b23e6da1d3590bd9fb07a33ce7790fe51efe55b",
+      "https://www.serebii.net/pokearth/kanto/pokemontower.shtml": "adfced99754b96eaac5bed2eec5650cf6a00a68b22af8199cfff2a9fff983817",
+      "https://www.serebii.net/pokearth/kanto/powerplant.shtml": "bdaa37f2a0b205836cb4ab0c675c83f8e83e0e22dcc27b09b2ae24a52a3b8575",
+      "https://www.serebii.net/pokearth/kanto/rocktunnel.shtml": "26cecb69a3cbc5c491ad380c37e5f06732119e2f66511537e32e3c91cd16c4fe",
+      "https://www.serebii.net/pokearth/kanto/route1.shtml": "f039ffccd9ee55c71400c657a42cbe901b5ca0d80ec499dbdfcbb4f0d826108b",
+      "https://www.serebii.net/pokearth/kanto/route10.shtml": "8177747f4e07ca22697bb6a705f15d60605466166779d82ab0d63ed743ebfdac",
+      "https://www.serebii.net/pokearth/kanto/route11.shtml": "cdab4e85da3ecca1d91b3b6b3dc56147fb20214cd365dc4c5d0aed5c892cb07f",
+      "https://www.serebii.net/pokearth/kanto/route12.shtml": "6f90b32026e42b5ab8e9c265b082d9d49bda7c901fff44f5309d7f48d68c7e6e",
+      "https://www.serebii.net/pokearth/kanto/route13.shtml": "62dacdaac9140aaa622c8d6adda92145979027d76ffc3a92ae15895c9e5163e7",
+      "https://www.serebii.net/pokearth/kanto/route14.shtml": "6e5466079a688f74748dcab5bde78066ad61965d8efcdaf33f595486c472e9c7",
+      "https://www.serebii.net/pokearth/kanto/route15.shtml": "c1b437e6d1129eed99724410eec8609e83ca581e666af0f238287251e155ff9f",
+      "https://www.serebii.net/pokearth/kanto/route16.shtml": "f834d9523611400a8d38304f67a03cc38c7ddcea991bcf6df2036913fb7af87f",
+      "https://www.serebii.net/pokearth/kanto/route17.shtml": "42cf2e8a344d202fcabb9891e34bde06451426b1c436d344ec92ced5c6afe764",
+      "https://www.serebii.net/pokearth/kanto/route18.shtml": "05458ac158960530ca463d2b5dd9a8235db8dc361227d39dc16a333a74a4831c",
+      "https://www.serebii.net/pokearth/kanto/route19.shtml": "9330d80177ef3a7aab0b62f07e6adcd78833adfa95ab08890eea15a67acbf000",
+      "https://www.serebii.net/pokearth/kanto/route2.shtml": "51b08472a396307676e364687d16533747b99febb2c9271e069c8c6c0d79bc3f",
+      "https://www.serebii.net/pokearth/kanto/route20.shtml": "112e2fd0de6f3a7fc79c5684c679986a2014275cd84764644bdece8c1d85c412",
+      "https://www.serebii.net/pokearth/kanto/route21.shtml": "82df57069c42dd129a40572edde717db06721e2d62ec146eb5d6f8b5ba9da316",
+      "https://www.serebii.net/pokearth/kanto/route22.shtml": "d69413480a50fe9f0223f5dc111fb4e05292f89d0701f5ed71407400641e6bff",
+      "https://www.serebii.net/pokearth/kanto/route23.shtml": "566256e6fb54ddc34d143b5f66ec4a86dc76c0aeba75dfd8dc51ed33a0740aff",
+      "https://www.serebii.net/pokearth/kanto/route24.shtml": "88b86a8c47d4bf435de16ccf102e5414d64ace300343996f896a86558e0b021e",
+      "https://www.serebii.net/pokearth/kanto/route25.shtml": "5402a8b7c4494b3074096e7d2af4183d867380232e5fb9dfa25ebade3ca0394c",
+      "https://www.serebii.net/pokearth/kanto/route3.shtml": "fb002cf743d2741aa826e21781e5f9d2429aa13ec7708a1be3247e54e518a717",
+      "https://www.serebii.net/pokearth/kanto/route4.shtml": "aa61892e6b157167bb69d6eb4df65d056e995b3c10967f2cfe7f2744bd556e85",
+      "https://www.serebii.net/pokearth/kanto/route5.shtml": "c66ab0e2d4ea13a5e795acefacebca397e5f3f18c24d07e7f9612ff071427d5f",
+      "https://www.serebii.net/pokearth/kanto/route6.shtml": "9e2460414f3cf9de5965f69c1d31150002e47830300b56b2aeca6aa2204ac26d",
+      "https://www.serebii.net/pokearth/kanto/route7.shtml": "d4102b65e5824a86c19a5896483e6349406d8f292eb41fd5056c93081fe88b55",
+      "https://www.serebii.net/pokearth/kanto/route8.shtml": "f88a42d600b32b53cba444d3aa794d30075dd37ca73fdbe0d431032684415033",
+      "https://www.serebii.net/pokearth/kanto/route9.shtml": "8762f1c4c28e7fe43f5112968dad881e9e4be66bdf3af1132951665c11ba4588",
+      "https://www.serebii.net/pokearth/kanto/seafoamislands.shtml": "bef82b97e00d840f0bd0ab9da050409b4d8c5424642cbac32c264e8b993d443b",
+      "https://www.serebii.net/pokearth/kanto/victoryroad.shtml": "67d554ded3568205c6de6a5ea4c50040f1766f57d6c84c16a06f4e84f6891663",
+      "https://www.serebii.net/pokearth/kanto/viridianforest.shtml": "011d4840a9e93ccdeffca1533b5284160989c810bd9b60f03bc4d02f63a2bc5d",
+      "https://www.serebii.net/letsgopikachueevee/rarespawns.shtml": "5ad5d4809e3d9d000c2eb0cfab0057e9d91960171915aa58f1c952424af98425"
+    }
+  },
+  "derived": {
+    "rates.csv": {
+      "rule": "레츠고 야생 칸의 숫자만: 장소·구역·판(31 피카츄, 32 이브이)·땅/하늘/물·그 표가 한 번에 띄우는 최대 수(Max Spawns)·종 번호·확률 %·레벨. 장소 id 는 PokeAPI 의 것. 드문 출현(확률이 안 적힌 줄)은 빠짐",
+      "checks": "모든 표의 합 = 100. 종 목록은 data/sources/encounters-lgpe (PokeAPI) 와 같음 - 다른 곳 둘: 5번도로 땅의 고라파덕(Serebii 에만), 13번수로 하늘 표(Serebii 에 표가 없어 다른 40표와 같은 60·35·5 로 채움 - tools/build-zone.mjs)"
+    }
+  },
+  "rare": {
+    "spawn_percent": 0.5,
+    "legendary_birds": "1/2000",
+    "from": "https://www.serebii.net/letsgopikachueevee/rarespawns.shtml (Catch Combo 0-1)"
+  },
+  "sha256": {
+    "rates.csv": "c95b188b823dc933ca535edfedb4efa54380146ed8f9c27feb94e068e7863eef"
+  },
+  "normalization": "CSV UTF-8, LF"
+}

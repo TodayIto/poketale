@@ -340,7 +340,7 @@ function spend(used, choice) {
 const breaks = (battle, from) => battle.ended || battle.log.slice(from).some(line => line.startsWith('|faint|'))
   || battle.sides.some(side => side.activeRequest?.forceSwitch);
 
-export async function planTurns(sim, snapshot, turns, { options = {}, enemyAI, names, lang = DEFAULT_LANG } = {}) {
+export async function planTurns(sim, snapshot, turns, { options = {}, enemyAI, names, lang = DEFAULT_LANG, bagNow = null } = {}) {
   checkSnapshot(snapshot);
   checkLang(lang);
   await loadExpText(lang);
@@ -365,6 +365,7 @@ export async function planTurns(sim, snapshot, turns, { options = {}, enemyAI, n
       await step.flush();
     };
     await readOn();
+    if (bagNow) bag?.hold(bagNow);
     const logFrom = battle.log.length;
     const ctx = { battle, bag, run, names, lang, wild, gimmicks: specGimmicks(snapshot.spec, { champions: formatRules(sim, battle.format).champions, gen: battleRuleGen(battle), battle }) };
     const double = battle.activePerHalf > 1;
@@ -491,7 +492,7 @@ export async function planTurns(sim, snapshot, turns, { options = {}, enemyAI, n
   }
 }
 
-export function commandQueue(entries) {
+export function commandQueue(entries, { onDrop = null } = {}) {
   const queue = [...entries ?? []];
   return {
     take(point) {
@@ -499,6 +500,8 @@ export function commandQueue(entries) {
       if (!next || next.from.turn !== point.turn || next.from.check !== point.check) return null;
       return queue.shift();
     },
+
+    drop(snapshot) { queue.length = 0; return onDrop?.(snapshot); },
     get left() { return queue.length; },
   };
 }
