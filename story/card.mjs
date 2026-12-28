@@ -531,6 +531,13 @@ export const CHIP_CSS = [
   `.x-risu-pkb-chips{color:#5b768b;}`,
 ].join(' ');
 
+// a trip chosen on the map: the chip says what the trip is, so the chat shows what was put in
+export function renderTravelChip(inner, lang) {
+  const line = String(inner ?? '').trim().replace(/^\((.*)\)$/s, '$1').trim();
+  return `\n\n<span class="x-risu-pkb-chip"><span class="x-risu-pkb-chipi">${ICON_PLANE}</span>`
+    + `<span class="x-risu-pkb-chipt">${esc(say(lang, 'chip.travel'))}<span class="x-risu-pkb-chips"> · </span>${esc(line)}</span></span>\n\n`;
+}
+
 export function renderStoryChip(infos, lang) {
   const list = (infos ?? []).filter(Boolean);
   const vs = list.map(i => i.vs).filter(Boolean).at(-1) ?? '';

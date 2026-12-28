@@ -32,10 +32,15 @@ async function measure() {
 }
 const same = (a, b) => a === b || (!!a && !!b && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height);
 
+let placed = {};                                 // what place() last wrote; forgotten at each show (the host resets the frame's style)
 async function place(frame, rect) {
   const set = { 'max-width': rect ? `${rect.width}px` : '', 'max-height': rect ? `${rect.height}px` : '',
     'margin-left': rect ? `${rect.left}px` : '', 'margin-top': rect ? `${rect.top}px` : '' };
-  for (const [key, value] of Object.entries(set)) await frame.setStyle(key, value);
+  for (const [key, value] of Object.entries(set)) {
+    if (placed[key] === value) continue;
+    placed[key] = value;
+    await frame.setStyle(key, value);
+  }
 }
 
 export const TOP_Z = 2147483647;
@@ -221,15 +226,21 @@ async function giveBack() {
 }
 
 export const TRACK_MS = 500;
+const FOLLOW_MS = 450, FOLLOW_STEP = 16;
+const HOLD_MS = 600;
+const SLIDE = '.2s ease-out';                    // the panel's own slide (story/panel-html.mjs)
+const SLOT_MS = 150;                              // a frame that follows a slot in the panel is re-measured faster
+const NOWHERE = { left: 0, top: 0, width: 0, height: 0 };
 let tracking = null;
+let recheck = null;
 
 let checking = Promise.resolve();
-function track(frame, rect, full) {
+function track(frame, rect, full, measureNow = measure, every = TRACK_MS) {
   let last = rect, busy = false;
   const check = async () => {
     try {
       if (!full) {
-        const next = await measure();
+        const next = await measureNow();
         if (tracking === timer && !same(next, last)) { last = next; await place(frame, next); }
       }
       if (tracking === timer && standing) {
@@ -239,32 +250,87 @@ function track(frame, rect, full) {
       }
     } catch { /* check again next tick */ } finally { busy = false; }
   };
-  const timer = setInterval(() => {
+  const tick = () => {
     if (busy) return;
     busy = true;
     checking = check();
-  }, TRACK_MS);
+  };
+  const timer = setInterval(tick, every);
   tracking = timer;
+  // a frame on a slot follows it closely for a moment after it is shown or nudged (the panel slides open in 0.2 s)
+  let until = 0, following = false;
+  const follow = async () => {
+    until = Date.now() + FOLLOW_MS;
+    if (following) return;
+    following = true;
+    try { while (tracking === timer && Date.now() < until) { tick(); await checking; await new Promise(done => setTimeout(done, FOLLOW_STEP)); } } finally { following = false; }
+  };
+  recheck = every === SLOT_MS ? follow : tick;
+  if (every === SLOT_MS) follow();
 }
-function stopTracking() { clearInterval(tracking); tracking = null; }
+function stopTracking() { clearInterval(tracking); tracking = null; recheck = null; }
 
-export async function showFrame(show, { full = false } = {}) {
+// the thing our frame follows has just moved: measure now instead of at the next tick
+export function frameMoved() { recheck?.(); }
+
+// a frame shown with `hold` waits, parked out to the right, until this is called: then it slides in
+let slideIn = null, slideTimer = null;
+export function frameSlide() {
+  clearTimeout(slideTimer);
+  const go = slideIn;
+  slideIn = null;
+  return go ? go() : Promise.resolve();
+}
+
+// the thing the frame sits on is sliding away to the right by `px`: the frame goes with it (it is hidden by the caller afterwards)
+export async function frameLeave(px) {
+  const frame = doc && tracking ? await doc.querySelector(OUR_FRAME).catch(() => null) : null;
+  if (!frame || !(px > 1)) return;
+  stopTracking();                                  // do not pull it back onto the slot while it leaves
+  await Promise.all([frame.setStyle('transition', `transform ${SLIDE}`), frame.setStyle('transform', `translateX(${Math.round(px)}px)`)]);
+}
+export const SLIDE_MS = 200;
+
+export async function showFrame(show, { full = false, at = null, quiet = false, hold = false, warm = null } = {}) {
+  slideIn = null;
+  clearTimeout(slideTimer);
   stopTracking();
   await checking;
   await givingBack;
   const frame = doc ? await doc.querySelector(OUR_FRAME).catch(() => null) : null;
   if (!frame) return show();
-  standing = aboveOthers();
-  if (!standing) await giveBack(); // turned off while this opening was shown (settings window over a battle)
-  const rect = full ? null : await measure().catch(() => null);
+  // `at`: a function that measures where the frame goes (nothing there: the frame takes no room);
+  // `quiet`: the frame does not push other plugins' windows down
+  const measureNow = at ? async () => (await at().catch(() => null)) ?? NOWHERE : measure;
+  placed = {};
+  standing = !quiet && aboveOthers();
+  if (!standing) await giveBack();
+  const rect = full ? null : await measureNow().catch(() => null);
   await place(frame, rect);
+  // the thing the frame sits on is still sliding in from the right (rect.slide px to go): the frame starts as far
+  // out and slides in the same way (the panel: transform .2s ease-out)
+  const slide = at && rect?.slide > 1 ? rect.slide : 0;
+  const out = async () => { await frame.setStyle('transition', 'none'); await frame.setStyle('transform', slide ? `translateX(${slide}px)` : ''); };
+  // `warm`: before it is parked off screen (where a browser does not render it), the frame is shown on its final spot,
+  // fully transparent, until its content says it has been painted
+  const warmUp = slide && warm;
+  if (warmUp) { await frame.setStyle('opacity', '0'); await frame.setStyle('transition', 'none'); await frame.setStyle('transform', ''); } else await out();
   await show();
   await frame.setStyle('z-index', String(standing ? TOP_Z : PLAIN_Z));
+  if (warmUp) { await frame.setStyle('opacity', '0'); await Promise.resolve(warm()).catch(() => {}); }
+  if (slide) await out();                         // parked (also in case showing reset the style)
+  if (warmUp) { await frame.getBoundingClientRect(); await frame.setStyle('opacity', ''); }
+  if (slide) {
+    await frame.getBoundingClientRect();           // the start position must be laid out before the slide begins
+    slideIn = async () => { await Promise.all([frame.setStyle('transition', `transform ${SLIDE}`), frame.setStyle('transform', '')]); };
+    if (hold) slideTimer = setTimeout(() => { frameSlide().catch(() => {}); }, HOLD_MS);   // never left parked
+    else await frameSlide();
+  }
   if (standing) {
     await frame.setAttribute(MARK, '1');
     await sheetWork(true); // before the watch: whatever it lowers is held from the first time
   }
-  track(frame, rect, full);
+  track(frame, rect, full, measureNow, at ? SLOT_MS : TRACK_MS);
 }
 
 export function frameHidden() {

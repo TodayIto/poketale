@@ -1,7 +1,7 @@
 import { createFetchBytes } from './fetch-bytes.js';
 import { mark } from './marks.js';
 import { startStoryLink, openSettings, currentSettings, soundFeed, openLang, queueAction, storyNow, onStoryChange, showWindow, hideWindow, resumeHere, openHere, toggleAux, debugAdd, debugEdit, debugHeal, debugBadges, debugLock, fishCast, fishPeek, writeBotTravel, quickImport, importLater, battleFormat, watchReplies,
-  panelShiftNow, setPanelShift, taleValues, setTale, voicePacks } from './story-link.js';
+  sendTravel, mapZoomNow, setMapZoom, panelShiftNow, setPanelShift, taleValues, setTale, voicePacks } from './story-link.js';
 import { startPanel } from '../panel/panel.js'; // right panel
 import { createPanelScreens } from '../panel/screens.js';
 import { createPanelPictures } from '../panel/pictures.js'; // where party / box pictures come from
@@ -11,7 +11,10 @@ import { probeImage, pokerogueStillUrl } from '../panel/picture-steps.js';
 import { defringeAddress } from '../panel/defringe.js'; // badge pictures' light edge off, for the badge case's dark stage
 import { measureBoxSprite } from '../panel/box-sprites.js';
 import { personaName } from './persona.js'; // OT = my persona
-import { useMainDocument } from './stage.js'; // window placement = chat area
+import { createMapWindow } from '../panel/map-window.js';
+import { createMapFiles } from './map-files.js'; // the maps: downloaded once, then from this device
+import { onMaps } from '../../story/map-data.mjs';
+import { useMainDocument, frameMoved, frameSlide, frameLeave, SLIDE_MS } from './stage.js'; // window placement = chat area
 import { POKE_BALL_ICON } from './settings.js'; // menu icon = the Poke Ball in the settings window header
 import { guardContextMenu } from './contextmenu.js';
 
@@ -44,13 +47,18 @@ guardContextMenu(globalThis.document);
   // Story link: cards and buttons in messages (story-link.js).
   try { await startStoryLink({ pictures, sound }); } catch (error) { console.warn('[poke-battle] 이야기 연결을 켜지 못함', error); }
 
+  const maps = createMapFiles({ open: () => risuai.getLocalPluginStorage(), fetchBytes });
+  void maps.start();
+
   try {
     const doc = await risuai.getRootDocument();
     if (doc) {
       useMainDocument(doc, () => currentSettings().aboveOthers, () => currentSettings().debug);
       const screens = createPanelScreens({ fetchBytes, settings: currentSettings, volume: soundFeed, voicePacks: voicePacks.source, lang: openLang, battleFormat,
         show: showWindow, hide: hideWindow, replies: watchReplies, sound, trainer: () => personaName(risuai).catch(() => null) });
-      await startPanel({ doc, read: storyNow, queueAction, screens, changes: onStoryChange, resume: resumeHere, toggleAux, debugAdd, debugEdit, debugHeal, debugBadges, debugLock, fish: fishCast, fishPeek, openBattle: openHere, botTravel: writeBotTravel, quickImport, importLater, pictures,
+      const MAP_OWNER = {};
+      const mapWindow = createMapWindow({ maps, show: at => showWindow(MAP_OWNER, { at, quiet: true, base: true, hold: true, warm: () => mapWindow.painted(), onTop: top => mapWindow.onTop(top) }), hide: () => hideWindow(MAP_OWNER), move: frameMoved, slide: frameSlide, leave: frameLeave, leaveMs: SLIDE_MS, saveZoom: setMapZoom });
+      await startPanel({ doc, mapWindow, mapZoom: mapZoomNow, saveMapZoom: setMapZoom, travelTo: sendTravel, read: storyNow, queueAction, screens, changes: fn => { const offs = [onStoryChange(fn), onMaps(() => fn())]; return () => offs.forEach(off => off()); }, resume: resumeHere, toggleAux, debugAdd, debugEdit, debugHeal, debugBadges, debugLock, fish: fishCast, fishPeek, openBattle: openHere, botTravel: writeBotTravel, quickImport, importLater, pictures,
         place: () => currentSettings().outsideScreens, shift: panelShiftNow, open: () => currentSettings().panelOpen, trainer: () => personaName(risuai).catch(() => null),
 
         stay: () => currentSettings().panelStay, drag: () => currentSettings().panelDrag, moveShift: setPanelShift,

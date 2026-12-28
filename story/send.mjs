@@ -6,6 +6,8 @@ import { hashKey, findTags, findMarks } from './blocks.mjs';
 import { say } from './screen-text.mjs';
 import { BAG_ITEMS } from '../engine/bag.mjs';
 import { guideShows } from './guide.mjs';
+import { TRAVEL_FORM } from './map-trip.mjs';
+export { TRAVEL_FORM };
 
 // What the plugin puts in a message besides OOC: action tags, marks, and a result line with its tag
 const RESULT_WITH_TAG = new RegExp(String.raw`${RESULT_LINE_RE.source}(?=\s*<pkb#)`, 'g');
@@ -102,6 +104,20 @@ export function insertOoc(chat, { text, info = {}, tail = '', newId = () => newU
   const message = { role: 'user', data: `${wrapped}${end}`, chatId: newId(), time: now };
   messages.push(message);
   return { index: messages.length - 1, chatId: message.chatId, appended: false, mark };
+}
+
+// A trip chosen on the map waits in our last message as a story block of form "travel". Taking those out again lets
+// a newer choice replace it; returns how many were removed. A message left empty is dropped.
+export function dropWaitingTravel(chat) {
+  const messages = chat?.message ?? [], last = messages.at(-1);
+  if (!last || last.role !== 'user') return 0;
+  const text = String(last.data ?? ''), trips = findOocs(text).filter(ooc => ooc.info.form === TRAVEL_FORM);
+  if (!trips.length) return 0;
+  let out = text;
+  for (const trip of trips.reverse()) out = out.slice(0, trip.start) + out.slice(trip.end);
+  out = out.replace(/\n{3,}/g, '\n\n').trim();
+  if (out) last.data = out; else messages.pop();
+  return trips.length;
 }
 
 export function replyTo(messages, mark) {

@@ -12,6 +12,7 @@ import { GENS, DEFAULT_GEN } from '../engine/rules.mjs';
 import { engineHas } from '../engine/generation.mjs';
 import { gimmicksFor } from './gimmicks.mjs';
 import { levelIn } from './chat-rules.mjs';
+import { enrollMapRoadblocks } from './map-roadblocks.mjs';
 
 const FOE_LOOK_FORMAT = 'foe partner gender: male|female\nfoe partner look: preschooler|boy|girl|young man|young woman|middle-aged man|middle-aged woman|old man|old woman';
 const LOOK_FORMAT = 'look: preschooler|boy|girl|young man|young woman|middle-aged man|middle-aged woman|old man|old woman';
@@ -243,6 +244,10 @@ const itemTagLines = (lang, tools) => {
 export const ADD_LINE = '- add: A new Pokémon joins {{user}}; it goes to storage when the party is full or with box. It takes optional fields (e.g., moves, item, nature, ivs, ball); anything left out is filled in automatically.';
 
 export const MUSHROOM_LINE = "- Near Pokémon Dens in Galar's Wild Area, {{user}} sometimes finds Max Mushrooms; add them with an item line.";
+const ROADBLOCK_GUIDANCE = `### Roadblocks
+Include the matching line in the Change Block once, in the response where the Pokémon has moved and the road is actually open. Use the current era. Acquiring the item or beginning the encounter does not open the road.
+- Original Kanto, Snorlax by the Cycling Road gate on Route 16: roadblock: kanto-route16
+- Johto era, Sudowoodo at the Route 36 junction with Route 37: roadblock: johto-route36`;
 
 const changeText = (lang, tools) => `@@depth 0
 
@@ -291,6 +296,39 @@ ${itemTagLines(lang, tools).join('\n')}
 ${MUSHROOM_LINE}
 - Use official English names for species, moves, and official items. Write nicknames and story-only items in the story's language.
 - Changes listed in <pkb-log> are already applied, including any that {{user}}'s message also describes.
+
+{{#if {{? {{getvar::pkb_map_roadblocks}} == 1}}}}
+${ROADBLOCK_GUIDANCE}
+{{/if}}
+{{#if {{? {{getvar::pkb_map_roadblocks}} == 2}}}}
+${ROADBLOCK_GUIDANCE}
+- Original Kanto, the separate Snorlax south of the Route 11 junction on Route 12: roadblock: kanto-route12
+{{/if}}
+{{#if {{? {{getvar::pkb_map_roadblocks}} == 3}}}}
+${ROADBLOCK_GUIDANCE}
+- Original Kanto, the separate Snorlax south of the Route 11 junction on Route 12: roadblock: kanto-route12
+- Kalos, Snorlax on the Route 7 bridge west of Camphrier Town, woken with the Poké Flute: roadblock: kalos-route7
+{{/if}}
+
+### First visit to the Sevii Islands
+Only in a FireRed or LeafGreen storyline, record each of these steps once as it happens. Starting in Kanto alone does not identify that storyline.
+- After the Cinnabar Gym victory, when {{user}} accepts Bill's first invitation: sevii: invitation-accepted
+- Once the boat actually arrives, set the Status Window to Sevii Islands / One Island Port: sevii: arrived
+- After Lostelle is rescued and the Meteorite delivered: sevii: tasks-complete
+- Once Bill's boat arrives back at Cinnabar Island, set the Status Window to Kanto Region / Cinnabar Island: sevii: returned
+- When Celio takes the Ruby and exchanges the Tri-Pass for the Rainbow Pass: sevii: rainbow-pass
+- Once {{user}} knows both Rocket Warehouse passwords ("Goldeen need log" from the grunts at Mt. Ember, "Yes, nah, Chansey" from the thief in Dotted Hole): sevii: rocket-passwords
+The Seagallop Ferry (Korean: 고속선 바다날쌩마호, Japanese: シーギャロップ号) links Vermilion City with the island ports.
+
+### Transport in Hoenn
+Only in a Hoenn storyline, when Peeko is actually rescued in Rusturf Tunnel, record \`hoenn: peeko-rescued\` once in the Pokémon Change Block. Do not record it just because someone asks to board. The boat links Route 104, Dewford Town, and Route 109 after the rescue, before Surf is needed. On a boat trip, change Location in the Status Window only to the place the story has actually reached.
+- When Team Magma leaves the lower cable-car entrance on Route 112 and access has actually opened, record \`hoenn: route112-magma-gone\` once. Do not record it when someone only asks to ride. The cable car runs both ways between Route 112 and Mt. Chimney. Write the destination in the Status Window only once the ride has arrived.
+
+### Travel in Sinnoh
+Only record a Sinnoh milestone after it actually happens in the story, never simply because travel was requested. Use the Pokémon Change Block:
+- \`sinnoh: hall-of-fame\` after Hall of Fame, \`sinnoh: national-dex\` after receiving the National Pokédex, and \`sinnoh: oaks-letter-event\` after the separate Oak's Letter event. Route 224 does not require the letter.
+- \`sinnoh: psyduck-cleared\`, \`sinnoh: route212-open\`, \`sinnoh: galactic-hq-cleared\`, \`sinnoh: coronet-shortcut-open\`, \`sinnoh: verity-mars-defeated\`, \`sinnoh: valor-entrance-open\`, \`sinnoh: valor-refilled\`, \`sinnoh: route222-open\`, and \`sinnoh: distortion-world-exited\` record the corresponding story events only.
+- \`sinnoh: eldritch-request\` when the sailor asks for help, \`sinnoh: cresselia-event-done\` when his son's event ends, and \`sinnoh: darkrai-encounter-done\` after the first Darkrai encounter. The Harbor Inn dream and wake records should follow their actual arrivals; never unlock the Newmoon boat from a map request alone.
 
 ### Example
 After a time skip with level gains, a capture, and a gift:
@@ -567,7 +605,10 @@ export function setLore(chat, on, { newId = newUuid, other = botJudged(chat), ba
     alwaysActive: true, selective: false, useRegex: false, id: newId(), content: e.content }))] : before.filter(entry => !isBattleLore(entry));
   // Compatibility-mode marker: entries wrapped in the bot card (story/compat.mjs) are dropped in this chat
   chat.scriptstate ??= {};
-  if (on) chat.scriptstate[COMPAT_KEY] = '1';
+  if (on) {
+    chat.scriptstate[COMPAT_KEY] = '1';
+    if (!kind) enrollMapRoadblocks(chat);
+  }
   else { delete chat.scriptstate[COMPAT_KEY]; writeVars(chat, null); }
 
   if (kind) chat.scriptstate[OTHER_KEY] = '1'; else delete chat.scriptstate[OTHER_KEY];

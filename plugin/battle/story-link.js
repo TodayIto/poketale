@@ -11,7 +11,7 @@ import { WHAT, failed, refused, ruleError, failureNote, failureText, ruleText } 
 import { LOCK_FREE, namesFor, heldUids, arrivalBase, TALE_BATTLE_ROWS } from '../../story/panel.mjs';
 import { spriteIdOf, displayName } from '../../engine/mon.mjs';
 import { personaName, userName } from './persona.js'; // my name (engine p1, original trainer)
-import { renderBattleCard, renderCardTail, renderCollapsed, renderDiscarded, wrapRecent, renderStoryChip, battleTitle, blockBalls, asOpened, SEND_MS } from '../../story/card.mjs';
+import { renderBattleCard, renderCardTail, renderCollapsed, renderDiscarded, wrapRecent, renderStoryChip, renderTravelChip, battleTitle, blockBalls, asOpened, SEND_MS } from '../../story/card.mjs';
 import { MARK, surveyBattles, battlePhase, cardResult, setMark, setFollow, setOpenedAt, hasFollowMarks, findBlockMessage, removeResult, placeResult, resultPlace,
   lostResult, restoreResult, takeBackResult, putBackResult, undoable, storyEndFixes, recordStoryEnds, readLast, writeLast, findOocs, unwrapOocs, readBattleAt,
   rekeyBattles, currentKey, battleMoves } from '../../story/chat.mjs';
@@ -33,13 +33,15 @@ import { showToast } from './toast.js'; // a failure of the forge button shows o
 import { resultLine, prizeItem, RESULT_LINE_RE } from '../../story/prompts.mjs';
 import { outcomeOf } from '../../story/outcome.mjs';
 import { SAVE_VAR, readSave, saveStatus, freshAttempt, retryAttempt, startSpec, setAuto, leaveAttempt, commitAttempt, addSend, sentPoint, sentAll, holdsAuto, partFor } from '../../story/save.mjs';
-import { battleSpent, sendRange, buildOoc, insertOoc, markOoc, oocAhead, replyTo, sendWait, ownStarts, illusionsOf } from '../../story/send.mjs';
+import { battleSpent, sendRange, buildOoc, insertOoc, markOoc, oocAhead, replyTo, sendWait, ownStarts, illusionsOf, dropWaitingTravel, TRAVEL_FORM } from '../../story/send.mjs';
 import { withGuide } from '../../story/guide.mjs';
 import { setLore, loreInLine, isBattleLore, varTexts, writeVars, trainerLore, writeTrainerLore, loreRuleOf, legendsHere } from '../../story/lore.mjs';
 import { chatGimmicks, heldGimmicksOf } from '../../story/gimmicks.mjs';
 import { fixPrompt, mayHold, holds, varsIn, sameVars } from '../../story/prompt-fix.mjs'; // the prompt right before it is sent (fixRequest)
 import { applyCompat, compatLang, hasSettlement, bagMoney, dropTaken, battleScene, compatTravelVars, COMPAT_STRENGTH, otherBotChat, useBotJudgement, botJudged, ownMoneyShown } from '../../story/compat.mjs';
 import { sceneIn, latestScene, sceneRegionBefore } from '../../story/scene.mjs';
+import { campingOptions, campingTravelLine, mapNow, seviiBoatOffers } from '../../story/map.mjs';
+import { confirmRide } from '../../story/map-rides.mjs';
 import { victoryChoices } from '../../story/settlement.mjs';
 import { rerollSnapshot, restartSpec, snapshotResult } from '../../director/index.js';
 import { waitingTrainer, battleShape } from '../../engine/core.mjs';
@@ -422,8 +424,10 @@ let windowLine = Promise.resolve();
 function syncWindow() {
   const run = windowLine.then(async () => {
     const top = windows.at(-1);
+    for (const w of windows) if (w !== top) w.stage.onTop?.(false);
     if (top) await showFrame(() => risuai.showContainer('fullscreen'), top.stage);
     else { await risuai.hideContainer(); frameHidden(); }
+    top?.stage.onTop?.(true);
   });
   windowLine = run.catch(() => {});
   return run;
@@ -431,7 +435,9 @@ function syncWindow() {
 export async function showWindow(owner, stage = {}) {
   const at = windows.findIndex(w => w.owner === owner);
   if (at >= 0) windows.splice(at, 1);
-  windows.push({ owner, stage });
+  // `base`: stays under every other window of ours (the panel's map), so opening it never covers a battle
+  if (stage.base) windows.unshift({ owner, stage }); else windows.push({ owner, stage });
+  if (stage.base && windows.length > 1 && at >= 0) return;
   await syncWindow();
 }
 export async function hideWindow(owner) {
@@ -640,13 +646,16 @@ async function onDisplay(text) {
   checkEnded(pass);
 
   const lang = currentLang(pass.chat);
-  const chip = stories.length ? renderStoryChip(stories.map(s => ({ ...s.info, vs: chipOpponent(pass, s.info, lang) })), lang) : '';
+  // battle stories share one chip; a trip chosen on the map has its own, which says what the trip is
+  const told = stories.filter(s => s.info.form !== TRAVEL_FORM);
+  const chip = told.length ? renderStoryChip(told.map(s => ({ ...s.info, vs: chipOpponent(pass, s.info, lang) })), lang) : '';
+  const chipOf = s => (s.info.form === TRAVEL_FORM ? renderTravelChip(s.inner, lang) : s === told[0] ? chip : '');
 
   const cuts = blockCutsFromBlocks(shown, found, reading), cutAt = new Map(cuts.filter(c => c.block).map(c => [c.block.start, c]));
   const cut = piece => ({ ...piece, start: cutAt.get(piece.start)?.start ?? piece.start, end: cutAt.get(piece.start)?.end ?? piece.end });
   const pieces = [...blocks.map(b => cut({ ...b, what: 'block' })), ...tags.map(t => ({ ...t, what: 'tag' })), ...marks.map(m => ({ ...m, what: 'mark' })),
 
-    ...stories.map((s, i) => ({ ...s, what: 'story', html: i ? '' : chip, end: s.end + /^\s*/.exec(shown.slice(s.end))[0].length })),
+    ...stories.map(s => ({ ...s, what: 'story', html: chipOf(s), end: s.end + /^\s*/.exec(shown.slice(s.end))[0].length })),
     ...shopsFromBlocks(found, id).map(s => cut({ ...s, what: 'shop' })),
 
     ...zonesFromBlocks(found, id).flatMap((z, n, all) => {
@@ -3026,6 +3035,49 @@ export async function fishPeek(rod, target = null) {
   return { rod, id: cast.id, n: cast.n, hook: cast.hook, place: cast.place };
 }
 
+// A trip chosen on the map: its line goes into the chat as our OOC (a user message, or appended to our last one),
+// the same way a battle is told to the story, with any waiting party actions attached. With auto-send on it is sent.
+// `trip` (tripTag of story/map-trip.mjs): the places it goes through, and what it opens on the way.
+export async function sendTravel(line, target, service = null, trip = null) {
+  const text = String(line ?? '').trim();
+  if (!text && !service) return;
+  const ctx = await storyCtx();
+  let mark = null;
+  const wrote = await writeChat(target, (chat, found) => {
+    if (battleIn({ id: idOf(found.target), chat }).key) throw failed('inBattle');
+    let request = text;
+    if (service) {
+      if (!compatBots.has(found.target.chaId)) throw failed('writeBlocked');
+      const lang = currentLang(chat);
+      if (service.action === 'restore') return !!acts.restoreCampingGear(chat, ctx, service.to, lang);
+      const { state } = acts.pendingState(chat, ctx);
+      const now = mapNow(chat);
+      if (service.ride) {
+        const offer = confirmRide(now, state, lang, service.ride);
+        if (!offer) return false;
+        request = offer.line;
+      } else if (service.seviiService) {
+        const offer = seviiBoatOffers(now, state, lang).find(trip => trip.service === service.seviiService
+          && (!service.seviiTo || (trip.to[0] === service.seviiTo[0] && trip.to[1] === service.seviiTo[1])));
+        if (!offer) return false;
+        request = offer.line;
+      } else {
+        if (service.action !== 'collect' || !campingOptions(now, state, service.to).includes('collect')) return false;
+        request = campingTravelLine(lang);
+      }
+    }
+    const salt = `${Date.now()}:${Math.random()}`;
+    acts.adoptQueue(chat, ctx, { salt });
+    const tag = acts.attachQueue(chat, ctx, { salt });
+    dropWaitingTravel(chat);                               // a newer choice replaces a trip still waiting to be sent
+    mark = insertOoc(chat, { text: `(${request})`, info: { form: TRAVEL_FORM, ...trip }, tail: tag ? acts.tagText(tag) : '' }).mark;
+    return true;
+  }, { vars: true, missing: true });
+  if (wrote === HELD) throw failed('writeBlocked');
+  if (wrote === true && mark && settings.autoSend) await sendChatOn(target, mark, currentLang(null));
+  return wrote;
+}
+
 export async function fishCast(rod, target = null, { expect = null } = {}) {
   const pass = await actionPass();
   if (!pass) return null;
@@ -3476,6 +3528,9 @@ export async function setTale(key, value, target) {
 
 let settingsApp;
 let settingsSaves = Promise.resolve();
+
+export const mapZoomNow = () => { deviceLoaded(); const zi = device().get('mapZoom'); return Number.isInteger(zi) ? zi : null; };
+export async function setMapZoom(zi) { await deviceLoaded(); if (device().get('mapZoom') !== zi) await device().set('mapZoom', zi); }
 
 export function saveSettingsInOrder(next) {
   const save = () => saveSettings(risuai.pluginStorage, sharedPart(next, sharedSwitches, device()));

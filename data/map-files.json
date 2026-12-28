@@ -1,0 +1,132 @@
+{
+  "format": 1,
+  "version": 10,
+  "base": "https://poke-region-maps.pages.dev/",
+  "data": {
+    "file": "maps/data.5dc9f6c8d2d7.json",
+    "bytes": 548936,
+    "sha256": "5dc9f6c8d2d72aab705deace0f9fca044b1d8d3ee6e4c2ffc94cb69218cdd2e7"
+  },
+  "pictures": {
+    "kanto_original": {
+      "file": "maps/kanto_original.124b4ff3252b.png",
+      "bytes": 166758,
+      "sha256": "124b4ff3252b2a664685ce84a1b9cf80833f51239b965529f7baebb6f1f16164"
+    },
+    "kanto_johto": {
+      "file": "maps/kanto_johto.fa1397e946d3.png",
+      "bytes": 166923,
+      "sha256": "fa1397e946d341e6ab508c171b5c57bfa4f791e73c60bc533d5c98434c571b45"
+    },
+    "johto_original": {
+      "file": "maps/johto_original.ec165d8d209d.png",
+      "bytes": 258994,
+      "sha256": "ec165d8d209d1625b838e3fb95b9c09085e43dbb7faa5123ce6ca284e7990c07"
+    },
+    "johto_johto": {
+      "file": "maps/johto_johto.bf99a9d28432.png",
+      "bytes": 259164,
+      "sha256": "bf99a9d284329b29a450f89fc9398842bae59f4cb39fcaebe5541ad3d191b39a"
+    },
+    "galar": {
+      "file": "maps/galar.2e94b81818aa.png",
+      "bytes": 219798,
+      "sha256": "2e94b81818aaabd6b156ae7ed22e080d3fafdd6743a70b416ca1e7025ed80f97"
+    },
+    "sevii": {
+      "file": "maps/sevii.470185179cae.png",
+      "bytes": 69828,
+      "sha256": "470185179cae1c336f0022cafdca512ed883b7a1c2af85c61ea4ae42cbac3bd6"
+    },
+    "hoenn": {
+      "file": "maps/hoenn.997cb0810a2b.png",
+      "bytes": 127417,
+      "sha256": "997cb0810a2b456a84554a02a329f33f57817b4e3e021f199dc85bfe53e08a55"
+    },
+    "sinnoh_dp": {
+      "file": "maps/sinnoh_dp.5c7042e1f303.png",
+      "bytes": 135135,
+      "sha256": "5c7042e1f3030cd096d7e5454becb702e737f4383aaef566c4e57aae36b5e769"
+    },
+    "sinnoh_pt": {
+      "file": "maps/sinnoh_pt.c99300ad2b4d.png",
+      "bytes": 135476,
+      "sha256": "c99300ad2b4df112fcc9a557770edd202ef824b7e825859c7db10555ddff440b"
+    },
+    "sinnoh_bdsp": {
+      "file": "maps/sinnoh_bdsp.08fac4eb1f1b.png",
+      "bytes": 135164,
+      "sha256": "08fac4eb1f1bce72b194b1e994b0785ece2ebce717674b8d63be24c71ed4352f"
+    },
+    "unova_bw": {
+      "file": "maps/unova_bw.4cf44392e0ad.png",
+      "bytes": 155696,
+      "sha256": "4cf44392e0adbcb4c38cca509a797bc1f4b5fa6ae2cb907d81c3869542ac4365"
+    },
+    "unova_b2w2": {
+      "file": "maps/unova_b2w2.5f9a30234878.png",
+      "bytes": 161392,
+      "sha256": "5f9a3023487843a0705e443e63964e82901675ca232d75934f6e5bfe03265fea"
+    },
+    "kalos": {
+      "file": "maps/kalos.0b4c93ae1d00.png",
+      "bytes": 143205,
+      "sha256": "0b4c93ae1d00af8efbbebed4aaf94e9980f5a90059df89d14f5b43cd1d3a14c1"
+    },
+    "alola": {
+      "file": "maps/alola.971252fb2c81.png",
+      "bytes": 74350,
+      "sha256": "971252fb2c81e0fc29a8d0c4ea720c570b10becbd9e7804eed56717394930cbf"
+    },
+    "paldea": {
+      "file": "maps/paldea.d3e701b550e5.png",
+      "bytes": 361207,
+      "sha256": "d3e701b550e5f194257352f650f4cfd47de892fa910c82202858d0e92f6f57a7"
+    },
+    "kitakami": {
+      "file": "maps/kitakami.d2edbcc3d3ce.png",
+      "bytes": 241525,
+      "sha256": "d2edbcc3d3ce272f21388fdfad401863e2da3a329a74ce209cacee292a7e60ba"
+    },
+    "blueberry": {
+      "file": "maps/blueberry.809b3b4303a6.png",
+      "bytes": 157346,
+      "sha256": "809b3b4303a6ea0259b2a5a249ed1af89f447a27ccae8641e180e6c9650eb8f3"
+    },
+    "galar_t02": {
+      "file": "maps/galar_t02.ba2923535bff.png",
+      "bytes": 87656,
+      "sha256": "ba2923535bff7c3b175582c9bd890b5a6826b3caceb57d2977640b5ba3d72327"
+    },
+    "galar_t04": {
+      "file": "maps/galar_t04.5fa598c58102.png",
+      "bytes": 110652,
+      "sha256": "5fa598c58102edd281ef4669a59cb7e4916a9a2718abe73f40d4aacdb7c9b1e0"
+    },
+    "galar_t06": {
+      "file": "maps/galar_t06.bd83d9e83aa2.png",
+      "bytes": 36049,
+      "sha256": "bd83d9e83aa206afcf1a4ca5e4a017305fc351826fe27b0d5de77bd6beb470f4"
+    },
+    "galar_t08": {
+      "file": "maps/galar_t08.6d011152e0ed.png",
+      "bytes": 105219,
+      "sha256": "6d011152e0edbbc5a7d18cc0d9a9d8b99a60468fd553d7c20c316221fde43d75"
+    },
+    "galar_t09": {
+      "file": "maps/galar_t09.da2d52bedae4.png",
+      "bytes": 203606,
+      "sha256": "da2d52bedae4c6f7b524c8c92d51adba29f9d2c1b8b9bc2dde25c119eaf3db51"
+    },
+    "galar_t10": {
+      "file": "maps/galar_t10.e78fff93a10e.png",
+      "bytes": 121386,
+      "sha256": "e78fff93a10e88c0e50ddee002e700360e5f771b9425fa68885ec31de73efef2"
+    },
+    "galar_t11": {
+      "file": "maps/galar_t11.82ae9ee6c94e.png",
+      "bytes": 222311,
+      "sha256": "82ae9ee6c94e12bc22b2c109db468c6c047b843fc4fde41d1675c3a7add32cf3"
+    }
+  }
+}

@@ -306,6 +306,16 @@ into `dist/poke-battle.js`, and this project does not relicense them.
   These images are not covered by the PokéAPI data license (section 1.7); they belong to their
   respective owners (Nintendo, Creatures Inc., GAME FREAK inc.).
 
+- **Poke-Region-Maps** — the region maps of the Travel tab: the map pictures, the map data (places and
+  their names, roads, connections, travel conditions) and the pictures used on the maps (the surfing
+  Lapras, the Pokémon used for Fly, the Snorlax and Sudowoodo that block roads). They are their
+  author's own work, are **not released under the AGPL-3.0**, and may not be redistributed, modified
+  or used in other projects, forks of this plugin given to others included, without the author's prior
+  approval. The terms are on the front page of the address they are downloaded from (`base` in
+  `data/map-files.json`), which also lists every file with its hash. The plugin downloads them once
+  and keeps them only in that device's browser storage. The code that shows the maps and finds the
+  ways is part of this project (AGPL-3.0).
+
 Neither downloaded nor included: the **voice packs the player loads** in the settings (Sound > Cry
 Pack - voice rips such as the PokéPark 2 voices the player downloaded themselves; the row's "Copy link" button
 copies the address of that game's page on The Sounds Resource,

@@ -5,6 +5,11 @@ export const CUSTOM_PREFIX = 'custom:';
 /** Picture of a custom item written without an emoji */
 export const DEFAULT_EMOJI = '📦';
 
+const CAMPING_GEAR = new Set(['campinggear', 'custom:campinggear', 'custom:캠프세트', 'custom:캠핑세트', 'custom:キャンプセット']);
+
+export const isCampingGear = id => CAMPING_GEAR.has(id);
+export const hasCampingGear = state => [...CAMPING_GEAR].some(id => state?.bag?.[id] > 0);
+
 export const CUSTOM_EFFECTS = Object.freeze(['cheer', 'distract', 'taunt', 'food']);
 
 export const topEffect = (...effects) => CUSTOM_EFFECTS.find(effect => effects.flat().includes(effect)) ?? null;

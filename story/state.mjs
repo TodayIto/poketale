@@ -15,7 +15,7 @@ import { startsFainted } from '../engine/initial-state.mjs';
 import { HYPER_TRAIN_LEVEL, OUTSIDE_ITEMS, REPELS, HERBA_MYSTICA, Z_RING_NAMES, DYNAMAX_BAND_NAMES, ITEM_NAMES_SINCE, isZCrystalId, steedBase, formMoveOwners, EXP_SHARE } from './items.mjs';
 import { SPARKLE_MESSAGES, sparkleRolls } from './sparkle.mjs';
 import { say } from './screen-text.mjs';
-import { isCustomItem, itemId, customInfo, addCustomItem, tidyCustomItems, storyDisc, itemAs } from './custom-items.mjs';
+import { isCustomItem, itemId, customInfo, addCustomItem, tidyCustomItems, storyDisc, itemAs, isCampingGear, hasCampingGear } from './custom-items.mjs';
 import { TOOL_EFFECTS, ownerMonOf, ownerReading } from './tools.mjs';
 import { PARTY_MAX, MAX_LEVEL, MAX_MOVES, MAX_IV, EV_STAT_MAX, EV_TOTAL_MAX, OT_NAME_MAX, BOX_NAME_MAX, PLAYER_NAME } from './rules.mjs';
 import { bossBgm, personalName } from './named.mjs';
@@ -41,6 +41,8 @@ import { levelUpAt, evolutionLevelMoves } from '../engine/levelup.mjs';
 import { withMachineStandard, machineUsedUp, isMachineId } from './machine-standards.mjs';
 import { tmMove } from './item-info.mjs';
 import { worldAt, worldKey, discWorld, WORLD_VAR, COMPAT_WORLD_VARS } from './compat-world.mjs';
+import { MAP_ROADBLOCKS_VAR, mapRoadblocksVersion } from './map-roadblocks.mjs';
+import { SEVII_STAGES } from './map-sevii.mjs';
 import { enjoymentOf, setEnjoyment, friendshipFor, afterMessage, ENJOY_STEP, canEat, fullnessOf, setFullness, FULL_PER_FOOD, foodFriendship, parsePuff, puffFriendship,
   FREE_GRADE, puffCount, addPuffs, eatsFood, FULL_MAX } from './amie.mjs';
 import { eggChance, breedEgg, giftEgg, eggCycles, hatchSpeed, HATCH_FRIENDSHIP } from '../engine/breeding.mjs';
@@ -144,9 +146,9 @@ export function heldChanges(chat, table = readTable(chat)) {
   return surveyBattles(chat, table).held;
 }
 
-export const stateVars = () => [TABLE_VAR, SAVE_VAR, QUEUE_VAR, IMPORT_VAR, SETTING_CHANGES_VAR, BATTLE_RULE_VAR, CHAT_RULES_VAR, `$${LEAGUE_VAR}`, `$${UNOVA_ERA_VAR}`, WORLD_VAR, ...new Set([...COMPAT_PARTNER_VARS, ...Object.values(COMPAT_WORLD_VARS)])];
+export const stateVars = () => [TABLE_VAR, SAVE_VAR, QUEUE_VAR, IMPORT_VAR, SETTING_CHANGES_VAR, BATTLE_RULE_VAR, CHAT_RULES_VAR, MAP_ROADBLOCKS_VAR, `$${LEAGUE_VAR}`, `$${UNOVA_ERA_VAR}`, WORLD_VAR, ...new Set([...COMPAT_PARTNER_VARS, ...Object.values(COMPAT_WORLD_VARS)])];
 
-const BOOK_FIELDS = ['badges', 'league', 'gyms'];
+const BOOK_FIELDS = ['badges', 'league', 'gyms', 'clearedMapRoadblocks', 'mapRoadblocksVersion', 'seviiFirstTrip', 'hoennPeekoRescued', 'hoennRoute112MagmaGone', 'sinnohTravel'];
 
 const tagUse = (table, survey) => key => {
   const meta = table.meta?.[key];
@@ -545,6 +547,15 @@ function computeLegacyState(chat, ctx, { uptoIndex, survey: given, open = false,
     return teraKept(crossEra(there.sim, inRule(there.sim, state, there.rule, rules.champPoints011), there), there);
   };
 
+  // The roadblocks version is the chat's own (its variable), the same on every state that leaves here: the progress
+  // record compares the last message's state with the final one, and a loaded slot brings another chat's version along
+  const roadblocks = mapRoadblocksVersion(chat);
+  const withRoadblocks = state => {
+    if ((state.mapRoadblocksVersion ?? 0) === roadblocks) return state;
+    const { mapRoadblocksVersion: _, ...rest } = state;
+    return roadblocks ? { ...rest, mapRoadblocksVersion: roadblocks } : rest;
+  };
+
   const savedAtFor = (i, blockKey) => (survey.battles.get(blockKey)?.index === i ? i : i - 1);
 
   const toLatest = j => { const at = ctxAt(j, Infinity); return { ctx: at, rule: settingsOf(j, Infinity).rule, to: abilityEraOf(at), give: !!ruleValues(at).eraAbilities }; };
@@ -684,7 +695,7 @@ function computeLegacyState(chat, ctx, { uptoIndex, survey: given, open = false,
   if (!resume && !from) state = walletAt(book(state, -1), ctxAt(-1));
   const noteState = (index, state, status, mentions = []) => {
     const counted = [...seen].filter(used);
-    onState(index, { state: atClose(state, index + 1), scene: status, win, counted,
+    onState(index, { state: withRoadblocks(atClose(state, index + 1)), scene: status, win, counted,
       reflected: [...new Set(counted.flatMap(key => reflectedBy(table, key)))], imported: [...new Set(importedUpto(index))] }, mentions);
   };
   if (onState) noteState(from - 1, state, status);
@@ -893,7 +904,9 @@ function computeLegacyState(chat, ctx, { uptoIndex, survey: given, open = false,
         continue;
       }
       if (held.has(changeAt(i, event.n))) continue;
-      const { ops } = parseChange(event.body, withMachineStandard(here, status?.region, discOf(i)));
+      const { ops: recorded } = parseChange(event.body, withMachineStandard(here, status?.region, discOf(i)));
+      const ops = messages[i]?.role === 'char' ? recorded : recorded.filter(op =>
+        op.op !== 'roadblock' && op.op !== 'sevii' && op.op !== 'hoenn' && op.op !== 'sinnoh');
       const before = Object.keys(table.fills).length;
       const was = state, prefix = `${name}:${event.key}`;
       state = applyOps(state, ops, at, prefix, table).state;
@@ -922,7 +935,7 @@ function computeLegacyState(chat, ctx, { uptoIndex, survey: given, open = false,
   const opened = open && last + 1 < messages.length ? opening(last + 1, state).state : state;
   const after = atClose(opened, last + 1);
   const counted = new Set(parts.slice(0, last + 1).flatMap(text => findTags(text).map(t => t.key)).filter(used));
-  return { state: keep && after === state ? clone(state) : after, table, changed, counted, reflected: new Set([...counted].flatMap(key => reflectedBy(table, key))),
+  return { state: withRoadblocks(keep && after === state ? clone(state) : after), table, changed, counted, reflected: new Set([...counted].flatMap(key => reflectedBy(table, key))),
     imported: new Set(importedUpto(last)), status };
 }
 
@@ -1343,6 +1356,30 @@ function applyOp(state, op, ctx, fillKey, fill) {
   const { sim } = ctx;
   const format = stateFormat(state); // the rule this state's HP and PP are in
   switch (op?.op) {
+    case 'roadblock':
+      state.clearedMapRoadblocks = [...new Set([...(state.clearedMapRoadblocks ?? []), op.id])];
+      return;
+    case 'sevii': {
+      const nextStage = SEVII_STAGES[SEVII_STAGES.indexOf(state.seviiFirstTrip) + 1];
+      if (nextStage && op.stage === nextStage) state.seviiFirstTrip = op.stage;
+      return;
+    }
+    case 'hoenn':
+      if (op.event === 'peeko-rescued') state.hoennPeekoRescued = true;
+      if (op.event === 'route112-magma-gone') state.hoennRoute112MagmaGone = true;
+      return;
+    case 'sinnoh': {
+      const flags = new Set(state.sinnohTravel ?? []);
+      if (op.event === 'sinnoh_journey_dream' && !flags.has(op.event) && !flags.has('sinnoh_journey_returned')) {
+        if (!['sinnoh_hall_of_fame', 'sinnoh_national_dex', 'sinnoh_cresselia_event_done'].every(flag => flags.has(flag))) return;
+        flags.delete('sinnoh_darkrai_encounter_done');
+      }
+      if (op.event === 'sinnoh_journey_returned' &&
+          (!flags.has('sinnoh_journey_dream') || !flags.has('sinnoh_darkrai_encounter_done'))) return;
+      flags.add(op.event);
+      state.sinnohTravel = [...flags];
+      return;
+    }
     case 'add': {
 
       const gimmick = ctx.myGimmicks ? formGimmickOff(sim.Dex, op.set.species, ctx) : formGimmickMissing(sim.Dex, op.set.species, ctx.formGen);
@@ -1417,13 +1454,15 @@ function applyOp(state, op, ctx, fillKey, fill) {
       if (op.zone !== undefined && !(zoneRecord(op.zone) && op.delta === 0)) fail('unknownOp', { op: 'zone' });
       const id = takenItem(state, op, ctx);
       if (!id) fail('itemNoName');
+      const receivesGear = op.delta > 0 && isCampingGear(id);
+      if (receivesGear && hasCampingGear(state)) return;
       takeCustom(state, id, op, ctx, op.delta > 0);
 
       if (op.fromBag && (state.bag[id] ?? 0) + op.delta < 0) fail('notInBag');
 
       if (op.repel !== undefined && !(REPELS[id] === op.repel && op.delta === -1 && op.fromBag)) fail('unknownOp', { op: 'repel' });
       if (op.sparkle !== undefined && !(Object.hasOwn(HERBA_MYSTICA, id) && op.sparkle === SPARKLE_MESSAGES && op.delta === -1 && op.fromBag)) fail('unknownOp', { op: 'sparkle' });
-      const count = Math.max(0, (state.bag[id] ?? 0) + op.delta);
+      const count = receivesGear ? 1 : Math.max(0, (state.bag[id] ?? 0) + op.delta);
       if (count) state.bag[id] = count; else delete state.bag[id];
       if (op.repel !== undefined) state.repel = { item: id, left: Math.max(op.repel, state.repel?.left ?? 0) };
       if (op.sparkle !== undefined && ctx.sparkle013 !== false) state.sparkle = { item: id, left: op.sparkle };

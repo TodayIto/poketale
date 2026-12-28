@@ -14,7 +14,7 @@ import { pkbLog, zoneAfterLog, RESULT_LINE_RE } from './prompts.mjs';
 import { zonePrompt } from './zone-ledger.mjs';
 import { coveredMarks, readSave } from './save.mjs';
 import { boxOf } from './diary.mjs';
-import { itemId, customInfo, withItemTags } from './custom-items.mjs';
+import { itemId, customInfo, withItemTags, customItemId, isCampingGear, hasCampingGear } from './custom-items.mjs';
 import { say } from './screen-text.mjs';
 import { commandsIn } from './commands.mjs';
 import { answeredLine } from './act-prompts.mjs';
@@ -23,6 +23,7 @@ import { sceneAt, sceneOfText } from './scene.mjs';
 import { withMachineStandard } from './machine-standards.mjs';
 import { worldAt, discWorld } from './compat-world.mjs';
 import { shopEvent, limitedKey } from './shop.mjs';
+import { mapNow, campingOptions } from './map.mjs';
 
 export const QUEUE_VAR = '$pkb_queue';
 
@@ -165,7 +166,7 @@ export function runAction(state, action, ctx, { normalize = false } = {}) {
   });
   if (errors.length) return { state, ops, events: [], errors, notes };
   const ok = steps;
-  let events = ok.map(step => eventOf(step, ctx));
+  let events = ok.map(step => eventOf(step, ctx)).filter(Boolean);
 
   if (action.type === 'use' && action.item) {
     const effects = events.filter(e => !(e.kind === 'item' && e.item === itemId(action.item)));
@@ -379,6 +380,16 @@ function netQueue(actions, pending, at, final, fresh) {
     if (folded && sameState(folded.state, final) && events(folded.actions) <= events(free)) return { actions: [...actions.slice(0, first), ...folded.actions], state: folded.state };
   }
   return kept;
+}
+
+export function restoreCampingGear(chat, ctx, to, lang) {
+  const { state } = pendingState(chat, ctx);
+  if (!campingOptions(mapNow(chat), state, to).includes('restore')) return false;
+  const name = lang === 'ko' ? '캠프세트' : 'Camping Gear';
+  return queueAction(chat, ctx, {
+    type: 'camping',
+    ops: [{ op: 'item', item: customItemId(name), custom: { name, emoji: '🏕️' }, delta: 1 }],
+  });
 }
 
 export function limitedBought(chat, { survey } = {}) {
@@ -619,8 +630,15 @@ export function eventOf({ op, before, after }, ctx) {
       return { kind: 'heal', who: w, hpFrom: hp(b, before), hpTo: hp(a, after),
         cured: !!(b && a && b.status && b.status !== 'fnt' && !a.status), revived: !!(b && a && b.hp === 0 && a.hp !== 0) };
     }
-    case 'item': return op.zone ? { kind: 'zone', ...op.zone }
-      : { kind: 'item', item: itemId(op.item), delta: op.delta, ...named([itemId(op.item)]) };
+    case 'item': {
+      if (op.zone) return { kind: 'zone', ...op.zone };
+      const item = itemId(op.item);
+      if (op.delta > 0 && isCampingGear(item) && before && after) {
+        if (hasCampingGear(before)) return null;
+        return { kind: 'item', item, delta: 1, ...named([item]) };
+      }
+      return { kind: 'item', item, delta: op.delta, ...named([item]) };
+    }
     case 'swap': {
       const at = w => { const i = before?.party.findIndex(m => m.uid === w.uid) ?? -1; return i >= 0 ? { party: i + 1 } : { box: true }; };
       const a = refWho(op.a), b = refWho(op.b);

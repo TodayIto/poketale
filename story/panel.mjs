@@ -65,13 +65,19 @@ export const TALE_ROWS = Object.freeze({ story: Object.freeze(['sendFormat', 'de
 const settingsSubs = ({ bot }) => SETTINGS_SUBS.filter(sub => sub !== 'bot' || bot);
 const settingsSub = (ui, subs) => (subs.includes(ui.setsub) ? ui.setsub : subs[0]);
 
-export const MAP_READY = false;
+import { mapView, mapReduce } from './map.mjs';
+
+// The map sub-tab shows when the chat runs the compatible card (its Status Window says where you are) and the
+// card's current region has a map. `map` is map.mjs's mapNow(chat), handed in by the panel.
+export const MAP_READY = true;
 
 export const TRAVEL_SUBS = Object.freeze(['trip', 'map', 'dex', 'badge']);
 
-const travelSubs = ({ trip, badges }) => TRAVEL_SUBS.filter(sub => (sub === 'trip' ? trip : sub === 'map' ? MAP_READY : sub === 'badge' ? badges : true));
+// The map includes the journey guide when the current chat has a map; the journey sub-tab is then there only while it
+// has something the map does not show (buffs: the messages a repel or a sparkling aroma has left).
+const travelSubs = ({ trip, badges, buffs = false, map = false }) => TRAVEL_SUBS.filter(sub => (sub === 'trip' ? buffs || (trip && !map) : sub === 'map' ? map : sub === 'badge' ? badges : true));
 
-const travelSub = (ui, subs) => (subs.includes(ui.sub) ? ui.sub : subs.includes('trip') ? 'trip' : 'dex');
+const travelSub = (ui, subs) => (subs.includes(ui.sub) ? ui.sub : subs.includes('map') ? 'map' : subs.includes('trip') ? 'trip' : 'dex');
 
 const refOf = mon => ({ uid: mon.uid });
 
@@ -941,7 +947,7 @@ function fieldBuffs(state, sim, lang) {
 }
 
 export function panelModel({ state, ctx, lang, locked = false, resume = false, debug = false, offer = null, travel = null, compat = !!travel, dexHome = null,
-  dexRegions = [], dexMentions = [], ui, screen = null, money = state.money === null ? null : state.money ?? 0, labHere = false }) {
+  dexRegions = [], dexMentions = [], map = null, ui, screen = null, money = state.money === null ? null : state.money ?? 0, labHere = false }) {
 
   const alerts = { party: state.party.some(m => pendingCount(m) > 0), box: state.box.some(m => freshIn(m, ui)), bag: false };
   const common = { lang, open: !!ui.open, tabs: TABS, travel: compat ? travel : null, locked, resume: !!resume, alerts,
@@ -959,12 +965,14 @@ export function panelModel({ state, ctx, lang, locked = false, resume = false, d
   });
   const tab = TABS.includes(ui.tab) ? ui.tab : 'party';
   const buffs = fieldBuffs(state, sim, lang);
-  const subs = travelSubs({ trip: !!(compat && travel) || buffs.length > 0, badges: !!(compat || debug) }), sub = travelSub(ui, subs);
+  const subs = travelSubs({ trip: !!(compat && travel), badges: !!(compat || debug), buffs: buffs.length > 0, map: MAP_READY && !!(compat && map) }), sub = travelSub(ui, subs);
   const setSubs = settingsSubs({ bot: !!(compat && travel) }), setSub = settingsSub(ui, setSubs);
   return {
     ...common, tab, buffs, compat: !!compat, subs, sub, setSubs, setSub, screen,
     pick: tab === 'party' && PICKS.includes(ui.pick) ? pickView(ui.pick, state, ctx, lang, locked) : null,
     dex: tab === 'travel' && sub === 'dex' && !screen ? dexView({ state, sim, lang, names: namesFor(lang, sim), ui, home: dexHome, regions: dexRegions, mentions: dexMentions, gen: ctx.formGen ?? null }) : null,
+    map: tab === 'travel' && sub === 'map' && !screen && map
+      ? mapView({ now: map, state, lang, ui: ui.map, monName: mon => slotView(mon, ctx, state, lang).name }) : null,
     party, box: { index, count, name: boxName(state, index, lang), cells },
     lab: labView(state, sim, lang, { here: labHere, locked, open: ui.lab }),
     bag: { money, groups: bagView(state, sim, lang, ctx.tradeEvolution, ctx.formGen ?? null, ctx.costumePikachu014) },
@@ -1034,7 +1042,7 @@ function windowOf(ui, lang, sim) {
 // -- Press handling ---------------------------------------------
 
 export const initialUi = () => ({ open: false, gathered: true, tab: 'party', box: 0, lab: false, fresh: [], seen: [], menu: null, select: null, ask: null, moves: null, stats: null, count: null, message: null, gym: null, screen: null, pairHidden: false,
-  sub: null, dex: null, dexOpen: null, pick: null, setsub: null });
+  sub: null, dex: null, dexOpen: null, pick: null, setsub: null, map: null });
 // (also closes the badge sub-tab's enlarged view and the Pokedex's detail)
 const calm = ui => ({ ...ui, menu: null, select: null, ask: null, moves: null, stats: null, count: null, message: null, gym: null, dexOpen: null });
 const findIn = (list, uid) => list.find(m => m.uid === uid) ?? null;
@@ -1056,6 +1064,7 @@ export function backStep(ui) {
   if (ui.moves || ui.stats || ui.count || ui.menu || ui.select) return { t: 'opt', id: 'cancel' };
   if (ui.gym) return { t: 'gymClose' };
   if (ui.dexOpen) return { t: 'dexClose' };
+  if (ui.tab === 'travel' && ui.sub === 'map' && ui.map?.sel) return { t: ui.map.menu === 'move' ? 'mapBack' : 'mapClose' };
   if (ui.screen) return { t: 'scBack' };
   if (ui.pick && ui.tab === 'party') return { t: 'pickBack' };
   return { t: 'fold' };
@@ -1075,6 +1084,13 @@ export function menuCloses(ui, hit) {
 /** Picking the breeding pair: uid = the first one picked (null = none yet) */
 const breedPick = (uid, w) => ({ mode: 'breed', uid, text: w.t('panel.breed.pick', { n: uid ? 1 : 0 }) });
 
+// A press on the map: the camera, the chosen place and its menu are ui; choosing a way to travel is the one effect
+// (the trip's line goes into the chat). No trips while a battle is on.
+function mapPress(ui, hit, { locked }) {
+  if (hit.t === 'mapWay' && locked) return { ui, effect: null };
+  return { ui: { ...calm(ui), map: mapReduce(ui.map, hit) }, effect: hit.t === 'mapWay' ? { kind: 'mapTravel', line: hit.line } : null };
+}
+
 export function reduce(ui, hit, { state, ctx, lang, locked = false, debug = false, place = DEFAULT_SCREEN_PLACE, open = DEFAULT_PANEL_OPEN, stay = false, labHere = false }) {
   if (hit?.t === 'back') {
     const step = backStep(ui);
@@ -1083,6 +1099,7 @@ export function reduce(ui, hit, { state, ctx, lang, locked = false, debug = fals
   const env = { state, ctx, locked, debug, always: openWays(open).always, stay: !!stay, labHere, panel: place === 'panel', w: wordsOf(lang, ctx.sim, state) };
   const out = hit?.t?.startsWith('gym') ? badgePress(ui, hit, { state, lang, debug, locked })
     : hit?.t?.startsWith('dex') ? dexPress(ui, hit, { state, sim: ctx.sim, lang })
+    : hit?.t?.startsWith('map') ? mapPress(ui, hit, { locked })
     : hit?.t?.startsWith('sc') ? screenPress(ui, hit, env) : reduceRaw(ui, hit, env);
 
   if (locked && out.effect && !LOCK_FREE_EFFECTS.has(out.effect.kind)) return { ui: out.ui, effect: null };

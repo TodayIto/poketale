@@ -14,7 +14,7 @@ const attrText = value => String(value ?? '').replace(/[&"<>]/g, c => ATTR_ESC[c
 const attrValue = value => value.replace(/&(amp|quot|lt|gt);/g, (_, n) => ({ amp: '&', quot: '"', lt: '<', gt: '>' })[n]);
 
 export function wrapOoc(text, info = {}) {
-  const attrs = [['battle', info.battle], ['turns', info.turns ? info.turns.join('-') : ''], ['result', info.result], ['mark', info.mark], ['form', info.form], ['shows', info.shows], ['lines', info.lines]]
+  const attrs = [['battle', info.battle], ['turns', info.turns ? info.turns.join('-') : ''], ['result', info.result], ['mark', info.mark], ['form', info.form], ['shows', info.shows], ['lines', info.lines], ['path', info.path], ['opens', info.opens]]
     .filter(([, v]) => v).map(([k, v]) => ` ${k}="${attrText(v)}"`).join('');
   return `<pkb-story${attrs}>${text}</pkb-story>`;
 }

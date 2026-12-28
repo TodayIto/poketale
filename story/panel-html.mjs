@@ -521,6 +521,8 @@ const CSS = [
   `@media (prefers-reduced-motion:reduce){${C},${C}-sheet,${C}-drop,${C}-drop > ${C}-tab,${C}-mbar,${C}-swk::after{transition:none !important;}}`,
   BADGE_CSS,
   DEX_CSS,
+  `${C}-mreg{flex:none;display:flex;align-items:center;gap:4px;height:22px;padding:0 8px;border:1.5px solid #789db7;border-radius:6px;background:#fff;color:#14304a;font:inherit;font-size:${z(12.5)};box-shadow:0 1.5px 0 #466c87;cursor:pointer;white-space:nowrap;}`,
+  `${C}-mslot{height:500px;border-radius:9px;background:#eef5fa;} @media (pointer:coarse){${C}-mslot{height:446px;}}`,
   screenCss(PR_BASE),
 ].join(' ');
 
@@ -542,7 +544,7 @@ export const sheetArt = css => (css ? `<div><style>${css}</style></div>` : '');
 
 export const panelShell = () => shell('', '', [PANEL_STATES.gone]);
 
-export function renderPanel(model, { aux = null, picture = directPicture, boxScale = null, shift = SIZE.shift.default, below = null, room = null, rested = null, drag = false, tale = null } = {}) {
+export function renderPanel(model, { aux = null, picture = directPicture, boxScale = null, shift = SIZE.shift.default, below = null, room = null, rested = null, mapRegion = null, drag = false, tale = null } = {}) {
   const { lang } = model;
   const t = key => esc(say(lang, key));
   const hits = [];
@@ -605,6 +607,7 @@ export function renderPanel(model, { aux = null, picture = directPicture, boxSca
     const single = model.tab === 'travel' ? model.subs : model.tab === 'settings' ? model.setSubs : null;
     out.push(`<div class="x-risu-pkbp-hd" style="border-bottom-color:${TAB_COLOR[model.tab]}">${ICON[model.tab]}${single?.length === 1 ? esc(say(lang, `panel.sub.${single[0]}`)) : tabLabel(model.tab, lang)}`
       + `<span class="x-risu-pkbp-hdr">${esc(right)}</span>${model.tab === 'party' ? breedButton(model, hit) + restButton(model, hit) : model.tab === 'box' ? labButton(model, hit) : ''}`
+      + (model.map && mapRegion ? `<button type="button" class="${cls('x-risu-pkbp-mreg', hit({ t: 'mapRegions' }))}" aria-haspopup="menu" title="${t('panel.map.regions')}">${esc(mapRegion)} ▾</button>` : '')
       + `<button type="button" class="${cls('x-risu-pkbp-fold', hit({ t: 'fold' }))}" aria-label="${t('panel.fold')}" title="${t('panel.fold')}">${ICON.fold}</button></div>`);
 
     if (model.tab === 'travel' && model.subs.length > 1) out.push(subBarHtml(model.subs, model.sub, hit, lang));
@@ -621,6 +624,7 @@ export function renderPanel(model, { aux = null, picture = directPicture, boxSca
       else if (model.tab === 'box') out.push(model.lab?.open ? labHtml(model, hit, picture) : boxHtml(model, hit, picture, hover, boxScale));
       else if (model.tab === 'settings') out.push(model.setSub === 'bot' ? botSettingsHtml(model, hit) : taleHtml(model, hit, tale));
       else if (sub === 'trip') out.push(travelHtml(model, hit));
+      else if (sub === 'map') out.push('<div class="x-risu-pkbp-mslot"></div>');
       else if (sub === 'badge') out.push(badgeCaseHtml(model.badges, lang, hit, { img: url => monImg(picture({ url })), icon: icon => iconHtml(icon, picture) }, { icon: ICON, swipe }));
       else out.push(bagHtml(model, hit, picture));
       out.push('</div>');
@@ -640,7 +644,7 @@ export function renderPanel(model, { aux = null, picture = directPicture, boxSca
   }
   const sheet = base === null ? out.join('') : base.replace(SLOT.over, () => slots['x-risu-pkbp-dxov']).replace(SLOT.win, () => slots['x-risu-pkbp-wslot']);
   const states = [model.open && PANEL_STATES.open, model.locked && PANEL_STATES.locked, model.bar.on && PANEL_STATES.gathered].filter(Boolean);
-  return { tabs, sheet, base, slots, dexIcons: !!(model.open && model.dex), open: !!model.open, locked: !!model.locked, gathered: model.bar.on, html: shell(tabs, sheet, states), hits };
+  return { tabs, sheet, base, slots, dexIcons: !!(model.open && model.dex), mapSlot: !!(model.open && model.map), open: !!model.open, locked: !!model.locked, gathered: model.bar.on, html: shell(tabs, sheet, states), hits };
 }
 
 export const DRAG_CSS = `${C}-tabs,${C}-tabs *{touch-action:none;}`;
