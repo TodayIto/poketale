@@ -9,7 +9,7 @@ import { keyLines, summaryLine, endFacts, turnSpan, endReveals, withAllies } fro
 import { customText } from './custom-items.mjs';
 import { OUTSIDE_ITEMS, REPELS } from './items.mjs';
 
-export const OUTCOME_EN = { win: 'Win', lose: 'Loss', forfeit: 'Forfeit (loss)', run: 'Ran away', capture: 'Caught', stop: 'Stopped' };
+const OUTCOME_EN = { win: 'Win', lose: 'Loss', forfeit: 'Forfeit (loss)', run: 'Ran away', capture: 'Caught', stop: 'Stopped' };
 
 export const outcomeText = outcome => OUTCOME_EN[outcome] ?? outcome;
 

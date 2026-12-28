@@ -6,7 +6,7 @@ export const packKey = id => `${PACK_KEY}:${id}`;
 /** The list of packs: ten a page, up to ten pages */
 export const SPRITE_PAGE = 10, SPRITE_MAX = 100;
 const FORMAT = 'poketale-persona', VERSION = 1;
-/** The limits of a pack */
+/** The limits of a pack (make_pack.py keeps the same) */
 export const SPRITE_LIMITS = Object.freeze({ cell: Object.freeze([16, 160]), frames: 64, ms: Object.freeze([10, 10000]), bytes: 2 * 1024 * 1024, side: 4096 });
 
 const inRange = (value, [low, high]) => Number.isInteger(value) && value >= low && value <= high;
@@ -103,8 +103,8 @@ export async function loadSprite(storage, persona) {
 export function spritesOf(storage, persona) {
   const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   const shown = async box => {
-    const sides = await sidesOf(storage, box, persona), on = [...new Set(SIDES.filter(side => sides[side]?.on).map(side => sides[side].id))];
-    return { packs: box.packs, ...sides, used: on.length === 1 ? on[0] : null,
+    const sides = await sidesOf(storage, box, persona), worn = [...new Set(SIDES.filter(side => sides[side]?.on).map(side => sides[side].id))];
+    return { packs: box.packs, ...sides, worn, used: worn.length === 1 ? worn[0] : null,
       others: new Map([...box.use].filter(([name]) => name !== persona).flatMap(([name, u]) => [[u.front, name], [u.back, name]]).filter(([id]) => id)) };
   };
   const change = async edit => { const box = await readBox(storage); await edit(box); await writeBox(storage, box); return box; };
@@ -118,6 +118,8 @@ export function spritesOf(storage, persona) {
 
   const tidy = async id => { try { await storage.removeItem(packKey(id)); } catch (error) { console.warn('[poke-battle] 안 쓰는 스프라이트를 치우지 못함', error); } };
   const listed = (packs, id) => { const at = packs.findIndex(p => p.id === id); if (at < 0) throw failed('spriteGone'); return at; }; // removed in another window
+
+  const swap = (use, id, to = null, pack = null) => { for (const [name, u] of use) use.set(name, { ...u, ...Object.fromEntries(SIDES.filter(side => u[side] === id).map(side => [side, pack?.[side] ? to : null])) }); };
   const own = use => use.get(persona) ?? { front: null, back: null, off: [] };
   /** Every side a pack has, from that pack */
   const wear = (use, id, pack) => use.set(persona, { front: pack?.front ? id : null, back: pack?.back ? id : null, off: [] });
@@ -126,6 +128,8 @@ export function spritesOf(storage, persona) {
     use: async id => { const pack = await readPack(storage, id); return shown(await change(({ packs, use }) => { if (id) { listed(packs, id); wear(use, id, pack); } else use.delete(persona); })); },
     /** One side from its pack (on), or something else there */
     show: async (side, on) => shown(await change(({ use }) => { const u = own(use); use.set(persona, { ...u, off: on ? u.off.filter(s => s !== side) : [...new Set([...u.off, side])] }); })),
+
+    takeOff: async side => shown(await change(({ use }) => { const u = own(use); use.set(persona, { ...u, [side]: null, off: u.off.filter(s => s !== side) }); })),
 
     add: async (pack, thumb, only = null) => {
       if (only && !pack[only]) throw failed(only === 'back' ? 'spriteNoThrow' : 'spriteNoFront');
@@ -141,7 +145,7 @@ export function spritesOf(storage, persona) {
     replace: async (id, pack, thumb) => {
       const box = await keep(pack, thumb, ({ packs, use }, entry) => {
         packs[listed(packs, id)] = entry;
-        for (const [name, u] of use) use.set(name, { ...u, ...Object.fromEntries(SIDES.filter(side => u[side] === id).map(side => [side, pack[side] ? entry.id : null])) });
+        swap(use, id, entry.id, pack);
         wear(use, entry.id, pack);
       });
       await tidy(id);
@@ -151,7 +155,7 @@ export function spritesOf(storage, persona) {
       const box = await change(({ packs, use }) => {
         const at = packs.findIndex(p => p.id === id);
         if (at >= 0) packs.splice(at, 1);
-        for (const [name, u] of use) use.set(name, { ...u, ...Object.fromEntries(SIDES.filter(side => u[side] === id).map(side => [side, null])) });
+        swap(use, id);
       });
       await tidy(id);
       return shown(box);

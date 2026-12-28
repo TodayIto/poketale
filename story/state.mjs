@@ -1187,7 +1187,7 @@ function labTick(state, ctx) {
   return events;
 }
 
-export function countUp(ctx, mon, kind, n = 1) {
+function countUp(ctx, mon, kind, n = 1) {
   if (countOf(ctx.sim.Dex, mon.set.species)?.kind !== kind) return;
   mon.counts = { ...mon.counts, [kind]: (mon.counts?.[kind] ?? 0) + n };
 }
@@ -1217,7 +1217,7 @@ export function evolutionCheck(ctx, mon, party = [], badges = 0) {
 
 const duskClock = (ctx, hour) => (ruleValues(ctx).duskLycanroc && Number.isInteger(hour) ? { clockHour: hour } : {});
 
-export function reflectedBy(table, key) {
+function reflectedBy(table, key) {
   const acted = table.acts?.[key];
   if (acted?.v === 2) return (acted.actions ?? []).map(action => action.id);
   const meta = table.meta?.[key];
@@ -1873,7 +1873,7 @@ export function maxPp(sim, moveId, ppUps = 0, formatid) {
 }
 
 /** PP Up count of one move of this Pokemon (0 if none) */
-export const ppUpsOf = (mon, moveId) => mon?.ppUps?.[toID(moveId)] ?? 0;
+const ppUpsOf = (mon, moveId) => mon?.ppUps?.[toID(moveId)] ?? 0;
 
 export function movePp(sim, mon, moveId, formatid) {
   const id = toID(moveId), ppUps = ppUpsOf(mon, id), maxpp = maxPp(sim, id, ppUps, formatid);

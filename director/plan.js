@@ -77,8 +77,6 @@ function resolveMine(ctx, request, me) {
     if (options.length === 1 && options[0].pp === undefined && request.active[0].trapped && options[0].id !== 'struggle') return { choice: 'move 1' };
     const index = options.findIndex(option => option.id === me.move);
     if (index < 0) return { reason: 'noMove' };
-    const option = options[index];
-
     const suffix = gimmickWord(me.gimmick, request, gimmicks, 0, index);
     const blocked = denied(ctx, request, 0, index, suffix);
     if (blocked) return blocked;

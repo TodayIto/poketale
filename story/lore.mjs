@@ -635,7 +635,7 @@ export function writeTrainerLore(chat, entries, { newId = newUuid } = {}) {
 
 export const VARS = { party: '$pkb_party', storage: '$pkb_storage', bag: '$pkb_bag' };
 
-export function breedingLabels(state) {
+function breedingLabels(state) {
   const slots = (state?.breeding ?? []).map(uid => (state.party ?? []).findIndex(m => m.uid === uid) + 1);
   return slots.length === 2 && slots.every(n => n > 0) ? slots.sort((a, b) => a - b).map(ownLabel) : null;
 }

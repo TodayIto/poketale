@@ -1,6 +1,7 @@
 import { stepperControl, segmentControl } from './controls.js';
 import { noteRule } from '../../story/card.mjs';
 import { WHAT, failed, failureText } from '../../story/failure.mjs';
+import { crossIcon } from './ui-css.js';
 import { shrinkPicture } from './my-picture.js';
 import { readSpriteZip, drawable, playingCanvas, thumbOf, SPRITE_PAGE, SPRITE_MAX } from './my-sprite.js';
 
@@ -37,9 +38,14 @@ export const myLookCss = at => `
       color:#23435f; border:2px solid #c1d2df; border-radius:8px; background:#fff; cursor:pointer; }
     ${at} .tile img { display:block; max-width:100%; height:44px; object-fit:contain; object-position:bottom; image-rendering:pixelated; }
     ${at} .tile span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; max-width:100%; min-height:2.4em; overflow:hidden; word-break:keep-all; overflow-wrap:anywhere; }
+    ${at} .spot { position:relative; display:grid; min-width:0; }
+    ${at} .spot .away { position:absolute; right:-3px; top:-4px; display:grid; place-items:center; width:22px; height:22px; padding:0; border:1.5px solid #789db7; border-radius:50%; background:#fff; color:#4f6f8a; cursor:pointer; }
+    ${at} .spot .away::before { content:""; position:absolute; inset:0 0 -8px -8px; } /* a finger's room, over its own place only */
+    ${at} .spot .away svg { width:8px; height:8px; }
+    ${at} .spot .away:hover { border-color:var(--red-dark); background:var(--red); color:#fff; }
     ${at} .tile.on { border-color:var(--red); background:#fff1f1; box-shadow:0 2px 0 var(--red-dark); }
     ${at} .tile.new { justify-content:center; border-style:dashed; background:#f4f8fb; color:#6d879b; font-size:20px; }
-    ${at} .slot:focus-visible, ${at} .tile:focus-visible { outline:2px solid #ffcf4a; outline-offset:1px; }
+    ${at} .slot:focus-visible, ${at} .tile:focus-visible, ${at} .spot .away:focus-visible { outline:2px solid #ffcf4a; outline-offset:1px; }
     ${at} .tile:disabled { cursor:default; opacity:.6; }
     ${at} .look-foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
     ${at} .look-foot .step { flex-basis:100%; justify-content:center; }
@@ -50,7 +56,7 @@ const el = (tag, cls, ...inside) => { const e = document.createElement(tag); if 
 const isZip = async file => { const [a, b] = new Uint8Array(await file.slice(0, 2).arrayBuffer()); return a === 0x50 && b === 0x4b; };
 
 export function mountMyLook({ t, lang, usable, sprites, box: first, picture: mine, look, setLook, keepPicture, figure, button, ask, closeAsk, looks }) {
-  let box = first ?? { packs: [], front: null, back: null, used: null, others: new Map() }, picture = mine;
+  let box = first ?? { packs: [], front: null, back: null, worn: [], used: null, others: new Map() }, picture = mine;
   let running = null, gone = false;
   let busy = false, menu = null, open = false, page = 0, into = null;
   const off = () => busy || !usable;
@@ -162,9 +168,10 @@ export function mountMyLook({ t, lang, usable, sprites, box: first, picture: min
     const seg = segmentControl({ list: [...looks, ...(box[side] ? [['zip', t('settings.look.zip')]] : []), ...(side === 'front' && picture ? [['image', t('settings.look.image')]] : [])],
       value: is, label: t(side === 'back' ? 'settings.look.throw' : 'settings.look.front'), change: id => work(id === 'image' ? WHAT.picture : WHAT.sprite, () => choose(side, id)) });
     seg.disable(off());
-    const acts = side === 'back' ? [button(t('settings.look.putThrow'), () => pick({ side }))]
+    const takeOff = is === 'zip' ? [button(t('settings.look.takeOut'), () => work(WHAT.spriteRemove, async () => { box = await sprites.takeOff(side); }))] : [];
+    const acts = side === 'back' ? [button(t('settings.look.putThrow'), () => pick({ side })), ...takeOff]
       : is === 'image' ? [button(t('settings.change'), () => pick({ side })), button(t('settings.look.takeOut'), () => work(WHAT.pictureRemove, takePicture))]
-        : picture ? [] : [button(t('settings.look.put'), () => pick({ side }))];
+        : [...(picture ? [] : [button(t('settings.look.put'), () => pick({ side }))]), ...takeOff];
     for (const act of acts) act.disabled = off();
     const held = menuBox.contains(document.activeElement);
     menuBox.replaceChildren(seg.el, ...(acts.length ? [el('span', 'acts', ...acts)] : []));
@@ -174,11 +181,14 @@ export function mountMyLook({ t, lang, usable, sprites, box: first, picture: min
   const pageOf = id => Math.max(0, Math.floor(box.packs.findIndex(p => p.id === id) / SPRITE_PAGE));
   const list = el('div', 'sprites'), foot = el('div', 'look-foot');
   const useSprite = id => work(WHAT.sprite, async () => { box = await sprites.use(id); });
-  const removeSprite = async () => {
-    const id = box.used, go = () => { closeAsk(); work(WHAT.spriteRemove, async () => { box = await sprites.remove(id); }); };
+  /** A zip out of the list (its x), for every persona - asked first */
+  const removeSprite = async id => {
+    if (busy) return; // one x at a time: the box asks about that one
+    markPlace();
+    const at = place, go = () => { closeAsk(); place = at; work(WHAT.spriteRemove, async () => { box = await sprites.remove(id); }); };
     await work(WHAT.spriteRemove, async () => { box = await sprites.read(); }); // another window may have changed who uses it
     if (!fail.hidden || !box.packs.some(p => p.id === id)) return;
-    if (box.others.has(id)) ask(t('settings.sprite.removeAsk'), go); else go();
+    ask(t(box.others.has(id) ? 'settings.sprite.removeAskOthers' : 'settings.sprite.removeAsk'), go, box.packs.find(p => p.id === id).name);
   };
 
   const groups = () => [[...list.querySelectorAll('button')], [...foot.querySelectorAll('.step .arr')], [...foot.querySelectorAll('.acts button')]];
@@ -197,16 +207,20 @@ export function mountMyLook({ t, lang, usable, sprites, box: first, picture: min
     const pages = Math.min(SPRITE_MAX / SPRITE_PAGE, Math.floor(box.packs.length / SPRITE_PAGE) + 1);
     page = Math.min(page, pages - 1);
     list.replaceChildren(...Array.from({ length: SPRITE_PAGE }, (_, i) => {
-      const entry = box.packs[page * SPRITE_PAGE + i], on = !!entry && ['front', 'back'].some(side => box[side]?.on && box[side].id === entry.id);
+      const entry = box.packs[page * SPRITE_PAGE + i], on = !!entry && box.worn.includes(entry.id);
       const tile = entry ? el('button', `tile${on ? ' on' : ''}`, Object.assign(document.createElement('img'), { src: entry.thumb, alt: '' }), el('span', '', entry.name)) : el('button', 'tile new', '+');
       tile.type = 'button'; tile.disabled = off();
       tile.setAttribute('aria-label', entry ? entry.name || t('settings.row.myLook') : t('settings.voicePackLoad'));
       if (entry) { tile.setAttribute('aria-pressed', String(on)); tile.title = entry.name; }
       tile.onclick = () => { if (!entry) pick({ list: true }); else if (!(box.front?.on && box.back?.on && box.used === entry.id)) useSprite(entry.id); }; // one side only: both
-      return tile;
+      if (!entry) return tile;
+      const away = el('button', 'away'); away.type = 'button'; away.disabled = off(); away.innerHTML = crossIcon(2.6);
+      away.setAttribute('aria-label', `${entry.name} ${t('settings.remove')}`.trim()); away.title = t('settings.remove');
+      away.onclick = () => removeSprite(entry.id);
+      return el('span', 'spot', tile, away);
     }));
-    const acts = [button(t('settings.sprite.none'), () => useSprite(null)), button(t('settings.change'), () => pick({ list: true, replace: box.used })), button(t('settings.remove'), removeSprite)];
-    for (const [i, act] of acts.entries()) act.disabled = off() || !(i ? box.used : box.front?.on || box.back?.on); // two in use: which one to change or remove is not said
+    const acts = [button(t('settings.sprite.none'), () => useSprite(null)), button(t('settings.change'), () => pick({ list: true, replace: box.used }))];
+    for (const [i, act] of acts.entries()) act.disabled = off() || !(i ? box.used : box.worn.length); // two in use: which one to change is not said
     const turn = pages < 2 ? null : stepperControl({ list: Array.from({ length: pages }, (_, i) => [i, `${i + 1} / ${pages}`]), value: page, label: t('settings.row.myLook'),
       change: next => { page = next; drawList(); }, words: { prev: t('window.prevPage'), next: t('window.nextPage') } });
     foot.replaceChildren(...(turn ? [turn.el] : []), el('span', 'acts', ...acts));
@@ -221,7 +235,7 @@ export function mountMyLook({ t, lang, usable, sprites, box: first, picture: min
   const element = el('div', 'look', now, menuBox, fail, list, foot, input);
   function draw() {
     fold.disabled = !usable; fold.classList.toggle('open', open); fold.setAttribute('aria-expanded', String(open));
-    name.textContent = [...new Set(['front', 'back'].filter(side => box[side]?.on).map(side => box.packs.find(p => p.id === box[side].id)?.name))].filter(Boolean).join('\n');
+    name.textContent = [...new Set(box.worn.map(id => box.packs.find(p => p.id === id)?.name))].filter(Boolean).join('\n');
     for (const slot of slots) slot.draw();
     drawMenu(); drawList();
   }

@@ -1771,7 +1771,7 @@ async function prepareBattle(press, mode, retryOf, owner, leave = false) {
     await refreshCard(press).catch(() => {});
     return {};
   }
-  const { at, reading, block: opened, battle, errors } = blockToOpen(pass, key);
+  const { at, reading, block: opened, battle } = blockToOpen(pass, key);
   const ctx = await storyCtx();
   const save = pass.save;
 

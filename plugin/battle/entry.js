@@ -49,7 +49,7 @@ const PLATE = Object.freeze({ angle: -64, side: 2, edge: 0.012, edgeMin: 5 });
 const PLATE_OUT = 115;   // position before the plates come in (% of half a plate's height)
 const PLATE_OPEN = 102;  // position after opening
 
-export function namedPlace({ w, h }, { width: W, height: H }) {
+function namedPlace({ w, h }, { width: W, height: H }) {
   const scale = H / 80, width = Math.round(w * scale), height = Math.round(h * scale);
   const right = width <= W * 0.96 ? Math.min(W * (W >= H ? 0.10 : 0.02), W - width) : (W - width) / 2;
   return { width, height, right: Math.round(right), bottom: -Math.round(80 * scale * 0.12) };
@@ -138,7 +138,7 @@ export const CLOSE_SOUNDS = Object.freeze({
 /** When the closing sound starts (ms after the press) */
 export const closeSoundAt = kind => Math.max(0, CLOSE_SOUNDS[kind === 'wild' ? 'wild' : 'trainer'].moment - CLOSE_SOUNDS[kind === 'wild' ? 'wild' : 'trainer'].peak);
 
-export const CLOSE_LATE_MS = 350;
+const CLOSE_LATE_MS = 350;
 
 export const entrySoundFiles = kind => (kind === 'wild' ? [CLOSE_SOUNDS.wild.path] : [CLOSE_SOUNDS.trainer.path, STAMP_SOUND]);
 

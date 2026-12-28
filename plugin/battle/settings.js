@@ -362,7 +362,7 @@ export function botsSwitched(before, next) {
     .map(name => ({ name, on: botEnabled(n, name) }));
 }
 
-export const SETTINGS_VERSION = 1;
+const SETTINGS_VERSION = 1;
 
 export const settingsUnreadable = lang => failureText(WHAT.settings, 'unreadable', lang);
 
@@ -712,7 +712,7 @@ export function mountSettings({ parent = document.body, settings, bot = null, pe
   form.append(input, button(t('settings.add'), addName));
   input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addName(); } });
 
-  let pastImports = imports, importBusy = false, asking = null, histOpen = false; // asking = the open "cancel?" box (askCancel)
+  let pastImports = imports, importBusy = false, asking = null, askedFrom = null, histOpen = false; // asking = the open "cancel?" box (ask), askedFrom: the button that opened it
   const importButton = button(t('settings.importOpen'), async () => {
     importBusy = true; importFail.hidden = true; drawImports();
     try { await onImport(); } catch (error) {
@@ -747,10 +747,17 @@ export function mountSettings({ parent = document.body, settings, bot = null, pe
     asking = document.createElement('div'); asking.className = 'ask'; asking.setAttribute('role', 'alertdialog'); asking.setAttribute('aria-label', label);
     asking.append(box);
     asking.addEventListener('pointerdown', e => { if (e.target === asking) closeAsk(); });
+    askedFrom = document.activeElement;
+    for (const behind of card.children) behind.inert = true; // the keyboard stays in the box
     card.append(asking);
     no.focus?.();
   }
-  function closeAsk() { asking?.remove(); asking = null; }
+  function closeAsk() {
+    if (!asking) return;
+    asking.remove(); asking = null;
+    for (const behind of card.children) behind.inert = false;
+    askedFrom?.focus?.(); askedFrom = null; // back to the button pressed
+  }
 
   let rebuilding = false;
   const recovery = document.createElement('div'); recovery.className = 'notice progress-recovery';

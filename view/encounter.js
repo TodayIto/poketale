@@ -1,5 +1,5 @@
 // from pokerogue src/phases/encounter-phase.ts (doEncounter, doEncounterCommon) @ 7d7da4a8 (AGPL-3.0-only)
-// Modified for PokeTale on 2026-12-26. See view/LICENSE-NOTE.md.
+// Modified for PokeTale on 2026-12-27. See view/LICENSE-NOTE.md.
 // from pokerogue src/phases/battle-phase.ts (hideEnemyTrainer) @ 7d7da4a8 (AGPL-3.0-only)
 // from pokerogue src/phases/summon-phase.ts (preSummon's player ball throw) @ 7d7da4a8 (AGPL-3.0-only)
 // from pokerogue src/field/trainer.ts (sprites, tint/untint, playAnim) @ 7d7da4a8 (AGPL-3.0-only)
@@ -16,14 +16,21 @@ import { SHOWDOWN_TRAINER } from '../story/named.mjs';
 
 export const DEFAULT_TRAINER = 'ace_trainer_m';
 
-export const PLAYER_TRAINERS = ['trainer_m_back', 'trainer_f_back'];
+const PLAYER_TRAINERS = ['trainer_m_back', 'trainer_f_back'];
 
 const ENTER_DISTANCE = 300, TRAINER_STEP = 16;
 
 const ITEM_TRAINER = Object.freeze({ single: Object.freeze([44, 186]), double: Object.freeze([26, 186]), quad: Object.freeze([184, 150]) });
 export const itemTrainerSpot = double => ITEM_TRAINER[double === QUAD ? 'quad' : double ? 'double' : 'single'];
 
-const PLAYER_SHEET = 'player_sheet', SHEET_FEET = 132;
+const PLAYER_SHEET = 'player_sheet', SHEET_FEET = 132, BACK_FEET = 186, SHEET_TALL = 80, BACK_TALL = 116, HAND_TOP = 76;
+
+export function sheetLower(tall, h, hand) {
+  const over = tall - SHEET_TALL;
+  if (over <= 0) return 0;
+  const asOurs = Math.round(Math.min(1, over / (BACK_TALL - SHEET_TALL)) * (BACK_FEET - SHEET_FEET));
+  return Math.max(over, asOurs, hand ? HAND_TOP - (SHEET_FEET - h + hand[1]) : 0);
+}
 
 const BALL_AT = 750, SLIDE_OUT = 1000, PLAYER_X = 106, OUT_X = -36;
 
@@ -43,6 +50,12 @@ export function handOf(rgba, w, h) {
     return [at.at(-1), Math.round(ys.reduce((sum, y) => sum + y, 0) / ys.length)];
   }
   return null;
+}
+
+/** From the highest drawn row to the cell's feet */
+function tallOf(rgba, w, h) {
+  for (let i = 3; i < rgba.length; i += 4) if (rgba[i] >= 128) return h - Math.floor((i >> 2) / w);
+  return 0;
 }
 
 const BLACK_SHADOW = Object.freeze({ enemy: Object.freeze({ x: -1, y: 1 }), player: Object.freeze({ x: 1, y: 1 }), alpha: 0x55 / 0xff });
@@ -132,21 +145,23 @@ export class BattleEncounter {
     if (s.textures.exists(PLAYER_SHEET) && this.playerHand !== undefined) return;
     const img = await s.assets.loadImageOnce(this.playerSheet.src);
     s.assets.life.check();
-    const [frameWidth, frameHeight] = this.playerSheet.cell;
-    if (!s.textures.exists(PLAYER_SHEET)) s.textures.addSpriteSheet(PLAYER_SHEET, img, { frameWidth, frameHeight });
-    this.playerHand = this.playerSheet.hand ?? this.findHand(img);
+    const { cell: [w, h], frames, release, hand } = this.playerSheet;
+    if (!s.textures.exists(PLAYER_SHEET)) s.textures.addSpriteSheet(PLAYER_SHEET, img, { frameWidth: w, frameHeight: h });
+    this.playerTall = tallOf(this.sheetPixels(img, frames), w, h);
+    this.playerHand = hand ?? handOf(this.sheetPixels(img, [frames[release - 1]]), w, h);
   }
-  findHand(img) {
-    const { cell: [w, h], frames, release } = this.playerSheet, cell = frames[release - 1][0], cols = Math.floor(img.width / w);
+
+  sheetPixels(img, frames) {
+    const [w, h] = this.playerSheet.cell, cols = Math.floor(img.width / w);
     const g = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d');
-    g.drawImage(img, (cell % cols) * w, Math.floor(cell / cols) * h, w, h, 0, 0, w, h);
-    return handOf(g.getImageData(0, 0, w, h).data, w, h);
+    for (const cell of new Set(frames.map(f => f[0]))) g.drawImage(img, (cell % cols) * w, Math.floor(cell / cols) * h, w, h, 0, 0, w, h);
+    return g.getImageData(0, 0, w, h).data;
   }
 
   makePlayer(x, feet) {
     const shadow = this.playerBlack && !this.playerSheet ? BLACK_SHADOW.player : null;
     if (!this.playerSheet) return this.makeFigure(this.playerKey, x, feet, shadow);
-    const figure = this.makeFigure(PLAYER_SHEET, x, feet - 186 + SHEET_FEET);
+    const figure = this.makeFigure(PLAYER_SHEET, x, feet - BACK_FEET + SHEET_FEET + sheetLower(this.playerTall, this.playerSheet.cell[1], this.playerHand));
     figure.sprite.setFrame(this.playerSheet.frames[0][0]);
     return figure;
   }

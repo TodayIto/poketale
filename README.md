@@ -12,6 +12,10 @@ After installing this file once, future versions can be installed with RisuAI's 
 
 Some battle animation images and sounds are bundled with the plugin. Other images and sounds are loaded at runtime from PokeRogue assets and PokéAPI Pokémon, badge and item sprites on `raw.githubusercontent.com`, and from `play.pokemonshowdown.com`. The plugin has no server of its own.
 
+## Version 0.1.6
+
+My Look now lets you take a sprite off your front or ball-throw picture without deleting it, and remove sprites straight from the list. Tall ball-throw sprites stand like the game's own trainers, so the opponent's HP box no longer covers their face or hand. Also adds a skill for AI assistants that turns one character picture into sprite packs.
+
 ## Version 0.1.5
 
 Wild encounters now follow each game's own tables, places without wild Pokémon in the games no longer show a wild card, and each chat can set how many times a wild area can be explored. Adds My Look: your front and ball-throw pictures in one place, with your own animated sprites from a ZIP. The party order you set now decides who goes out first. Fixes saved battles offering Poké Balls you no longer have, and the Summary format crediting an ally's Pokémon to you in raids. Some changes apply only to new messages.
