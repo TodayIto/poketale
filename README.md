@@ -14,11 +14,11 @@
 
 **PokéTale** lets you catch, train and battle Pokémon in RisuAI chats. Pick your next stop on the map and send your travels and battle results back to the story. Play in English or Korean.
 
-**[Download](https://github.com/TodayIto/poketale/raw/refs/heads/main/dist/poke-battle.js)** · [Player guide](docs/guide.md) · [Changelog](CHANGELOG.md)
+**[Download](https://github.com/TodayIto/poketale/releases/latest/download/poke-battle.js)** · [Player guide](docs/guide.md) · [Changelog](CHANGELOG.md)
 
 ## Install and update
 
-1. Save [poke-battle.js](dist/poke-battle.js). Use a version of RisuAI that supports plugin API 3.0.
+1. Save [poke-battle.js](https://github.com/TodayIto/poketale/releases/latest/download/poke-battle.js). Use a version of RisuAI that supports plugin API 3.0.
 2. In RisuAI, open **Settings → Plugins**, choose **Import** and select the file.
 3. Open a chat. PokéTale starts automatically for bots with **Poké**, **Pokemon** or **포켓몬** in their names. For other bots, open **PokéTale → Bot** from the chat input menu and enable **Use with This Bot**.
 

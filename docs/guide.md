@@ -14,7 +14,7 @@
 
 ## Start playing
 
-1. In RisuAI, open **Settings → Plugins** and import [`poke-battle.js`](../dist/poke-battle.js). RisuAI must support plugin API 3.0.
+1. Download [`poke-battle.js`](https://github.com/TodayIto/poketale/releases/latest/download/poke-battle.js). In a version of RisuAI that supports plugin API 3.0, open **Settings → Plugins**, choose **Import** and select the file.
 2. Open a chat. PokéTale starts automatically for bots with **Poké**, **Pokemon** or **포켓몬** in their names. For another bot, open **PokéTale → Bot** from the chat input menu and turn on **Use with This Bot**.
 3. In the panel on the right, check **Pokémon** for your party. In a new story, start by telling the bot which Pokémon is traveling with you.
 

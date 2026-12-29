@@ -14,11 +14,11 @@
 
 **PokéTale**은 RisuAI 채팅에서 포켓몬을 잡고 키우며 직접 배틀하는 플러그인입니다. 지도에서 어디로 이동했는지, 배틀에서 어떤 일이 있었는지 채팅에 남길 수 있습니다. 한국어와 영어를 지원합니다.
 
-**[다운로드](https://github.com/TodayIto/poketale/raw/refs/heads/main/dist/poke-battle.js)** · [플레이 가이드](docs/guide.ko.md) · [변경 내역](CHANGELOG.md)
+**[다운로드](https://github.com/TodayIto/poketale/releases/latest/download/poke-battle.js)** · [플레이 가이드](docs/guide.ko.md) · [변경 내역](CHANGELOG.md)
 
 ## 설치와 업데이트
 
-1. [poke-battle.js](dist/poke-battle.js) 파일을 받습니다. 플러그인 API 3.0을 지원하는 RisuAI에서 사용할 수 있습니다.
+1. [poke-battle.js](https://github.com/TodayIto/poketale/releases/latest/download/poke-battle.js) 파일을 받습니다. 플러그인 API 3.0을 지원하는 RisuAI에서 사용할 수 있습니다.
 2. RisuAI에서 **설정 → 플러그인 → 가져오기**를 열고 받은 파일을 선택합니다.
 3. 이름에 **포켓몬**, **Poké**, **Pokemon** 중 하나가 들어간 봇에서는 자동으로 켜집니다. 다른 봇에서는 채팅 입력창 메뉴의 **PokéTale → 봇 → 이 봇에 기능 적용**을 켭니다.
 

@@ -14,7 +14,7 @@
 
 ## 시작하기
 
-1. 플러그인 API 3.0을 지원하는 RisuAI에서 **설정 → 플러그인 → 가져오기**를 열고 [`poke-battle.js`](../dist/poke-battle.js)를 선택합니다.
+1. [`poke-battle.js`](https://github.com/TodayIto/poketale/releases/latest/download/poke-battle.js)를 내려받습니다. 플러그인 API 3.0을 지원하는 RisuAI에서 **설정 → 플러그인 → 가져오기**를 열고 받은 파일을 선택합니다.
 2. 이름에 **포켓몬**, **Poké**, **Pokemon** 중 하나가 들어간 봇에서는 PokéTale이 자동으로 켜집니다. 다른 봇에서는 채팅 입력창 메뉴의 **PokéTale → 봇**에서 **이 봇에 기능 적용**을 켭니다.
 3. 오른쪽 패널의 **포켓몬** 탭에서 파티를 확인합니다. 새 이야기라면 어떤 포켓몬과 함께 여행하는지 봇에게 알려 줍니다.
 
