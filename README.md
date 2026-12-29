@@ -1,81 +1,76 @@
-# PokéTale
+<p align="center">
+  <img src="docs/images/poketale.png" alt="PokéTale  |  Pokémon battles in RisuAI" width="860">
+</p>
 
-A RisuAI plugin for Pokémon battles inside chat. The interface and battle text support Korean and English.
+<p align="center">
+  <a href="CHANGELOG.md"><img alt="PokéTale 1.0.0" src="https://img.shields.io/badge/Pok%C3%A9Tale-1.0.0-df334b"></a>
+  <img alt="RisuAI Plugin API 3.0" src="https://img.shields.io/badge/RisuAI-API%203.0-1b65bd">
+  <a href="LICENSE"><img alt="AGPL-3.0-only" src="https://img.shields.io/badge/License-AGPL--3.0--only-19365d"></a>
+</p>
 
-## Install
+<p align="center">
+  <strong>English</strong> · <a href="README.ko.md">한국어</a>
+</p>
 
-Import [`dist/poke-battle.js`](dist/poke-battle.js) in RisuAI's plugin settings. A RisuAI version supporting plugin API 3.0 is required. Grant the requested permissions and open the PokéTale settings to select the bots it runs for.
+**PokéTale** lets you catch, train and battle Pokémon in RisuAI chats. Pick your next stop on the map and send your travels and battle results back to the story. Play in English or Korean.
 
-Version 0.0.8 requests RisuAI's request-replacement permission to refresh party and bag information immediately before sending a regenerated reply. RisuAI asks again every three days and when the version changes. Declining keeps the previous behavior.
+**[Download](https://github.com/TodayIto/poketale/raw/refs/heads/main/dist/poke-battle.js)** · [Player guide](docs/guide.md) · [Changelog](CHANGELOG.md)
 
-After installing this file once, future versions can be installed with RisuAI's plugin update control. Updates are downloaded from this repository's main branch.
+## Install and update
 
-Some battle animation images and sounds are bundled with the plugin. Other images and sounds are loaded at runtime from PokeRogue assets and PokéAPI Pokémon, badge and item sprites on `raw.githubusercontent.com`, and from `play.pokemonshowdown.com`. The region maps of the Travel tab are downloaded once from `poke-region-maps.pages.dev` when the Travel tab is first opened; they are their author's own work and are not covered by this project's license (see section 2 of [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)). The plugin has no server of its own.
+1. Save [poke-battle.js](dist/poke-battle.js). Use a version of RisuAI that supports plugin API 3.0.
+2. In RisuAI, open **Settings → Plugins**, choose **Import** and select the file.
+3. Open a chat. PokéTale starts automatically for bots with **Poké**, **Pokemon** or **포켓몬** in their names. For other bots, open **PokéTale → Bot** from the chat input menu and enable **Use with This Bot**.
 
-## Version 1.0.0
+When a new version is available, select the update button next to PokéTale in **Settings → Plugins**.
 
-The first full release. Adds region maps to the Travel tab: see where you are and where you have been, and travel by foot, Surf, Fly, ship and more across 12 areas from Kanto to Paldea. Bots without a status window can use the maps too, once you pick a starting location. A road the story has already opened can be marked as done. Adds a Prompt Caching setting: Save Context (the default) works as before, and Keep Cache leaves sent battle and action logs in place so the prompt cache can be reused. Korean interface text has been polished. The maps are contributed by marv435624q and are downloaded once, when the Travel tab is first opened.
+[Continue an existing adventure](docs/guide.md#start-playing) · [Story and caching](docs/guide.md#story-and-caching)
 
-## Version 0.1.6
+## From Pallet Town to Viridian City
 
-My Look now lets you take a sprite off your front or ball-throw picture without deleting it, and remove sprites straight from the list. Tall ball-throw sprites stand like the game's own trainers, so the opponent's HP box no longer covers their face or hand. Also adds a skill for AI assistants that turns one character picture into sprite packs.
+<p>
+  <img src="docs/images/kanto-en.png" alt="A red pin on Kanto Route 1 between Pallet Town and Viridian City" width="860">
+</p>
 
-## Version 0.1.5
+Open **Travel → Map &amp; Journey** to find your red pin. On Route 1, choose **Viridian City → Travel → On foot** to head north into town.
 
-Wild encounters now follow each game's own tables, places without wild Pokémon in the games no longer show a wild card, and each chat can set how many times a wild area can be explored. Adds My Look: your front and ball-throw pictures in one place, with your own animated sprites from a ZIP. The party order you set now decides who goes out first. Fixes saved battles offering Poké Balls you no longer have, and the Summary format crediting an ally's Pokémon to you in raids. Some changes apply only to new messages.
+Explore 12 areas, from Kanto to Paldea and Kitakami. Surf across water or Fly back to a town you’ve visited. [Find your way on the map](docs/guide.md#find-your-way-on-the-map)
 
-## Version 0.1.4
+## From chat to battle
 
-Reworks the battle AI: easy is a little sharper, and on the highest difficulty bosses and elites look two turns ahead. Adds three opponent ranks (normal, elite and boss) with wild alphas as elites, a new Key send format, first-person sending, 229 Showdown trainer pictures, costume Pikachu, and wild Ogerpon and Terapagos battles. Fixes new rules not applying in chats whose first messages were deleted, and rare save slot and game record cases. Some changes apply only to new records.
+![A wild Mankey encounter in tall grass and a Double Battle with Pikachu and Gyarados](docs/images/battle.png)
 
-## Version 0.1.3
+Choose **Start battle** on the card below a reply. Pick a move, switch Pokémon or throw a Poké Ball at a wild Pokémon. After the battle, choose **Send to the story** to bring the outcome back into chat.
 
-Adds Tera Raid battles, Titan battles with a partner, wild Tera Pokémon, Tera Raid crystals in wild areas, Max Raid den rewards, the Switch and Set battle styles and Bag descriptions for every item. Gimmicks written in the story are used by anyone. Fixes save slots going back after a battle and keeps the game record when messages are deleted. Some changes apply only to new records.
+- **[Explore and fish](docs/guide.md#explore-and-raid)** — Search for a particular species in a Wild Area or cast a line by the water.
+- **[Set the rules](docs/guide.md#choose-battle-settings)** — Choose a generation and adjust team difficulty, opponent levels and battle AI separately.
 
-## Version 0.1.2
+![Pikachu enjoying a snack in Pokémon-Amie and a team facing Gigantamax Gengar](docs/images/amie-raid.png)
 
-Fixes slowdowns in chats of other bots, lets the story choose Mega Evolution, Z-Moves, Terastallization and Dynamax for trainers, follows the opponent level setting in wild areas and fishing, and sends panel actions with the next request. Some changes apply only to new records.
+- **[Raise your Pokémon](docs/guide.md#raise-your-pokémon)** — Pet your partners in Pokémon-Amie and train individual stats with punching bags.
+- **[Join a raid](docs/guide.md#explore-and-raid)** — Take on a Max Raid Battle in a Galar den or challenge a Terastallized Pokémon at a Tera Raid Crystal in Paldea.
+- **[Customize your trainer](docs/guide.md#change-your-trainer-and-sound)** — Use the [persona skill](skills/poketale-persona/) to make a trainer portrait and a throwing animation from one character picture.
 
-## Version 0.1.1
+## Contribute
 
-Adds wild areas with game encounter tables, Max Raid battles, a fishing minigame, save slots, a wallet and prize money in chats of other bots, opponent level and difficulty settings, and Champions stat points. Battle settings are now per chat; some changes apply only to new records.
+[Report a bug](https://github.com/TodayIto/poketale/issues/new) with the steps that led to it and your plugin version. See [Contributing](CONTRIBUTING.md) for build instructions and pull requests.
 
-Before reverting to 0.1.0, finish any active battle, especially Max Raid battles.
+### Special Thanks
 
-## Version 0.1.0
+Thank you to [marv435624q](https://github.com/TodayIto/poketale/pull/109) for mapping all 12 areas and documenting the routes between towns and the requirements for each journey.
 
-Adds Z-Moves, Ultra Burst, Dynamax and Gigantamax, generation 1-9 battle rules, regional machine discs and game-specific shop stock and prices.
-
-Before reverting to 0.0.9, finish any active battle. Battles using automatic or numbered generation rules, or Dynamax on either side, cannot be resumed in 0.0.9.
-
-## Device preferences and cry packs
-
-Panel preferences are stored on this device through RisuAI's safe local storage. Cry packs are stored on this device through RisuAI's local plugin storage; neither stores story or chat state. If device storage is unavailable, preferences use the shared settings and imported cry packs remain available for the current page only.
-
-To use a cry pack, download a ZIP from [The Sounds Resource — PokéPark 2](https://sounds.spriters-resource.com/wii/pokepark2wondersbeyond) yourself and import it under Settings > Sound. Matching scenes use the pack's voice clips instead of the normal cry. Cry-pack audio files are not included with this plugin.
-
-## Build
-
-Requirements: Node.js 24 or later, npm and Git. On Windows, run from the project root:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools/fetch-vendor.ps1
-npm run build
-```
-
-On Linux or macOS:
-
-```sh
-bash tools/fetch-vendor.sh
-npm run build
-```
-
-The fetch script prepares the pinned upstream sources and installs dependencies. The build generates the required data and writes `dist/poke-battle.js`. To install only this project's locked dependencies after vendor sources are present, use `npm ci`.
-
-Regenerating changed font subsets requires Python with `fonttools` and `brotli`. Normal builds use the included subsets when the required characters have not changed.
+Thanks to the [contributors](https://github.com/TodayIto/poketale/graphs/contributors) who brought in battle rules from different generations, added raids and improved battle performance and animations. Thanks to everyone who played early builds and helped track down bugs.
 
 ## License and credits
 
-This project is licensed under **GNU Affero General Public License v3.0 only (AGPL-3.0-only)**; see [LICENSE](LICENSE). Third-party code, data, fonts and runtime assets retain their applicable licenses. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and [PokeRogue adaptation notices](view/LICENSE-NOTE.md).
+PokéTale’s code, including map display and routing, is licensed under [AGPL-3.0-only](LICENSE). Third-party code, data, fonts, artwork and audio retain their own terms.
 
-Pokémon and Pokémon character names are trademarks of Nintendo. Pokémon © Nintendo, Creatures Inc., GAME FREAK inc. This is an unofficial fan project and is not affiliated with or endorsed by those companies, The Pokémon Company, Pokémon Showdown or PokeRogue.
+**[Map terms](https://poke-region-maps.pages.dev/)** — Separate terms apply to marv435624q’s map artwork, icons and location and route data. You may share screenshots and recordings of gameplay.
+
+You need [prior written approval](https://github.com/marv435624q/poke-region-maps/issues) to modify or redistribute the map assets or use them in another project. This includes distributing a fork of PokéTale that uses those assets.
+
+[Third-party notices](THIRD-PARTY-NOTICES.md) · [PokeRogue adaptations](view/LICENSE-NOTE.md) · [Image credits](docs/images/README.md)
+
+This unofficial fan project is not affiliated with or endorsed by Nintendo, Creatures Inc., GAME FREAK inc., The Pokémon Company, Pokémon Showdown or PokeRogue. Pokémon and Pokémon character names are trademarks of Nintendo.
+
+Pokémon © Nintendo, Creatures Inc., GAME FREAK inc.
