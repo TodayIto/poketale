@@ -10,7 +10,11 @@ Version 0.0.8 requests RisuAI's request-replacement permission to refresh party 
 
 After installing this file once, future versions can be installed with RisuAI's plugin update control. Updates are downloaded from this repository's main branch.
 
-Some battle animation images and sounds are bundled with the plugin. Other images and sounds are loaded at runtime from PokeRogue assets and PokéAPI Pokémon, badge and item sprites on `raw.githubusercontent.com`, and from `play.pokemonshowdown.com`. The plugin has no server of its own.
+Some battle animation images and sounds are bundled with the plugin. Other images and sounds are loaded at runtime from PokeRogue assets and PokéAPI Pokémon, badge and item sprites on `raw.githubusercontent.com`, and from `play.pokemonshowdown.com`. The region maps of the Travel tab are downloaded once from `poke-region-maps.pages.dev` when the Travel tab is first opened; they are their author's own work and are not covered by this project's license (see section 2 of [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)). The plugin has no server of its own.
+
+## Version 1.0.0
+
+The first full release. Adds region maps to the Travel tab: see where you are and where you have been, and travel by foot, Surf, Fly, ship and more across 12 areas from Kanto to Paldea. Bots without a status window can use the maps too, once you pick a starting location. A road the story has already opened can be marked as done. Adds a Prompt Caching setting: Save Context (the default) works as before, and Keep Cache leaves sent battle and action logs in place so the prompt cache can be reused. Korean interface text has been polished. The maps are contributed by marv435624q and are downloaded once, when the Travel tab is first opened.
 
 ## Version 0.1.6
 

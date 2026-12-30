@@ -80,7 +80,9 @@ export const RULES = Object.freeze({ startFull: FROM_NOW, officialKo: FROM_NOW, 
   showdownPeople014: FROM_NOW,
   battleRank014: FROM_NOW,
 
-  teraLegends014: FROM_NOW });
+  teraLegends014: FROM_NOW,
+
+  oneCampingGear100: FROM_NOW });
 const RULE_NAMES = Object.freeze(Object.keys(RULES));
 
 export const ruleValues = ctx => Object.fromEntries(RULE_NAMES.map(name => [name, ctx?.[name] ?? RULES[name].now]));

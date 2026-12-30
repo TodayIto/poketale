@@ -32,10 +32,15 @@ async function measure() {
 }
 const same = (a, b) => a === b || (!!a && !!b && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height);
 
+let placed = {};
 async function place(frame, rect) {
   const set = { 'max-width': rect ? `${rect.width}px` : '', 'max-height': rect ? `${rect.height}px` : '',
     'margin-left': rect ? `${rect.left}px` : '', 'margin-top': rect ? `${rect.top}px` : '' };
-  for (const [key, value] of Object.entries(set)) await frame.setStyle(key, value);
+  for (const [key, value] of Object.entries(set)) {
+    if (placed[key] === value) continue;
+    placed[key] = value;
+    await frame.setStyle(key, value);
+  }
 }
 
 export const TOP_Z = 2147483647;
@@ -221,15 +226,21 @@ async function giveBack() {
 }
 
 export const TRACK_MS = 500;
+const FOLLOW_MS = 450, FOLLOW_STEP = 16;
+const HOLD_MS = 600;
+const SLIDE = '.2s ease-out';
+const SLOT_MS = 150;                              // a frame that follows a slot in the panel is re-measured faster
+const NOWHERE = { left: 0, top: 0, width: 0, height: 0 };
 let tracking = null;
+let recheck = null;
 
 let checking = Promise.resolve();
-function track(frame, rect, full) {
+function track(frame, rect, full, measureNow = measure, every = TRACK_MS) {
   let last = rect, busy = false;
   const check = async () => {
     try {
       if (!full) {
-        const next = await measure();
+        const next = await measureNow();
         if (tracking === timer && !same(next, last)) { last = next; await place(frame, next); }
       }
       if (tracking === timer && standing) {
@@ -239,32 +250,81 @@ function track(frame, rect, full) {
       }
     } catch { /* check again next tick */ } finally { busy = false; }
   };
-  const timer = setInterval(() => {
+  const tick = () => {
     if (busy) return;
     busy = true;
     checking = check();
-  }, TRACK_MS);
+  };
+  const timer = setInterval(tick, every);
   tracking = timer;
-}
-function stopTracking() { clearInterval(tracking); tracking = null; }
 
-export async function showFrame(show, { full = false } = {}) {
+  let until = 0, following = false;
+  const follow = async () => {
+    until = Date.now() + FOLLOW_MS;
+    if (following) return;
+    following = true;
+    try { while (tracking === timer && Date.now() < until) { tick(); await checking; await new Promise(done => setTimeout(done, FOLLOW_STEP)); } } finally { following = false; }
+  };
+  recheck = every === SLOT_MS ? follow : tick;
+  if (every === SLOT_MS) follow();
+}
+function stopTracking() { clearInterval(tracking); tracking = null; recheck = null; }
+
+export function frameMoved() { recheck?.(); }
+
+let slideIn = null, slideTimer = null;
+export function frameSlide() {
+  clearTimeout(slideTimer);
+  const go = slideIn;
+  slideIn = null;
+  return go ? go() : Promise.resolve();
+}
+
+export async function frameLeave(px) {
+  const frame = doc && tracking ? await doc.querySelector(OUR_FRAME).catch(() => null) : null;
+  if (!frame || !(px > 1)) return;
+  stopTracking();                                  // do not pull it back onto the slot while it leaves
+  await Promise.all([frame.setStyle('transition', `transform ${SLIDE}`), frame.setStyle('transform', `translateX(${Math.round(px)}px)`)]);
+}
+export const SLIDE_MS = 200;
+
+export async function showFrame(show, { full = false, at = null, quiet = false, hold = false, warm = null } = {}) {
+  slideIn = null;
+  clearTimeout(slideTimer);
   stopTracking();
   await checking;
   await givingBack;
   const frame = doc ? await doc.querySelector(OUR_FRAME).catch(() => null) : null;
   if (!frame) return show();
-  standing = aboveOthers();
-  if (!standing) await giveBack(); // turned off while this opening was shown (settings window over a battle)
-  const rect = full ? null : await measure().catch(() => null);
+
+  const measureNow = at ? async () => (await at().catch(() => null)) ?? NOWHERE : measure;
+  placed = {};
+  standing = !quiet && aboveOthers();
+  if (!standing) await giveBack();
+  const rect = full ? null : await measureNow().catch(() => null);
   await place(frame, rect);
+
+  const slide = at && rect?.slide > 1 ? rect.slide : 0;
+  const out = async () => { await frame.setStyle('transition', 'none'); await frame.setStyle('transform', slide ? `translateX(${slide}px)` : ''); };
+
+  const warmUp = slide && warm;
+  if (warmUp) { await frame.setStyle('opacity', '0'); await frame.setStyle('transition', 'none'); await frame.setStyle('transform', ''); } else await out();
   await show();
   await frame.setStyle('z-index', String(standing ? TOP_Z : PLAIN_Z));
+  if (warmUp) { await frame.setStyle('opacity', '0'); await Promise.resolve(warm()).catch(() => {}); }
+  if (slide) await out();                         // parked (also in case showing reset the style)
+  if (warmUp) { await frame.getBoundingClientRect(); await frame.setStyle('opacity', ''); }
+  if (slide) {
+    await frame.getBoundingClientRect();           // the start position must be laid out before the slide begins
+    slideIn = async () => { await Promise.all([frame.setStyle('transition', `transform ${SLIDE}`), frame.setStyle('transform', '')]); };
+    if (hold) slideTimer = setTimeout(() => { frameSlide().catch(() => {}); }, HOLD_MS);   // never left parked
+    else await frameSlide();
+  }
   if (standing) {
     await frame.setAttribute(MARK, '1');
     await sheetWork(true); // before the watch: whatever it lowers is held from the first time
   }
-  track(frame, rect, full);
+  track(frame, rect, full, measureNow, at ? SLOT_MS : TRACK_MS);
 }
 
 export function frameHidden() {

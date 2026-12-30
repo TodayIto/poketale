@@ -14,7 +14,9 @@ const attrText = value => String(value ?? '').replace(/[&"<>]/g, c => ATTR_ESC[c
 const attrValue = value => value.replace(/&(amp|quot|lt|gt);/g, (_, n) => ({ amp: '&', quot: '"', lt: '<', gt: '>' })[n]);
 
 export function wrapOoc(text, info = {}) {
-  const attrs = [['battle', info.battle], ['turns', info.turns ? info.turns.join('-') : ''], ['result', info.result], ['mark', info.mark], ['form', info.form], ['shows', info.shows], ['lines', info.lines]]
+  const attrs = [['battle', info.battle], ['turns', info.turns ? info.turns.join('-') : ''], ['result', info.result], ['mark', info.mark], ['form', info.form], ['shows', info.shows], ['lines', info.lines],
+    ['path', info.path], ['opens', info.opens], ['arrival', info.arrival], ['region', info.region], ['place', info.place], ['event', info.event],
+    ['keep', info.keep && '1'], ['guide', info.keep && (info.guide === 'guarded' ? 'guarded' : info.guide ? 'on' : 'off')], ['over', info.over?.join(',')]]
     .filter(([, v]) => v).map(([k, v]) => ` ${k}="${attrText(v)}"`).join('');
   return `<pkb-story${attrs}>${text}</pkb-story>`;
 }
@@ -24,7 +26,9 @@ export function findOocs(text) {
     const info = Object.fromEntries([...m[1].matchAll(/([a-z]+)="([^"]*)"/g)].map(a => [a[1], attrValue(a[2])]));
     const turns = /^(\d+)-(\d+)$/.exec(info.turns ?? '');
     return { start: m.index, end: m.index + m[0].length, inner: m[2],
-      info: { battle: info.battle ?? '', vs: info.vs ?? '', turns: turns ? [Number(turns[1]), Number(turns[2])] : null, result: info.result ?? '', mark: info.mark ?? '', ...(info.form ? { form: info.form } : {}), ...(info.shows ? { shows: info.shows } : {}), ...(info.lines ? { lines: Number(info.lines) } : {}) } };
+      info: { battle: info.battle ?? '', vs: info.vs ?? '', turns: turns ? [Number(turns[1]), Number(turns[2])] : null, result: info.result ?? '', mark: info.mark ?? '', ...(info.form ? { form: info.form } : {}), ...(info.shows ? { shows: info.shows } : {}), ...(info.lines ? { lines: Number(info.lines) } : {}),
+        ...Object.fromEntries(['path', 'opens', 'arrival', 'region', 'place', 'event'].filter(k => info[k]).map(k => [k, info[k]])),
+        ...(info.keep === '1' ? { keep: true, guide: info.guide === 'guarded' ? 'guarded' : info.guide === 'on' } : {}), ...(info.over ? { over: info.over.split(',') } : {}) } };
   });
 }
 

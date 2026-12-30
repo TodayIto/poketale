@@ -140,16 +140,27 @@ export function sentPoint(chat, blockKey, { ended = false, stage = 1 } = {}, sav
     : { upto: -1, logEnd: null, screenEnd: 0, ended: false, count: 0 };
 }
 
+const ranged = send => Number.isInteger(send.logFrom) && Number.isInteger(send.logEnd);
+const within = (a, b) => stageOfSend(b) === stageOfSend(a) && b.logFrom <= a.logFrom && b.logEnd >= a.logEnd && (!a.ended || b.ended);
+const longer = (a, b) => b.logFrom < a.logFrom || b.logEnd > a.logEnd;
+
+export function sendsInside(chat, blockKey, send) {
+  if (!ranged(send)) return [];
+  const kept = new Set((chat?.message ?? []).flatMap(m => findOocs(m?.data ?? '').filter(ooc => ooc.info.keep).map(ooc => ooc.info.mark)));
+  return liveSends(chat, partFor(readSave(chat), blockKey, send.ended ? 'record' : 'attempt')?.sends)
+    .filter(a => kept.has(a.mark) && ranged(a) && within(a, send) && longer(a, send)).map(a => a.mark);
+}
+
 export function coveredMarks(chat, goes, save = readSave(chat)) {
-  const at = new Map();
-  (chat?.message ?? []).forEach((m, i) => findOocs(m?.data ?? '').forEach(ooc => { if (ooc.info.mark && !at.has(ooc.info.mark) && goes(i)) at.set(ooc.info.mark, i * 1e6 + ooc.start); }));
-  const covered = new Set();
+  const at = new Map(), covered = new Set();
+  (chat?.message ?? []).forEach((m, i) => findOocs(m?.data ?? '').forEach(ooc => {
+    for (const mark of ooc.info.over ?? []) covered.add(mark);
+    if (ooc.info.mark && !at.has(ooc.info.mark) && goes(i, ooc.info)) at.set(ooc.info.mark, i * 1e6 + ooc.start);
+  }));
   for (const part of [save?.record, save?.attempt]) {
-    const rows = liveSends(chat, part?.sends).filter(s => s.mark && at.has(s.mark) && Number.isInteger(s.logFrom) && Number.isInteger(s.logEnd));
+    const rows = liveSends(chat, part?.sends).filter(s => s.mark && at.has(s.mark) && ranged(s));
     for (const a of rows) {
-      const inside = b => b !== a && stageOfSend(b) === stageOfSend(a) && b.logFrom <= a.logFrom && b.logEnd >= a.logEnd && (!a.ended || b.ended);
-      const wider = b => b.logFrom < a.logFrom || b.logEnd > a.logEnd || at.get(b.mark) < at.get(a.mark);
-      if (rows.some(b => inside(b) && wider(b))) covered.add(a.mark);
+      if (rows.some(b => b !== a && within(a, b) && (longer(a, b) || at.get(b.mark) < at.get(a.mark)))) covered.add(a.mark);
     }
   }
   return covered;

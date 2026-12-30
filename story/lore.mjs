@@ -290,7 +290,7 @@ ${ADD_LINE}
 ${itemTagLines(lang, tools).join('\n')}
 ${MUSHROOM_LINE}
 - Use official English names for species, moves, and official items. Write nicknames and story-only items in the story's language.
-- Changes listed in <pkb-log> are already applied, including any that {{user}}'s message also describes.
+- Changes listed in <pkb-log> are already applied, including any that {{user}}'s message also describes.{{getvar::pkb_map_progress}}
 
 ### Example
 After a time skip with level gains, a capture, and a gift:
@@ -327,7 +327,7 @@ export function changeEntry({ lang = 'ko', tools = false, dynamax = true, other 
     if (text.split(`\n${MUSHROOM_LINE}\n`).length !== 2) throw new Error('CHANGE_ENTRY: no single Max Mushrooms line');
     const plain = dynamax ? text : text.replace(`\n${MUSHROOM_LINE}\n`, '\n');
 
-    const formats = other ? `\n${BADGE_FORMAT}\n${MONEY_FORMAT}` : `\n${BADGE_FORMAT}`, lines = other ? `\n${BADGE_LINE}\n${MONEY_LINE}` : `\n${field}`;
+    const formats = other ? `\n${BADGE_FORMAT}\n${MONEY_FORMAT}{{getvar::pkb_location_format}}` : `\n${BADGE_FORMAT}`, lines = other ? `\n${BADGE_LINE}\n${MONEY_LINE}{{getvar::pkb_location}}` : `\n${field}`;
     changeEntries.set(key, field ? after(after(after(plain, '{{getvar::pkb_bag}}', BADGES_SECTION, 'CHANGE_ENTRY'), TEACH_FORMAT, formats, 'CHANGE_ENTRY'),
       TEACH_LINE.exec(plain)[0], lines, 'CHANGE_ENTRY') : plain);
   }
@@ -459,6 +459,8 @@ const strengthOf = (other, rule) => {
 export const battleBlockPart = (gen, rows = false, other = false, normally = false, written = false) => (other ? blockPart(withGenLine(BATTLE_ENTRY_SCENE, gen, rows, normally, written))
   : gen || written ? blockPart(withGenLine(BATTLE_ENTRY, gen, rows, normally, written)) : BATTLE_BLOCK_PART);
 
+export const LOCATION_VAR = '$pkb_location', LOCATION_FORMAT_VAR = '$pkb_location_format';
+export const MAP_VAR = '$pkb_map_progress';
 export const DEN_VAR = '$pkb_den';
 export const denLine = ({ stars, rare }) => `- Today a Max Raid den is glowing nearby (${stars}★, a ${rare ? 'purple' : 'red'} beam of light). Show it only in a response that ends with a Zone Block, as {{user}} heads out into the wild; that Zone Block's card opens the raid, so the den needs no Battle Block of its own. A battle or event already under way comes first.`;
 
@@ -583,7 +585,7 @@ const compatOn = chat => chat?.scriptstate?.[COMPAT_KEY] === '1';
 export const hasLore = chat => (chat?.localLore ?? []).some(isBattleLore);
 
 export const loreInLine = (chat, on, other = botJudged(chat), battles = true, rule = MAINLINE_LORE) => (on ? loreUpToDate(chat, other, battles, rule)
-  : !hasLore(chat) && ![COMPAT_KEY, OTHER_KEY, STRENGTH_KEY, BADGES_VAR, DEN_VAR, RAID_FORMAT_VAR, RAID_VAR, ...Object.values(VARS)].some(name => name in (chat?.scriptstate ?? {})));
+  : !hasLore(chat) && ![COMPAT_KEY, OTHER_KEY, STRENGTH_KEY, BADGES_VAR, MAP_VAR, LOCATION_VAR, LOCATION_FORMAT_VAR, DEN_VAR, RAID_FORMAT_VAR, RAID_VAR, ...Object.values(VARS)].some(name => name in (chat?.scriptstate ?? {})));
 
 export function loreUpToDate(chat, other = botJudged(chat), battles = true, rule = MAINLINE_LORE) {
   const kind = kindOf(chat, other);
@@ -613,9 +615,12 @@ export function pastBattleLine(trainer, { lang = 'ko', en = null } = {}) {
 // The lorebook key field is split by commas - commas inside a name become spaces
 const loreKey = name => name.replaceAll(',', ' ').replace(/\s+/g, ' ').trim();
 
+const TRAINER_DEPTH = '@@depth 0\n';
+export const trainerPrompt = ({ key, content }) => ({ key, content: content?.startsWith(TRAINER_DEPTH) ? content.slice(TRAINER_DEPTH.length) : content });
+
 export function trainerLore(state, { lang = 'ko', en = null } = {}) {
   return Object.values(trainersOf(state)).map(trainer => {
-    const content = pastBattleLine(trainer, { lang, en });
+    const content = TRAINER_DEPTH + pastBattleLine(trainer, { lang, en });
     return { key: [...new Set([trainer.personal, trainer.name].map(loreKey))].join(','), secondkey: '', insertorder: LORE_INSERT_ORDER - LORE_ENTRIES.length,
       comment: comment(`지난 배틀 · ${trainer.name}`, content), mode: 'normal', alwaysActive: false, selective: false, useRegex: false, content };
   });
@@ -719,7 +724,7 @@ export function writeVars(chat, texts) {
   chat.scriptstate ??= {};
   let changed = false;
 
-  for (const [k, name] of [...Object.entries(VARS), ['badges', BADGES_VAR], ['den', DEN_VAR], ['raidFormat', RAID_FORMAT_VAR], ['raid', RAID_VAR]]) {
+  for (const [k, name] of [...Object.entries(VARS), ['badges', BADGES_VAR], ['mapProgress', MAP_VAR], ['locationFormat', LOCATION_FORMAT_VAR], ['location', LOCATION_VAR], ['den', DEN_VAR], ['raidFormat', RAID_FORMAT_VAR], ['raid', RAID_VAR]]) {
     const value = texts ? texts[k] : undefined;
     if (value === undefined) { if (name in chat.scriptstate) { delete chat.scriptstate[name]; changed = true; } continue; }
     if (chat.scriptstate[name] !== value) { chat.scriptstate[name] = value; changed = true; }

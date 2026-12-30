@@ -65,13 +65,11 @@ export const TALE_ROWS = Object.freeze({ story: Object.freeze(['sendFormat', 'de
 const settingsSubs = ({ bot }) => SETTINGS_SUBS.filter(sub => sub !== 'bot' || bot);
 const settingsSub = (ui, subs) => (subs.includes(ui.setsub) ? ui.setsub : subs[0]);
 
-export const MAP_READY = false;
-
 export const TRAVEL_SUBS = Object.freeze(['trip', 'map', 'dex', 'badge']);
 
-const travelSubs = ({ trip, badges }) => TRAVEL_SUBS.filter(sub => (sub === 'trip' ? trip : sub === 'map' ? MAP_READY : sub === 'badge' ? badges : true));
+const travelSubs = ({ trip, badges, buffs = false, map = false }) => TRAVEL_SUBS.filter(sub => (sub === 'trip' ? buffs || (trip && !map) : sub === 'map' ? map : sub === 'badge' ? badges : true));
 
-const travelSub = (ui, subs) => (subs.includes(ui.sub) ? ui.sub : subs.includes('trip') ? 'trip' : 'dex');
+const travelSub = (ui, subs) => (subs.includes(ui.sub) ? ui.sub : subs.includes('map') ? 'map' : subs.includes('trip') ? 'trip' : 'dex');
 
 const refOf = mon => ({ uid: mon.uid });
 
@@ -941,7 +939,7 @@ function fieldBuffs(state, sim, lang) {
 }
 
 export function panelModel({ state, ctx, lang, locked = false, resume = false, debug = false, offer = null, travel = null, compat = !!travel, dexHome = null,
-  dexRegions = [], dexMentions = [], ui, screen = null, money = state.money === null ? null : state.money ?? 0, labHere = false }) {
+  dexRegions = [], dexMentions = [], map = null, ui, screen = null, money = state.money === null ? null : state.money ?? 0, labHere = false }) {
 
   const alerts = { party: state.party.some(m => pendingCount(m) > 0), box: state.box.some(m => freshIn(m, ui)), bag: false };
   const common = { lang, open: !!ui.open, tabs: TABS, travel: compat ? travel : null, locked, resume: !!resume, alerts,
@@ -959,12 +957,13 @@ export function panelModel({ state, ctx, lang, locked = false, resume = false, d
   });
   const tab = TABS.includes(ui.tab) ? ui.tab : 'party';
   const buffs = fieldBuffs(state, sim, lang);
-  const subs = travelSubs({ trip: !!(compat && travel) || buffs.length > 0, badges: !!(compat || debug) }), sub = travelSub(ui, subs);
+  const subs = travelSubs({ trip: !!(map?.failed || (compat && travel)), badges: !!(compat || debug), buffs: buffs.length > 0, map: !!(map && !map.failed) }), sub = travelSub(ui, subs);
   const setSubs = settingsSubs({ bot: !!(compat && travel) }), setSub = settingsSub(ui, setSubs);
   return {
-    ...common, tab, buffs, compat: !!compat, subs, sub, setSubs, setSub, screen,
+    ...common, tab, buffs, mapFailed: !!map?.failed, compat: !!compat, subs, sub, setSubs, setSub, screen,
     pick: tab === 'party' && PICKS.includes(ui.pick) ? pickView(ui.pick, state, ctx, lang, locked) : null,
     dex: tab === 'travel' && sub === 'dex' && !screen ? dexView({ state, sim, lang, names: namesFor(lang, sim), ui, home: dexHome, regions: dexRegions, mentions: dexMentions, gen: ctx.formGen ?? null }) : null,
+    map: tab === 'travel' && sub === 'map' && !screen,
     party, box: { index, count, name: boxName(state, index, lang), cells },
     lab: labView(state, sim, lang, { here: labHere, locked, open: ui.lab }),
     bag: { money, groups: bagView(state, sim, lang, ctx.tradeEvolution, ctx.formGen ?? null, ctx.costumePikachu014) },

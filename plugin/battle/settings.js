@@ -44,7 +44,7 @@ const OLD_LANG = 'ko';
 export const langOf = tag => (/^ko\b/i.test(String(tag ?? '')) ? 'ko' : 'en');
 
 export const hostLang = () => langOf(globalThis.navigator?.language);
-export const DEFAULT_SETTINGS = Object.freeze({ iron: false, sound: false, sendFormat: 'key', theme: DEFAULT_THEME, orientation: 'portrait', lang: null, autoSend: false, commands: false, aux: false, auxRecent: 8, oocTrial: false, difficulty: 'normal',
+export const DEFAULT_SETTINGS = Object.freeze({ iron: false, sound: false, sendFormat: 'key', promptCache: 'trim', theme: DEFAULT_THEME, orientation: 'portrait', lang: null, autoSend: false, commands: false, aux: false, auxRecent: 8, oocTrial: false, difficulty: 'normal',
   rule: DEFAULT_RULE, battleRule: null, eraGimmicks: GEN_OPTIONS.eraGimmicks.none, expShare: GEN_OPTIONS.expShare.none, learnMoves: GEN_OPTIONS.learnMoves.none,
   gameShop: GEN_OPTIONS.gameShop.none, expRate: DEFAULT_EXP_RATE, friendshipRate: DEFAULT_EXP_RATE, hatchRate: DEFAULT_EXP_RATE, tradeEvolution: DEFAULT_TRADE_EVOLUTION_SETTING, speed: DEFAULT_SPEED, typeHints: false, effectItems: false, foeGimmicks: DEFAULT_FOE_GIMMICKS, moveAnims: true, spriteStyle: DEFAULT_SPRITE_STYLE, quality: 'high', panelPicture: DEFAULT_PICTURE_ROUTE, outsideScreens: DEFAULT_SCREEN_PLACE, panelShift: PANEL_SIZE.shift.default, panelOpen: DEFAULT_PANEL_OPEN, panelStay: false, panelDrag: false, aboveOthers: true, importRecent: IMPORT_AI_RECENT,
   volume: 0, volumeBgm: VOLUME_MAX, volumeSfx: VOLUME_MAX, volumeCry: VOLUME_MAX, volumeUi: VOLUME_MAX,
@@ -58,10 +58,12 @@ export const DEFAULT_LOOK = Object.freeze({ gender: 'm', myBack: 'silhouette', m
 const labelled = (ids, prefix) => perLang(t => Object.freeze(ids.map(id => Object.freeze([id, t(`${prefix}.${id}`)]))));
 
 const SEND_FORMAT_IDS = ['result', 'summary', 'scenes', 'key'];
+const PROMPT_CACHE_IDS = ['keep', 'trim'];
 const LOOK_IDS = ['silhouette', 'color'];
 const PICTURE_LOOK_IDS = [...LOOK_IDS, 'image'];
 const GENDER_IDS = ['m', 'f'];
 export const SEND_FORMATS = labelled(SEND_FORMAT_IDS, 'settings.sendFormat');
+const PROMPT_CACHE = labelled(PROMPT_CACHE_IDS, 'settings.promptCache');
 export const THEMES = labelled(THEME_IDS, 'settings.theme');
 export const DIFFICULTIES = labelled(DIFFICULTY_IDS, 'settings.difficulty');
 
@@ -216,7 +218,9 @@ export const SETTING_TABS = perLang((t, lang) => {
       row('panelDrag', onOff), row('panelOpen', PANEL_OPEN_CHOICES(lang)), row('panelStay', onOff), row('aboveOthers', onOff),
     ] },
     { id: 'sound', rows: [row('volume', null, level), ...Object.values(VOLUME_KEYS).map(key => row(key, null, { ...level, ...underMaster, ...(key === VOLUME_KEYS.cry || key === VOLUME_KEYS.ui ? { help: '' } : {}) })), row('voicePack')] },
-    { id: 'story', rows: [row('sendFormat', SEND_FORMATS(lang), { help: SEND_FORMAT_NOTES(lang) }), row('autoSend', onOff, { permission: 'sendChat' }),
+    { id: 'story', rows: [row('sendFormat', SEND_FORMATS(lang), { help: SEND_FORMAT_NOTES(lang) }),
+      row('promptCache', PROMPT_CACHE(lang), { help: PROMPT_CACHE(lang).map(([id, name]) => [name, t(`settings.promptCacheNote.${id}`)]) }),
+      row('autoSend', onOff, { permission: 'sendChat' }),
       row('commands', onOff), row('oocTrial', onOff), row('debug', onOff),
       row('aux', onOff, { ...underCommands, ...helper }), row('auxRecent', AUX_RECENTS(lang), { ...underCommands, ...ordered, ...helper })] },
     { id: 'bot', rows: [row('bot', onOff, { help: undefined }), row('bots'), row('battlesOff', onOff, thisChat), row('zoneTries', ZONE_TRIES_CHOICES(lang), { ...ownRow, ...thisChat }), row('gameWorld', GAME_WORLD_CHOICES(lang), thisChat), row('import', null, thisChat),
@@ -255,6 +259,7 @@ export function normalizeSettings(raw) {
     iron: s.iron === true,
     sound: volumeOf(s.volume, s.sound === true ? VOLUME_MAX : 0) > 0, // not read by this version - for an older one (VOLUME_KEYS)
     sendFormat: pick(s.sendFormat, SEND_FORMAT_IDS, DEFAULT_SETTINGS.sendFormat),
+    promptCache: pick(s.promptCache, PROMPT_CACHE_IDS, DEFAULT_SETTINGS.promptCache),
     theme: pick(s.theme, THEME_IDS, DEFAULT_SETTINGS.theme),
     orientation: 'portrait',
     lang: pick(s.lang, LANGS.map(([id]) => id), null), // null = not chosen

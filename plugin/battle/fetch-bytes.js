@@ -110,13 +110,18 @@ export function createFetchBytes(risuai, { timeoutMs = REQUEST_TIMEOUT_MS, sound
     if (state.seen.size > SEEN_LIMIT) state.seen.delete(state.seen.keys().next().value);
   }
 
-  async function checkedGet(url) {
+  async function checkedGet(url, whole) {
     const expected = pinnedHash(url), kind = kindOf(url);
     for (let attempt = 0; ; attempt++) {
-      await flush(url);
-      const bytes = nonEmpty(await request(url, { method: 'GET' }), url);
+      if (!whole || attempt) await flush(url);
+      const bytes = nonEmpty(await request(whole && attempt ? `${url}?${Date.now()}` : url, { method: 'GET' }), url);
       const digest = await sha256(bytes), print = hex(digest);
-      if (expected !== undefined) {
+      if (whole) {
+        if (print !== whole) {
+          if (attempt === 0) continue;
+          throw new FetchCheckError(`nativeFetch GET 바이트가 적어 둔 파일과 다름 (쓰지 않음): ${url}`);
+        }
+      } else if (expected !== undefined) {
         if (base64(digest.subarray(0, (PINNED_CHARS * 6) / 8)) !== expected) throw new FetchCheckError(`nativeFetch GET 바이트가 고정 커밋의 파일과 다름 (그리지 않음): ${url}`);
       } else {
         if (kind && !magicOk(kind, bytes)) throw new FetchCheckError(`nativeFetch GET 바이트가 ${kind} 가 아님: ${url}`);
@@ -130,8 +135,8 @@ export function createFetchBytes(risuai, { timeoutMs = REQUEST_TIMEOUT_MS, sound
       return bytes;
     }
   }
-  function inLine(url) {
-    const turn = state.line.then(() => checkedGet(url));
+  function inLine(url, whole) {
+    const turn = state.line.then(() => checkedGet(url, whole));
     state.line = turn.catch(() => {});
     return turn;
   }
@@ -147,7 +152,8 @@ export function createFetchBytes(risuai, { timeoutMs = REQUEST_TIMEOUT_MS, sound
     }
   }
 
-  return async url => {
+  return async (url, { sha256: whole = null } = {}) => {
+    if (whole) return checkedGet(url, whole); // maps never queue behind or hold up battle assets
     const hit = state.kept.get(url);
     if (hit) {
       state.kept.delete(url); state.kept.set(url, hit); // last use

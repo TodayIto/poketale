@@ -1,31 +1,44 @@
 import { statusIn, latestStatus, earlierRegion, statusPlacesIn, otherBotChat } from './compat.mjs';
-import { findBlocks, blockScene } from './blocks.mjs';
+import { mapHistory, mapSession } from './map-history.mjs';
+import { findBlocks, blockScene, changeLocation } from './blocks.mjs';
 import { rulesAt, SETTING_CHANGES_VAR } from './setting-changes.mjs';
 
 const GROUPS = Object.freeze([['region'], ['place'], ['location', 'site'], ['timeOfDay', 'hour'], ['weather'], ['date']]);
 
 const READ = new WeakMap();
-const flagsOf = reading => ['sceneFields011', 'zoneBlock011', 'blockEdges', 'battleRegion'].map(name => (reading?.[name] === false ? 0 : 1)).join('');
+const flagsOf = reading => ['sceneFields011', 'zoneBlock011', 'blockEdges', 'battleRegion', 'placeTerrain011'].map(name => (reading?.[name] === false ? 0 : 1)).join('');
 
-function textScene(text, reading) {
-  let out = null;
-  for (const block of findBlocks(String(text ?? ''), reading)) {
-    const fields = blockScene(block.kind, block.body, reading);
-    if (fields) out = { ...out, ...fields };
-  }
-  return out;
+function fieldsOf(block, reading, active) {
+  return active && block.kind === 'change' ? changeLocation(block.body) : blockScene(block.kind, block.body, reading);
 }
 
-function messageScene(message, readAt, k) {
-  if (message?.role !== 'char' || typeof message !== 'object') return null;
+function sceneOf(text, reading, active) {
+  let fields = null, area = null; // area: the region the message is in, for a block that leaves it out
+  const places = [];
+  for (const block of findBlocks(String(text ?? ''), reading)) {
+    const own = fieldsOf(block, reading, active);
+    if (!own) continue;
+    const { mapRegion, ...rest } = own;
+    fields = { ...fields, ...rest };
+    area = own.region ?? mapRegion ?? area;
+    if (own.location) places.push({ region: area, location: own.location, ...(block.kind === 'change' ? { told: { region: mapRegion ?? null, location: own.location } } : {}) });
+  }
+  return { fields, places };
+}
+const textScene = (text, reading, active) => sceneOf(text, reading, active).fields;
+
+const NONE = Object.freeze({ fields: null, places: Object.freeze([]) });
+
+function messageScene(message, readAt, k, active) {
+  if (message?.role !== 'char' || typeof message !== 'object') return NONE;
   const data = String(message.data ?? '');
-  if (!data.includes('<')) return null;
-  const reading = readAt(k), flags = flagsOf(reading);
+  if (!data.includes('<')) return NONE;
+  const reading = readAt(k), flags = flagsOf(reading) + Number(active);
   const kept = READ.get(message);
-  if (kept && kept.data === data && kept.flags === flags) return kept.fields;
-  const fields = textScene(data, reading);
-  READ.set(message, { data, flags, fields });
-  return fields;
+  if (kept && kept.data === data && kept.flags === flags) return kept.scene;
+  const scene = sceneOf(data, reading, active);
+  READ.set(message, { data, flags, scene });
+  return scene;
 }
 
 const WINDOWS = new WeakMap();
@@ -52,14 +65,14 @@ function readingsOf(chat) {
   return readAt;
 }
 
-function carriedOf(chat, readAt) {
+function carriedOf(chat, written) {
   const messages = chat?.message ?? [];
   const carried = [];
   let ours = null, status = null;
   return i => {
     const upto = Math.min(i, messages.length - 1);
     for (let k = carried.length; k <= upto; k++) {
-      const fields = messageScene(messages[k], readAt, k);
+      const fields = written(k);
       if (fields) ours = onto(ours, fields);
       status = windowIn(messages[k]) ?? status;
       carried[k] = { ours, status };
@@ -96,20 +109,24 @@ export function sceneAt(chat) {
       placesIn: i => statusPlacesIn(messages[i]), placesKey: () => '' };
   }
   const readAt = readingsOf(chat);
-  const carried = carriedOf(chat, readAt);
+  const session = mapSession(mapHistory(chat));
+  const active = i => !!session?.start && i > session.at;
+
+  const inMessage = i => messageScene(messages[i], readAt, i, active(i)), written = i => inMessage(i).fields;
+  const carried = carriedOf(chat, written);
   const latest = (upto = Infinity, own = null) => { const at = carried(Math.min(upto, messages.length - 1)); return merged(at.status, at.ours, own); };
   return {
-    ours: true,
+    ours: true, written, named: i => inMessage(i).places,
     in: (i, own = null) => latest(i, own),
     latest,
     regionBefore: index => (index > 0 ? carried(Math.min(index, messages.length) - 1).ours?.region : null) ?? earlierRegion(chat, index),
 
-    placesKey: i => `ours:${flagsOf(readAt(i))}`,
+    placesKey: i => `ours:${flagsOf(readAt(i))}${active(i) ? ':location' : ''}`,
     placesIn: i => {
       const message = messages[i];
       if (message?.role !== 'char') return [];
       const reading = readAt(i);
-      const named = findBlocks(String(message.data ?? ''), reading).map(block => blockScene(block.kind, block.body, reading)?.location).filter(Boolean)
+      const named = findBlocks(String(message.data ?? ''), reading).map(block => fieldsOf(block, reading, active(i))?.location).filter(Boolean)
         .reverse().map(location => ({ location, site: null }));
       return [...named, ...statusPlacesIn(message)];
     },
@@ -125,5 +142,5 @@ export const sceneRegionBefore = (chat, index) => sceneAt(chat).regionBefore(ind
 
 export function sceneOfText(chat, text, reading) {
   const status = statusIn({ role: 'char', data: text });
-  return otherBotChat(chat) ? merged(status, textScene(text, reading ?? rulesAt(chat)((chat?.message ?? []).length)), null) : status;
+  return otherBotChat(chat) ? merged(status, textScene(text, reading ?? rulesAt(chat)((chat?.message ?? []).length), !!mapSession(mapHistory(chat))?.start), null) : status;
 }

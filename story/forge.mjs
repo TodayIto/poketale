@@ -1,5 +1,5 @@
 import { findBlocks, parseBattle, battlesIn, hashKey, messageId, stripForPrompt } from './blocks.mjs';
-import { battleBlockPart, varTexts, trainerLore, strengthLines, LEVEL_LINE, ORIGINAL_LINE } from './lore.mjs';
+import { battleBlockPart, varTexts, trainerLore, trainerPrompt, strengthLines, LEVEL_LINE, ORIGINAL_LINE } from './lore.mjs';
 import { dropOocs } from './chat.mjs';
 import { rulesAt } from './setting-changes.mjs';
 import { battlesOff } from './battles-off.mjs';
@@ -75,7 +75,7 @@ export function sceneOf(chat, at) {
 
 export function pastIn(entries, texts) {
   const all = texts.join('\n').toLowerCase();
-  return entries.filter(e => e.key.split(',').map(k => k.trim().toLowerCase()).some(k => k && all.includes(k))).map(e => e.content);
+  return entries.filter(e => e.key.split(',').map(k => k.trim().toLowerCase()).some(k => k && all.includes(k))).map(e => trainerPrompt(e).content);
 }
 
 function forgeMessages({ scene, party, past = [], other = false }, kind, gen, taken, rows = false, strength = null, normally = false, written = false) {

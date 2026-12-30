@@ -9,12 +9,13 @@ import { renderPanel, panelShell, PANEL_STATES, OWN_CLASS, sheetCss, sheetArt, R
 import { unreadableLine } from '../../story/stored.mjs';
 import { WHAT, failureText } from '../../story/failure.mjs';
 import { CHAT_SCREEN } from '../battle/stage.js';
-import { bagMoney, compatTravel } from '../../story/compat.mjs';
+import { bagMoney, compatTravel, otherBotChat } from '../../story/compat.mjs';
 import { latestScene } from '../../story/scene.mjs';
 import { labAt } from '../../story/fossil.mjs';
 import { dexHome, preStoryRegions } from '../../story/dex.mjs';
 import { storyMentions } from '../../story/dex-mentions.mjs';
 import { sceneNow } from '../../story/scene-now.mjs';
+import { mapNow } from '../../story/map.mjs';
 import { belowSheet } from './host-bar.js'; // the host's chat input bar: the sheet stops above it
 import { chatRoom } from './chat-room.js'; // the room right of the host's chat text: the folded tabs fit into it
 
@@ -67,7 +68,7 @@ const notMouse = event => typeof event?.pointerType === 'string' && event.pointe
 
 export async function startPanel({ doc, read, queueAction, screens, changes = () => () => {}, resume = async () => {}, toggleAux = async () => null, debugAdd = async () => {}, debugEdit = async () => {}, debugHeal = async () => {}, debugBadges = async () => {}, debugLock = async () => {}, fish = async () => null, fishPeek = async () => null, openBattle = async () => {},
   botTravel = async () => {}, quickImport = async () => {}, importLater = async () => {}, pictures = null, place = () => DEFAULT_SCREEN_PLACE, trainer = async () => null, shift = () => 0,
-  sound = () => {}, mouse = canHover, open = () => DEFAULT_PANEL_OPEN, stay = () => false, drag = () => false, moveShift = async () => {},
+  sound = () => {}, travelTo = async () => {}, mapZoom = () => null, mapWindow = null, mouse = canHover, open = () => DEFAULT_PANEL_OPEN, stay = () => false, drag = () => false, moveShift = async () => {},
   tale = () => null, setTale = async () => {}, openSettings = async () => {} }) {
   const body = await doc.querySelector('body');
   if (!body) return null;
@@ -315,6 +316,7 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
     const dex = cur?.on ? { home: dexHome(cur.chat, !!cur.compat), regions: cur.compat ? preStoryRegions(cur.chat) : [],
       mentions: [...storyMentions(cur.chat)].sort((a, b) => a - b) } : null;
 
+    const map = cur?.on && (cur.compat || otherBotChat(cur.chat)) && mapWindow ? { ...mapNow(cur.chat), chat: cur.id, failed: mapWindow.failed } : null;
     const nextMode = open();
     if (nextMode !== mode) {
       const hovered = ways().hover;
@@ -329,7 +331,7 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
         error => { console.warn('[poke-battle] 패널 화면 크기 재기', error); return null; }) : null;
 
     const taleNow = cur?.on ? tale(cur.chat, cur.lang) : null;
-    const sig = JSON.stringify([cur?.key ?? null, cur?.lang ?? null, !!cur?.on, battle.phase, chatScreen, !!cur?.compat, !!cur?.debug, cur?.aux?.on ?? null, cur?.offer ?? null, travel, dex,
+    const sig = JSON.stringify([cur?.key ?? null, cur?.lang ?? null, !!cur?.on, battle.phase, chatScreen, !!cur?.compat, !!cur?.debug, cur?.aux?.on ?? null, cur?.offer ?? null, travel, dex, map,
       pictures?.route() ?? null, place(), height, below, room, mode, !!stay(), !!drag(), taleNow, windowSize]);
     if (!force && sig === lastSig) return;
     if ((cur?.id ?? null) !== chatId) {
@@ -362,6 +364,7 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
       now.money = bagMoney(cur.chat, cur.compat, cur.state);
       now.compat = !!cur.compat;
       now.dex = dex;
+      now.map = map;
       now.labHere = labAt(latestScene(cur.chat));
       now.tale = taleNow;
     }
@@ -369,13 +372,16 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
     lastSig = sig; // only after drawing everything - if it fails midway, the next notice redraws
   }
 
-  /** Syncs the outer element's classes (open, locked, hidden) */
-  async function setStates(states) {
+  async function setStates(states, withOpen = null) {
     const key = states.join(' ');
-    if (key === shown.states) return;
+    if (key === shown.states) { withOpen?.(); return; }
+    let called = false;
     for (const name of Object.values(PANEL_STATES)) {
-      if (states.includes(name)) await outer.addClass(name); else await outer.removeClass(name);
+      const written = states.includes(name) ? outer.addClass(name) : outer.removeClass(name);
+      if (name === PANEL_STATES.open && withOpen) { called = true; withOpen(); }
+      await written;
     }
+    if (!called) withOpen?.();
     shown.states = key;
   }
 
@@ -504,16 +510,16 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
     if (!now?.show) {
 
       if (shown.tabs) { await tabsBox.setInnerHTML(''); shown.tabs = ''; }
-      listenOutside(false); endHover(); listenHover(false); listenLift(false);
+      mapOff(); listenOutside(false); endHover(); listenHover(false); listenLift(false);
       return setStates([PANEL_STATES.gone]);
     }
-    if (away) { listenOutside(false); endHover(); listenHover(false); listenLift(false); return setStates([PANEL_STATES.gone]); }
+    if (away) { mapOff(); listenOutside(false); endHover(); listenHover(false); listenLift(false); return setStates([PANEL_STATES.gone]); }
     const screen = await screenNow();
 
     const shownUi = now.unreadable && !ui.message ? { ...ui, message: { text: unreadableLine(now.lang), error: true } } : ui;
     const view = renderPanel(panelModel({ state: now.state, ctx: now.ctx, lang: now.lang, locked: now.locked, resume: now.resume, debug: now.debug, offer: now.offer, travel: now.travel,
-      compat: now.compat, dexHome: now.dex?.home ?? null, dexRegions: now.dex?.regions ?? [], dexMentions: now.dex?.mentions ?? [], ui: shownUi, screen, money: now.money, labHere: now.labHere ?? false }), { aux: now.aux, picture: pictures?.src, boxScale: pictures?.boxScale, shift: shiftNow(), below: now.below, room: now.room,
-      rested: glow && Date.now() < glow.until ? glow.uids : null, drag: !!drag(), tale: now.tale ?? null });
+      compat: now.compat, dexHome: now.dex?.home ?? null, dexRegions: now.dex?.regions ?? [], dexMentions: now.dex?.mentions ?? [], map: now.map ?? null, ui: shownUi, screen, money: now.money, labHere: now.labHere ?? false }), { aux: now.aux, picture: pictures?.src, boxScale: pictures?.boxScale, shift: shiftNow(), below: now.below, room: now.room,
+      rested: glow && Date.now() < glow.until ? glow.uids : null, mapRegion: now.map && mapWindow ? mapWindow.regionLabel(now.map, now.lang) : null, drag: !!drag(), tale: now.tale ?? null });
     const states = [view.open && PANEL_STATES.open, view.locked && PANEL_STATES.locked, view.gathered && PANEL_STATES.gathered].filter(Boolean);
 
     if (view.open && view.sheet !== shown.sheet) {
@@ -527,7 +533,27 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
     }
 
     if (view.tabs !== shown.tabs) { await fill(tabsBox, view.tabs, view.hits); shown.tabs = view.tabs; }
-    await setStates(states);
+
+    const onMap = !!(view.open && view.mapSlot && now.map && mapWindow);
+    if (onMap) {
+      const target = now.target, lang = now.lang, ctx = now.ctx, state = now.state;
+      stillClosed = !String(shown.states).includes(PANEL_STATES.open);
+      await mapWindow.update({ slot: mapSlot, now: now.map, state, lang, chatLang: lang, guide: now.travel?.guide ?? null, locked: now.locked, zoom: mapZoom(),
+        clearGuide: () => press({ t: 'guideClear' }),
+        monName: mon => slotView(mon, ctx, state, lang).name, send: (line, trip) => travelTo(line, target, null, trip),
+        setLocation: selection => travelTo('', target, selection),
+        openRoad: (to, service) => travelTo('', target, { action: 'pass', to, service, from: now.map.here?.id }),
+        sendCamping: (action, to) => travelTo('', target, { action, to }),
+        sendRide: (service, from, to) => travelTo('', target, { ride: { service, from, to } }),
+        sendSeviiTrip: (seviiService, seviiTo) => travelTo('', target, { seviiService, seviiTo }) }).catch(error => console.warn('[poke-battle] 지도 창', error));
+    }
+    stillClosed = false;
+
+    const closing = !onMap && !view.open && !!mapWindow?.open && String(shown.states).includes(PANEL_STATES.open);
+    const outBy = closing ? closedSlide ?? await panelSlide().catch(() => null) : null;
+    if (!onMap && !(closing && outBy > 1)) mapOff();
+    await setStates(states, onMap ? () => { mapWindow.slideIn().catch(() => {}); }
+      : closing && outBy > 1 ? () => { mapWindow.slideOut(outBy).catch(error => console.warn('[poke-battle] 지도 창', error)); } : null);
     listenOutside(outsideSteps());
     if (!ui.gathered) clearDwell();
     if (hoverOpen && (!ways().hover || !(tabsOut() && !ui.open && !ui.gathered))) endHover();
@@ -535,6 +561,28 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
     else if (!hoverOpen && !stopped && ways().hover && tabsOut() && !ui.open && !ui.gathered) hoverOpen = true;
     listenHover(hoverOpen);
     listenLift(!!drag());
+  }
+  mapWindow?.listen(() => { draw().catch(() => {}); });   // another region is shown: the header's button says so
+  let stillClosed = false;                      // true only while the map is put up before the panel starts to open
+  let closedSlide = null;
+
+  async function panelSlide() {
+    const [panel, tabs] = await Promise.all([outer.getBoundingClientRect(), tabsBox.getBoundingClientRect()]);
+    return Math.max(0, Math.round(panel.width - tabs.width));
+  }
+  const mapOff = () => { mapWindow?.close().catch(error => console.warn('[poke-battle] 지도 창', error)); };
+
+  async function mapSlot() {
+    if (stopped || !ui.open) return null;
+    const [slot, box] = await Promise.all([sheetBox.querySelector('.x-risu-pkbp-mslot'), sheetBox.querySelector('.x-risu-pkbp-bd')]);
+    if (!slot || !box) return null;
+    const [a, b, panel, width] = await Promise.all([slot.getBoundingClientRect(), box.getBoundingClientRect(), outer.getBoundingClientRect(), floor.getBoundingClientRect().then(rect => rect.width)]);
+
+    const slide = width > 0 ? Math.max(0, Math.round(panel.right - width)) : 0;   // the closed panel sits further right, past the edge
+    const left = Math.max(a.left, b.left), top = Math.max(a.top, b.top), right = Math.min(a.right, b.right), bottom = Math.min(a.bottom, b.bottom);
+    if (slide > 1 && stillClosed) closedSlide = slide;
+    const rect = { left: Math.round(left) - slide, top: Math.round(top), width: Math.round(right - left), height: Math.round(bottom - top), slide };
+    return rect.width > 0 && rect.height > 0 ? rect : null;
   }
 
   async function screenNow() {
@@ -566,6 +614,13 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
       missed = false; // the forced re-read below covers notices that arrived meanwhile
       return void await refresh({ force: true });
     }
+    if (hit.t === 'mapRetry') {
+      mapWindow.retry();
+      ui = { ...ui, sub: 'map' };
+      now.map = { ...now.map, failed: false };
+      return void await draw();
+    }
+    if (hit.t === 'mapRegions') return void mapWindow?.toggleRegions();   // the region menu opens in the map window
     const { ui: next, effect } = reduce(ui, hit, envNow());
     const opening = !ui.open && next.open, folding = ui.open && !next.open;
     const tone = byHover || quiet ? null : pressSound(ui, next, effect);
@@ -916,7 +971,7 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
   const unpictures = pictures?.onChange(picturesArrived) ?? (() => {});
   return {
     refresh: () => refresh({ force: true }),
-    stop: async () => { stopped = true; unlisten(); unpictures(); endHover(); await Promise.all([listenOutside(false), listenHover(false), listenLift(false)]); try { await doc.removeEventListener('keydown', keys); await root.remove(); } catch { /* already gone */ } },
+    stop: async () => { stopped = true; mapOff(); unlisten(); unpictures(); endHover(); await Promise.all([listenOutside(false), listenHover(false), listenLift(false)]); try { await doc.removeEventListener('keydown', keys); await root.remove(); } catch { /* already gone */ } },
     get ui() { return ui; },
   };
 }

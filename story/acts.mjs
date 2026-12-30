@@ -1,10 +1,10 @@
-import { findBlocks, findTags, parseChange, hashKey, stripForPrompt, messageId, hasBlocks, readsBlockEdges, MARK_RE, TAG_RE } from './blocks.mjs';
+import { findBlocks, findTags, parseChange, hashKey, stripForPrompt, messageId, hasBlocks, readsBlockEdges } from './blocks.mjs';
 import { readTable, writeTable, computeState, isReflected, heldChanges, changeAt, applyOps, findMon, hpPercentOf, movePp, toID, hatchedParty, storyTick, isEgg, stateFormat, liveActions,
   labSet, rngFor, ownTime, stateHistory } from './state.mjs';
 import { pointsOf } from './points.mjs';
 import { STATS } from '../engine/mon.mjs';
 import { revivalOf, labOf } from './fossil.mjs';
-import { isUnreadable, readStored } from './stored.mjs';
+import { isRecord, isUnreadable, readStored } from './stored.mjs';
 import { readChatRules } from './chat-rules.mjs';
 import { rulesAt } from './setting-changes.mjs';
 import { foldCtxAt, chatNowCtx } from './battle-rule.mjs';
@@ -13,8 +13,9 @@ import { findOocs, unwrapOocs, surveyBattles } from './chat.mjs';
 import { pkbLog, zoneAfterLog, RESULT_LINE_RE } from './prompts.mjs';
 import { zonePrompt } from './zone-ledger.mjs';
 import { coveredMarks, readSave } from './save.mjs';
+import { withGuide } from './guide.mjs';
 import { boxOf } from './diary.mjs';
-import { itemId, customInfo, withItemTags } from './custom-items.mjs';
+import { itemId, customInfo, withItemTags, customItemId, isCampingGear } from './custom-items.mjs';
 import { say } from './screen-text.mjs';
 import { commandsIn } from './commands.mjs';
 import { answeredLine } from './act-prompts.mjs';
@@ -23,6 +24,9 @@ import { sceneAt, sceneOfText } from './scene.mjs';
 import { withMachineStandard } from './machine-standards.mjs';
 import { worldAt, discWorld } from './compat-world.mjs';
 import { shopEvent, limitedKey } from './shop.mjs';
+import { isReply } from './reply.mjs';
+import { travelPrompt, TRAVEL_FORM } from './map-trip.mjs';
+import { mapNow, campingOptions } from './map.mjs';
 
 export const QUEUE_VAR = '$pkb_queue';
 
@@ -57,44 +61,203 @@ export function writeQueue(chat, queue) {
   else delete chat.scriptstate[QUEUE_VAR];
 }
 
-const replyText = text => text.replace(/<\s*(thoughts|think)\s*>[\s\S]*?(?:<\s*\/\s*\1\s*>|$)/gi, '').replace(/```risuerror\n(?:(?!```)[\s\S])*```/g, '').replace(MARK_RE, '').replace(TAG_RE, '');
-const isReply = m => !!m && m.role !== 'user' && !!replyText(String(m.data ?? '')).trim();
+const COMMAND_RE = /<\s*pkb-act\b/i;
 const hasReply = (chat, index) => (chat?.message ?? []).slice(index + 1).some(isReply);
 
 const replyTo = (chat, index) => {
   const next = (chat?.message ?? []).slice(index + 1).find(m => m?.role === 'user' || isReply(m));
   return next && next.role !== 'user' ? next : null;
 };
+// A reply among [chatId, time] rows (no time on either side: by the id alone)
+const named = (rows, reply) => (rows ?? []).some(([id, time]) => id === reply.chatId && (!Number.isFinite(time) || !Number.isFinite(reply.time) || time === reply.time));
 
-const answered = (chat, index, time, bubble = null) => {
+const answered = (chat, index, { time, before }) => {
   const reply = replyTo(chat, index);
-  return !!reply && (reply.time >= time || (bubble !== null && reply.chatId === bubble));
+  return !!reply && !named([...before], reply) && (reply.time >= time || !before.has(reply.chatId));
 };
 
 const toldIn = new Map();
 const requestAt = new Map(); // chat -> when its last request was built
+
+const tagsAsked = new Map();
 const toldKey = (chat, m) => (typeof m?.chatId === 'string' ? `${chat.id ?? ''}|${m.chatId}` : null);
+
+const repliesSeen = new Map();
+function seenReplies(chat) {
+  const messages = chat?.message ?? [], latest = messages.findLastIndex(m => m?.role === 'user'), key = latest < 0 ? null : toldKey(chat, messages[latest]);
+  if (!key) return new Map();
+  const was = repliesSeen.get(chat.id ?? ''), ids = was?.key === key ? was.ids : new Map();
+  for (const m of messages.slice(latest + 1)) if (isReply(m) && typeof m.chatId === 'string') ids.set(m.chatId, Number.isFinite(m.time) ? m.time : null);
+  repliesSeen.set(chat.id ?? '', { key, ids });
+  return ids;
+}
 
 const toldRows = chat => (toldIn.size ? chat?.message ?? [] : []).flatMap((m, index) => {
   const key = toldKey(chat, m);
   return toldIn.has(key) ? [{ key, index, ...toldIn.get(key) }] : [];
 });
 
-const toldBefore = chat => new Map(toldRows(chat).flatMap(({ index, ids, bubble }) => [...ids].flatMap(([id, time]) => (answered(chat, index, time, bubble) ? [[id, index]] : []))));
+const toldBefore = chat => new Map(toldRows(chat).flatMap(({ index, ids }) => [...ids].flatMap(([id, first]) => (answered(chat, index, first) ? [[id, index]] : []))));
 
 const toldNow = chat => new Set(toldRows(chat).flatMap(({ ids }) => [...ids.keys()]));
 
 /** Notes what a request tells (latestPieces) */
-export function noteTold(chat, { latest, open, ids }, now = Date.now()) {
+export function noteTold(chat, { latest, open, ids, tags = [] }, now = Date.now()) {
   const key = toldKey(chat, chat?.message?.[latest]);
   requestAt.set(chat?.id ?? '', now);
   if (!open || !key) return;
 
   const stored = new Set((readQueueRaw(chat).value?.actions ?? []).map(a => a.id)), was = toldIn.get(key)?.ids;
-  for (const row of toldRows(chat)) if (![...row.ids].some(([id, time]) => stored.has(id) && answered(chat, row.index, time, row.bubble))) toldIn.delete(row.key);
-  const last = chat.message.at(-1); // what a Continue goes on from
-  if (ids.length) toldIn.set(key, { ids: new Map(ids.map(id => [id, was?.get(id) ?? now])), bubble: (last.role !== 'user' && last.chatId) || null });
+  for (const row of toldRows(chat)) if (![...row.ids].some(([id, first]) => stored.has(id) && answered(chat, row.index, first))) toldIn.delete(row.key);
+  const before = new Map(seenReplies(chat));
+  if (ids.length) toldIn.set(key, { ids: new Map(ids.map(id => [id, was?.get(id) ?? { time: now, before }])) });
+  if (tags.length) tagsAsked.set(key, { tags, before }); else tagsAsked.delete(key);
 }
+
+const LOGS_VAR = '$pkb_logs', LOG_VERSIONS = 30;
+const PIECES = ['line', 'log', 'top'];
+const isVersion = v => isRecord(v) && Number.isFinite(v.at) && PIECES.every(k => v[k] === undefined || typeof v[k] === 'string')
+  && ['from', 'replies', 'not'].every(k => v[k] === undefined || Array.isArray(v[k]));
+const logsRaw = chat => readStored(chat?.scriptstate?.[LOGS_VAR], { shape: stored => isRecord(stored.logs) });
+const readLogs = chat => logsRaw(chat).value?.logs ?? {};
+const versionsIn = (logs, id) => (Object.hasOwn(logs, id) && Array.isArray(logs[id]) ? logs[id] : []).filter(isVersion);
+const logsIn = new Map(); // toldKey -> the versions not seen in the chat yet
+const asksIn = new Map();
+const sourceOf = ({ tag, act, mark }) => tag ?? act ?? mark ?? null;
+const samePieces = (a, b) => PIECES.every(k => (a?.[k] || '') === (b?.[k] || '')) && JSON.stringify((a?.from ?? []).map(sourceOf)) === JSON.stringify((b?.from ?? []).map(sourceOf));
+const sameVersion = (a, b) => a.at === b.at && PIECES.every(k => (a[k] || '') === (b[k] || ''));
+const hasPieces = v => PIECES.some(k => v?.[k]);
+const pendingOf = (chat, m, kept) => (logsIn.get(toldKey(chat, m)) ?? []).filter(v => !kept.some(k => sameVersion(k, v)));
+const isAsked = (v, reply) => named(v.replies, reply);
+
+function versionsOf(chat, m, logs, reply = null) {
+  const kept = versionsIn(logs, m?.chatId), all = [...kept, ...pendingOf(chat, m, kept)].sort((a, b) => a.at - b.at);
+  const ask = reply && typeof reply.chatId === 'string' ? asksIn.get(toldKey(chat, m)) : null;
+  if (!ask || ask.seen.has(reply.chatId) || all.some(v => (v.replies ?? []).some(([id]) => id === reply.chatId))) return all;
+  if (!sameVersion(all.at(-1), ask.version)) return all; // another window asked again since: the reply is not this one's
+  return all.map(v => (sameVersion(v, ask.version) ? { ...v, replies: [...v.replies ?? [], [reply.chatId, Number.isFinite(reply.time) ? reply.time : null]] } : v));
+}
+
+const versionFor = (versions, reply, own) => {
+  const asked = versions.find(v => isAsked(v, reply)), after = versions.findIndex(v => named(v.not, reply));
+  if (asked || after >= 0) return asked ?? versions[after - 1];
+  return Number.isFinite(reply.time) ? versions.findLast(v => reply.time >= v.at) ?? (own ? undefined : versions.at(-1)) : versions.at(-1);
+};
+/** The messages since the last reply: what they did is told with the latest */
+const sinceReply = (messages, latest) => {
+  const reply = messages.findLastIndex((m, i) => i < latest && isReply(m));
+  return messages.findIndex((m, i) => i > reply && m?.role === 'user');
+};
+
+function eachAsked(messages, fn) {
+  let reply = null, own = true, open = true;
+  for (let i = messages.length - 1, last = true; i >= 0; i--) {
+    const m = messages[i];
+    if (m?.role !== 'user') { if (isReply(m)) { reply = m; own = true; open = last; } continue; }
+    fn(m, i, reply, { own, open });
+    own = false; last = false;
+  }
+}
+
+export function noteLog(chat, { latest, line, log, top, from }, keep, now = Date.now()) {
+  const messages = chat?.message ?? [], logs = readLogs(chat), seen = new Map(seenReplies(chat));
+  for (let i = sinceReply(messages, latest); i >= 0 && i <= latest; i++) {
+    const m = messages[i], key = m?.role === 'user' ? toldKey(chat, m) : null;
+    if (!key) continue;
+    const own = i === latest && keep && (line || log || top) ? { line, log, top, from } : {}, all = versionsOf(chat, m, logs), was = all.at(-1);
+    if (!was && !hasPieces(own)) continue;
+    let version = was;
+    if (!was || !samePieces(was, own)) {
+      const not = i === latest ? [...seen].filter(([chatId, time]) => !all.some(v => isAsked(v, { chatId, time }))) : [];
+      version = { at: Math.max(now, (was?.at ?? -Infinity) + 1), ...Object.fromEntries(PIECES.filter(k => own[k]).map(k => [k, own[k]])), ...(own.from?.length ? { from: own.from } : {}), ...(not.length ? { not } : {}) };
+      logsIn.set(key, [...(logsIn.get(key) ?? []), version]);
+    }
+    asksIn.set(key, { version, seen });
+  }
+}
+
+function logsNow(chat, was) {
+  const messages = chat?.message ?? [], logs = {};
+  let acts = null;
+  const tagged = (raw, part) => {
+    if (!part.act) return part;
+    acts ??= readTable(chat).acts ?? {};
+    const tag = findTags(raw).find(t => acts[t.key]?.actions?.some(a => a.id === part.act))?.key;
+    if (!tag) return part;
+    const { act, ...rest } = part;
+    return { tag, ...rest };
+  };
+  eachAsked(messages, (m, i, reply, { own, open }) => {
+    if (typeof m.chatId !== 'string') return;
+    const all = versionsOf(chat, m, was, reply), now = reply && !open ? [versionFor(all, reply, own)].filter(Boolean) : all.slice(-LOG_VERSIONS);
+    if (now.some(hasPieces)) logs[m.chatId] = now.map(v => (v.from ? { ...v, from: v.from.map(part => tagged(String(m.data ?? ''), part)) } : v));
+  });
+  return logs;
+}
+const sameLogs = (a, b) => { const ids = Object.keys(a); return ids.length === Object.keys(b).length && ids.every(id => JSON.stringify(a[id]) === JSON.stringify(b[id])); };
+
+export function logsDue(chat) {
+  const { status, value } = logsRaw(chat);
+  seenReplies(chat);
+  if (isUnreadable(status)) return false; // kept as it is
+  if (!value && !logsIn.size) return false;
+  const was = value?.logs ?? {};
+  eachAsked(chat?.message ?? [], (m, i, reply) => {
+    const key = toldKey(chat, m), kept = versionsIn(was, m.chatId), ask = asksIn.get(key);
+    if (logsIn.has(key)) {
+      const left = pendingOf(chat, m, kept);
+      if (left.length) logsIn.set(key, left); else logsIn.delete(key);
+    }
+    if (ask && reply && !ask.seen.has(reply.chatId) && kept.some(v => isAsked(v, reply))) asksIn.delete(key);
+  });
+  return !sameLogs(was, logsNow(chat, was));
+}
+export function keepLogs(chat) {
+  if (!logsDue(chat)) return;
+  const present = new Set((chat.message ?? []).map(m => toldKey(chat, m)));
+  for (const held of [logsIn, asksIn]) for (const key of held.keys()) if (key.startsWith(`${chat.id ?? ''}|`) && !present.has(key)) held.delete(key);
+  const logs = logsNow(chat, readLogs(chat));
+  chat.scriptstate ??= {};
+  if (Object.keys(logs).length) chat.scriptstate[LOGS_VAR] = JSON.stringify({ v: 1, logs });
+  else delete chat.scriptstate[LOGS_VAR];
+}
+
+const logBody = text => /^<pkb-log>([\s\S]*)<\/pkb-log>$/.exec(text ?? '')?.[1] ?? '';
+
+function piecesLeft(chat, version, index, places) {
+  const from = version.from ?? [], raw = String(chat.message[index].data ?? '');
+  const there = ({ tag, act, mark }) => (tag ? places().tags.get(tag) <= index : act ? places().acts.get(act) <= index : !mark || (places().marks.get(mark) <= index && !coveredIn(chat).has(mark)));
+  const left = from.filter(there), { line, log, top } = version;
+  const joinedOf = k => { const bodies = left.map(part => logBody(part[k])).filter(Boolean); return bodies.length ? `<pkb-log>${bodies.join(' ')}</pkb-log>` : ''; };
+  const pieces = left.length === from.length ? { log, top } : { log: joinedOf('log'), top: joinedOf('top') };
+  return { ...(line && COMMAND_RE.test(raw) ? { line } : {}), ...(pieces.log ? { log: pieces.log } : {}), ...(pieces.top ? { top: pieces.top } : {}) };
+}
+
+function placesIn(chat) {
+  const tags = new Map(), marks = new Map(), acts = new Map(), table = readTable(chat).acts ?? {};
+  (chat.message ?? []).forEach((m, i) => {
+    const text = String(m?.data ?? '');
+    for (const { key } of findTags(text)) if (!tags.has(key)) { tags.set(key, i); for (const { id } of table[key]?.actions ?? []) if (!acts.has(id)) acts.set(id, i); }
+    for (const { info } of findOocs(text)) if (info.mark && !marks.has(info.mark)) marks.set(info.mark, i);
+  });
+  for (const { id } of readQueue(chat).actions) if (!acts.has(id)) acts.set(id, -1);
+  return { tags, marks, acts };
+}
+
+export function keptLogs(chat) {
+  const logs = readLogs(chat), kept = new Map();
+  if (!logsIn.size && !Object.keys(logs).length) return kept;
+  let found = null;
+  const places = () => (found ??= placesIn(chat));
+  eachAsked(chat?.message ?? [], (m, i, reply, { own }) => {
+    const versions = reply ? versionsOf(chat, m, logs, reply) : [], version = versions.length ? versionFor(versions, reply, own) : null;
+    const pieces = version && piecesLeft(chat, version, i, places);
+    if (hasPieces(pieces)) kept.set(m.chatId, { pieces, raw: String(m.data ?? '') });
+  });
+  return kept;
+}
+
+export const keptAlone = (chat, text) => { const kept = keptLogs(chat); return (chat?.message ?? []).some(m => kept.has(m?.chatId) && m.data === text); };
 
 const placed = new Map();
 const placing = new WeakMap(); // in a chat that is not written yet
@@ -165,7 +328,7 @@ export function runAction(state, action, ctx, { normalize = false } = {}) {
   });
   if (errors.length) return { state, ops, events: [], errors, notes };
   const ok = steps;
-  let events = ok.map(step => eventOf(step, ctx));
+  let events = ok.map(step => eventOf(step, ctx)).filter(Boolean);
 
   if (action.type === 'use' && action.item) {
     const effects = events.filter(e => !(e.kind === 'item' && e.item === itemId(action.item)));
@@ -381,6 +544,16 @@ function netQueue(actions, pending, at, final, fresh) {
   return kept;
 }
 
+export function restoreCampingGear(chat, ctx, to, lang) {
+  const { state } = pendingState(chat, ctx);
+  if (!campingOptions(mapNow(chat), state, to).includes('restore')) return false;
+  const name = lang === 'ko' ? '캠프세트' : 'Camping Gear';
+  return queueAction(chat, ctx, {
+    type: 'camping',
+    ops: [{ op: 'item', item: customItemId(name), custom: { name, emoji: '🏕️' }, delta: 1 }],
+  });
+}
+
 export function limitedBought(chat, { survey } = {}) {
   const game = stateHistory(chat).chat;
   const actions = new Map([...liveActions(game, { survey: game === chat ? survey : undefined })].map(([id, live]) => [id, live.action]));
@@ -411,7 +584,7 @@ const shopNet = action => {
 
 function toldElsewhere(chat) {
   const messages = chat?.message ?? [], { acts } = readTable(chat), out = new Map();
-  if (!Object.values(acts ?? {}).some(acted => acted?.told || Number.isFinite(acted?.time))) return out;
+  if (!Object.values(acts ?? {}).some(acted => acted?.told || acted?.missed || Number.isFinite(acted?.time))) return out;
   const positions = new Map();
   let scanned = 0;
   const firstAt = chatId => {
@@ -441,9 +614,10 @@ function toldElsewhere(chat) {
 }
 
 function unheard(chat, index, acted) {
-  if (!Number.isFinite(acted?.time)) return false;
+  if (!Number.isFinite(acted?.time) && !acted?.missed) return false;
   const reply = (chat?.message ?? []).slice(index + 1).find(isReply);
-  return !!reply && !(reply.time >= acted.time);
+  if (!reply || named(acted.heard, reply)) return false;
+  return named(acted.missed, reply) || (Number.isFinite(acted.time) && !(reply.time >= acted.time));
 }
 
 export function shopBalance(chat, { upto, survey, unsent: given = null } = {}) {
@@ -495,8 +669,7 @@ export function noteSentTimes(chat, owner, saved = chat) {
   draftSentAt.delete(chat);
 }
 
-/** Puts the queued actions (or those of `ids`, told at `time`) in a tag */
-export function attachQueue(chat, ctx, { salt = '', uptoIndex, ids = null, time = null } = {}) {
+export function attachQueue(chat, ctx, { salt = '', uptoIndex, ids = null, time = null, missed = [] } = {}) {
   const queue = readQueue(chat), before = new Map(ids ? [] : [...toldBefore(chat)].filter(([, index]) => index !== uptoIndex));
   const sent = ids ? queue.actions.filter(a => ids.has(a.id)) : queue.actions;
   if (!sent.length) return null;
@@ -511,7 +684,7 @@ export function attachQueue(chat, ctx, { salt = '', uptoIndex, ids = null, time 
     ...(tell.length < sent.length ? { tell: tell.flatMap(a => a.events ?? []) } : {}), // the AI is not told what it was told before, nor what fails
     ...(sent.some(a => before.has(a.id)) ? { told: Object.fromEntries(sent.flatMap(a => (before.has(a.id) ? [[a.id, chat.message[before.get(a.id)].chatId]] : []))) } : {}),
     ...(time !== null ? { time } : {}),
-
+    ...(missed.length ? { missed } : {}),
     v: 2, actions: sent.map(actionRecord),
   } };
   writeTable(chat, table);
@@ -533,20 +706,40 @@ function tellings(chat) {
     const tag = queue.get(id).sent;
     return (draft?.get(tag) ?? sentAt.get(tag)?.time) > (requestAt.get(chat?.id ?? '') ?? 0);
   };
-  return toldRows(chat).flatMap(({ index, ids, bubble }) => {
-    const due = [...ids].filter(([id, time]) => queue.has(id) && answered(chat, index, time, bubble) && !under(id));
-    return [...new Set(due.map(([, time]) => time))].map(time => ({ index, time: answered(chat, index, time) ? time : null, ids: new Set(due.filter(([, at]) => at === time).map(([id]) => id)) }));
+  return toldRows(chat).flatMap(({ index, ids }) => {
+    const due = [...ids].filter(([id, first]) => queue.has(id) && answered(chat, index, first) && !under(id));
+    return [...new Set(due.map(([, first]) => first))].map(first => {
+      const time = replyTo(chat, index).time >= first.time ? first.time : null; // null: its own reply's time is before it
+      return { index, time, ids: new Set(due.filter(([, at]) => at === first).map(([id]) => id)), missed: [...first.before].filter(([, at]) => time === null || at >= time) };
+    });
   });
 }
 
-export const toldDue = chat => tellings(chat).length > 0;
+// The tags the reply now in was asked with, though its time says it was not
+function hearings(chat) {
+  if (!tagsAsked.size) return [];
+  const messages = chat?.message ?? [], latest = messages.findLastIndex(m => m?.role === 'user'), key = latest < 0 ? null : toldKey(chat, messages[latest]), ask = tagsAsked.get(key);
+  const reply = ask && replyTo(chat, latest);
+  if (!reply || typeof reply.chatId !== 'string' || ask.before.has(reply.chatId)) return [];
+  const { acts } = readTable(chat), wanted = new Set(ask.tags);
+  const due = messages.flatMap((m, index) => findTags(m?.data ?? '').filter(t => wanted.has(t.key) && unheard(chat, index, acts?.[t.key])).map(t => ({ tag: t.key, reply })));
+  if (!due.length) tagsAsked.delete(key);
+  return due;
+}
+
+export const toldDue = chat => { seenReplies(chat); return tellings(chat).length > 0 || hearings(chat).length > 0; };
 
 /** Puts what a message's request told on that message, once its reply is in */
 export function bindTold(chat, ctx, { salt = '' } = {}) {
-  for (const { index, time, ids } of tellings(chat)) {
-    const tag = attachQueue(chat, ctx, { salt: `${salt}:${index}:${time}`, uptoIndex: index, ids, time });
+  for (const { index, time, ids, missed } of tellings(chat)) {
+    const tag = attachQueue(chat, ctx, { salt: `${salt}:${index}:${time}`, uptoIndex: index, ids, time, missed });
     if (tag) placeTag(chat, chat.message[index], tag);
   }
+  const heard = hearings(chat);
+  if (!heard.length) return;
+  const table = readTable(chat);
+  for (const { tag, reply } of heard) table.acts = { ...table.acts, [tag]: { ...table.acts[tag], heard: [...table.acts[tag].heard ?? [], [reply.chatId, Number.isFinite(reply.time) ? reply.time : null]] } };
+  writeTable(chat, table);
 }
 
 export function nextOwnMessage(chat, queue = readQueue(chat), table = null) {
@@ -619,8 +812,15 @@ export function eventOf({ op, before, after }, ctx) {
       return { kind: 'heal', who: w, hpFrom: hp(b, before), hpTo: hp(a, after),
         cured: !!(b && a && b.status && b.status !== 'fnt' && !a.status), revived: !!(b && a && b.hp === 0 && a.hp !== 0) };
     }
-    case 'item': return op.zone ? { kind: 'zone', ...op.zone }
-      : { kind: 'item', item: itemId(op.item), delta: op.delta, ...named([itemId(op.item)]) };
+    case 'item': {
+      if (op.zone) return { kind: 'zone', ...op.zone };
+      const item = itemId(op.item);
+      if (op.delta > 0 && isCampingGear(item) && before && after) {
+        const got = (after.bag?.[item] ?? 0) - (before.bag?.[item] ?? 0);
+        return got ? { kind: 'item', item, delta: got, ...named([item]) } : null; // the one there was already
+      }
+      return { kind: 'item', item, delta: op.delta, ...named([item]) };
+    }
     case 'swap': {
       const at = w => { const i = before?.party.findIndex(m => m.uid === w.uid) ?? -1; return i >= 0 ? { party: i + 1 } : { box: true }; };
       const a = refWho(op.a), b = refWho(op.b);
@@ -884,17 +1084,17 @@ const inWindow = (messages, index) => messages.slice(index).filter(m => m?.role 
 const coveredOf = new WeakMap();
 const coveredIn = chat => {
   if (!chat || typeof chat !== 'object') return new Set();
-  if (!coveredOf.has(chat)) coveredOf.set(chat, coveredMarks(chat, index => inWindow(chat.message ?? [], index)));
+  if (!coveredOf.has(chat)) coveredOf.set(chat, coveredMarks(chat, (index, info) => info.keep || inWindow(chat.message ?? [], index)));
   return coveredOf.get(chat);
 };
 
-export function battleSpending(chat, table, text, survey = null) {
-  const oocs = findOocs(text);
-  if (!oocs.length) return [];
+export const battleSpending = (chat, table, text, survey = null) => spendingOf(chat, table, findOocs(text).map(ooc => ooc.info), survey);
+function spendingOf(chat, table, sends, survey = null) {
+  if (!sends.length) return [];
   const attempt = readSave(chat)?.attempt;
   const battles = (survey ?? surveyBattles(chat, table)).battles;
   const covered = coveredIn(chat);
-  return oocs.flatMap(({ info: { mark, battle } }) => {
+  return sends.flatMap(({ mark, battle }) => {
     const current = battles.get(battle);
     if (!mark || !current || current.discarded || covered.has(mark)) return [];
     const sends = attempt?.blockKey === battle ? attempt.sends : current.result?.spent;
@@ -911,7 +1111,7 @@ const guidedIn = chat => {
     let found = null;
     for (let index = messages.length - 1; index >= 0 && !found && inWindow(messages, index); index--) {
       const text = String(messages[index]?.data ?? '');
-      const ooc = findOocs(text).findLast(o => !covered.has(o.info.mark));
+      const ooc = findOocs(text).findLast(o => !covered.has(o.info.mark) && o.info.form !== TRAVEL_FORM); // a trip has no guide of its own
       if (ooc) found = { index, piece: text.slice(ooc.start, ooc.end) };
     }
     guidedOf.set(chat, found);
@@ -921,7 +1121,7 @@ const guidedIn = chat => {
 
 function guided(ooc, guide) {
   try {
-    return guide(ooc.inner, ooc.info);
+    return ooc.info.keep ? withGuide(ooc.inner, ooc.info, ooc.info.guide) : guide(ooc.inner, ooc.info);
   } catch (error) {
     console.warn('[poke-battle] narration guide skipped', error);
     return ooc.inner;
@@ -961,34 +1161,46 @@ function queuedHere(chat, table, ctx, latest, open) {
 export function latestPieces(chat, table, { names = null, lang = 'ko', commands: taking = false, ctx = null } = {}) {
   const messages = chat?.message ?? [];
   const latest = messages.findLastIndex(m => m?.role === 'user');
-  if (latest < 0) return { latest, line: null, log: '', top: '', ids: [], open: false };
+  if (latest < 0) return { latest, line: null, log: '', top: '', ids: [], tags: [], open: false };
   const open = !hasReply(chat, latest);
   const reply = messages.findLastIndex((m, i) => i < latest && isReply(m));
-  const start = messages.findIndex((m, i) => i > reply && m?.role === 'user');
+  const start = sinceReply(messages, latest);
   const commands = taking ? commandsIn(messages[latest], latest, rulesAt(chat)(latest)) : [];
   const line = commands.length ? answeredLine(commands.every(block => block.own)) : null;
   const tags = (from, to) => messages.slice(from, to).flatMap((m, i) => (m?.role === 'user' ? findTags(String(m.data ?? '')).filter(t => table?.acts?.[t.key]).map(t => ({ ...t, index: from + i })) : []));
   const asked = messages.findLastIndex((m, i) => i < reply && m?.role === 'user');
   const earlier = asked < 0 ? [] : tags(messages.findLastIndex((m, i) => i < asked && isReply(m)) + 1, asked + 1).filter(t => unheard(chat, t.index, table.acts[t.key]));
 
-  const own = [...earlier, ...tags(start, latest + 1).filter(t => open || !unheard(chat, t.index, table.acts[t.key]))];
+  const here = tags(start, latest + 1), own = [...earlier, ...here.filter(t => open || !unheard(chat, t.index, table.acts[t.key]))];
   const queued = queuedHere(chat, table, ctx, latest, open);
-  let events = [...own.flatMap(t => table.acts[t.key].tell ?? table.acts[t.key].events ?? []), ...queued.flatMap(a => a.events ?? [])];
-  if (ctx) events = [...passingTold(chat, ctx, latest, start), ...events];
+  const told = [{ events: ctx ? passingTold(chat, ctx, latest, start) : [] }, ...own.map(t => ({ tag: t.key, events: table.acts[t.key].tell ?? table.acts[t.key].events ?? [] })),
+    ...queued.map(a => ({ act: a.id, events: a.events ?? [] }))];
+  let events = told.flatMap(part => part.events), surveyed = null;
+  const survey = () => (surveyed ??= surveyBattles(chat, table));
 
   const zone = zonePromptOf(chat, table);
-  const split = zone.afterSend(zone.withOutcomes(events), { latest, prev: messages.findLastIndex((m, i) => i < start && m?.role === 'user') });
+  const splitOf = list => zone.afterSend(zone.withOutcomes(list), { latest, prev: messages.findLastIndex((m, i) => i < start && m?.role === 'user') }), split = splitOf(events);
   const sent = messages.slice(start, latest + 1).filter(m => m.role === 'user' && m.data?.includes('<pkb-story'));
-  const spent = sent.length ? battleSpending(chat, table, sent.map(m => m.data).join('\n')) : [];
-  events = [...split.now, ...spent];
+  const spent = sent.flatMap(m => findOocs(m.data)).map(ooc => ({ mark: ooc.info.mark, events: spendingOf(chat, table, [ooc.info], survey()) }));
+  events = [...split.now, ...spent.flatMap(part => part.events)];
   const shop = events.filter(e => e?.kind === 'shop');
   const after = shop.length ? shopBalance(chat, { upto: latest, unsent: queued }) : null;
   const money = after === null ? null : after - shop.reduce((sum, e) => sum + (e.got ?? 0) - (e.spent ?? 0), 0);
   const facts = { lang, en: names, firstPerson: readChatRules(chat).values?.firstPerson };
-  return { latest, line, log: pkbLog(events, { ...facts, money }), top: zoneAfterLog(split.after, facts), ids: queued.map(a => a.id), open };
+
+  const partsOf = () => {
+    const parts = [...told.map(({ events: list, ...source }, i) => { const { now, after: { tries } } = splitOf(list); return { ...source, now, after: { tries, late: i ? [] : split.after.late } }; }),
+      ...spent.map(({ events: now, ...source }) => ({ ...source, now, after: {} }))]
+      .map(({ now, after: later, ...source }) => ({ ...source, log: pkbLog(now, facts), top: zoneAfterLog(later, facts) })).filter(part => part.log || part.top);
+    return parts.length > 1 ? parts : parts.map(({ log, top, ...source }) => source);
+  };
+  return { latest, line, log: pkbLog(events, { ...facts, money }), top: zoneAfterLog(split.after, facts), partsOf, ids: queued.map(a => a.id), tags: here.map(t => t.key), open };
 }
 
 const HOLD = String.fromCharCode(0xE001);
+
+export const HOLD_KEPT = String.fromCharCode(0xE002);
+const HELD = new RegExp(`[${HOLD}${HOLD_KEPT}]`);
 
 export const heldIn = messages => Array.isArray(messages) && messages.some(m => typeof m?.content === 'string' && m.content.includes(HOLD));
 
@@ -998,15 +1210,19 @@ export function promptText(text, chat, table, { names = null, lang = 'ko', guide
   if (mode === undefined) mode = latestTagIn(chat, out, table) || isLatestOnly(chat, out) ? 'attach' : null;
   const pieces = mode === 'attach' ? given ?? latestPieces(chat, table, { names, lang, commands: taking, ctx }) : null;
   const line = pieces?.line ?? null;
-  let slot = mode === 'request' ? taking && /<\s*pkb-act\b/i.test(out) : !!line;
+  let slot = mode === 'request' ? COMMAND_RE.test(out) : !!line;
   const covered = coveredIn(chat);
   for (const ooc of findOocs(out).reverse()) {
     if (covered.has(ooc.info.mark)) { out = out.slice(0, ooc.start) + out.slice(ooc.end); continue; }
     const piece = out.slice(ooc.start, ooc.end);
-    const index = messages.findLastIndex(m => String(m?.data ?? '').includes(piece));
-    if (index < 0) continue; // keep it when the message is unknown
-    if (!inWindow(messages, index)) { out = out.slice(0, ooc.start) + out.slice(ooc.end); continue; }
-    const shown = guide && guidedIn(chat)?.index === index && guidedIn(chat).piece === piece ? guided(ooc, guide) : piece;
+    let showGuide = ooc.info.keep;
+    if (!ooc.info.keep) {
+      const index = messages.findLastIndex(m => String(m?.data ?? '').includes(piece));
+      if (index < 0) continue; // keep it when the message is unknown
+      if (!inWindow(messages, index)) { out = out.slice(0, ooc.start) + out.slice(ooc.end); continue; }
+      showGuide = guide && guidedIn(chat)?.index === index && guidedIn(chat).piece === piece;
+    }
+    const shown = ooc.info.form === TRAVEL_FORM ? travelPrompt(ooc.inner, ooc.info) : showGuide ? guided(ooc, guide) : piece;
     out = out.slice(0, ooc.start) + (slot ? oocEnd(shown) : shown) + out.slice(ooc.end);
     slot = false;
   }
@@ -1024,7 +1240,7 @@ export function promptText(text, chat, table, { names = null, lang = 'ko', guide
   return [pieces.top, out, pieces.log].filter(Boolean).join('\n');
 }
 
-const MARKS = new RegExp(`[${END_SLOT}${HOLD}]`, 'g');
+const MARKS = new RegExp(`[${END_SLOT}${HOLD}${HOLD_KEPT}]`, 'g');
 const count = (text, part) => text.split(part).length - 1;
 const joined = (...parts) => parts.filter(p => p.trim()).join('\n');
 
@@ -1032,9 +1248,9 @@ const joined = (...parts) => parts.filter(p => p.trim()).join('\n');
 const hasLog = (text, raw) => count(text, '<pkb-log>') > count(raw, '<pkb-log>');
 export const toldAlready = (message, chat, latest) => hasLog(String(message?.content ?? ''), String(chat?.message?.[latest]?.data ?? ''));
 
-function withPieces(text, { line, log, top }, raw) {
+function withPieces(text, { line = null, log = '', top = '' }, raw) {
   // held: nothing else was left of the text, so the pieces take its place
-  if (text.includes(HOLD)) return text.replace(HOLD, () => [top, line ? `(OOC: ${line})` : '', log].filter(Boolean).join('\n'));
+  if (HELD.test(text)) return text.replace(HELD, () => [top, line ? `(OOC: ${line})` : '', log].filter(Boolean).join('\n'));
 
   const earlier = hasLog(text, raw);
   let out = text;
@@ -1053,7 +1269,7 @@ export function latestTarget(messages, chat, latest = (chat?.message ?? []).find
   return held.length === 1 ? held[0] : -1;
 }
 
-export function placeLatest(messages, { chat = null, latest = -1, line = null, log = '', top = '' } = {}) {
+export function placeLatest(messages, { chat = null, latest = -1, line = null, log = '', top = '', kept = null } = {}) {
   if (!Array.isArray(messages)) return messages;
   const at = chat && latest >= 0 ? latestTarget(messages, chat, latest) : -1;
   const raw = String(chat?.message?.[latest]?.data ?? '');
@@ -1061,12 +1277,13 @@ export function placeLatest(messages, { chat = null, latest = -1, line = null, l
   const out = [];
   messages.forEach((m, i) => {
     if (typeof m?.content !== 'string') { out.push(m); return; }
-    let content = i === at ? withPieces(m.content, { line, log, top }, raw) : m.content;
+    const own = i === at ? null : kept?.get(m.memo);
+    let content = i === at ? withPieces(m.content, { line, log, top }, raw) : own ? withPieces(m.content, own.pieces, own.raw) : m.content;
     content = content.replace(MARKS, '');
     if (content === m.content) { out.push(m); return; }
     changed = true;
 
-    if (m.content.includes(HOLD) && !content.trim() && !m.multimodals?.length) return;
+    if (HELD.test(m.content) && !content.trim() && !m.multimodals?.length) return;
     out.push({ ...m, content });
   });
   return changed ? out : messages;

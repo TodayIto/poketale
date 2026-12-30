@@ -11,7 +11,7 @@ import { WHAT, failed, refused, ruleError, failureNote, failureText, ruleText } 
 import { LOCK_FREE, namesFor, heldUids, arrivalBase, TALE_BATTLE_ROWS } from '../../story/panel.mjs';
 import { spriteIdOf, displayName } from '../../engine/mon.mjs';
 import { personaName, userName } from './persona.js'; // my name (engine p1, original trainer)
-import { renderBattleCard, renderCardTail, renderCollapsed, renderDiscarded, wrapRecent, renderStoryChip, battleTitle, blockBalls, asOpened, SEND_MS } from '../../story/card.mjs';
+import { renderBattleCard, renderCardTail, renderCollapsed, renderDiscarded, wrapRecent, renderStoryChip, renderTravelChip, battleTitle, blockBalls, asOpened, SEND_MS } from '../../story/card.mjs';
 import { MARK, surveyBattles, battlePhase, cardResult, setMark, setFollow, setOpenedAt, hasFollowMarks, findBlockMessage, removeResult, placeResult, resultPlace,
   lostResult, restoreResult, takeBackResult, putBackResult, undoable, storyEndFixes, recordStoryEnds, readLast, writeLast, findOocs, unwrapOocs, readBattleAt,
   rekeyBattles, currentKey, battleMoves } from '../../story/chat.mjs';
@@ -32,14 +32,21 @@ import { resultMark, resultTakenBack, chatMovedOn, markNow } from '../../story/r
 import { showToast } from './toast.js'; // a failure of the forge button shows only for a moment
 import { resultLine, prizeItem, RESULT_LINE_RE } from '../../story/prompts.mjs';
 import { outcomeOf } from '../../story/outcome.mjs';
-import { SAVE_VAR, readSave, saveStatus, freshAttempt, retryAttempt, startSpec, setAuto, leaveAttempt, commitAttempt, addSend, sentPoint, sentAll, holdsAuto, partFor } from '../../story/save.mjs';
-import { battleSpent, sendRange, buildOoc, insertOoc, markOoc, oocAhead, replyTo, sendWait, ownStarts, illusionsOf } from '../../story/send.mjs';
+import { SAVE_VAR, readSave, saveStatus, freshAttempt, retryAttempt, startSpec, setAuto, leaveAttempt, commitAttempt, addSend, sendsInside, sentPoint, sentAll, holdsAuto, partFor } from '../../story/save.mjs';
+import { battleSpent, sendRange, buildOoc, cacheInfo, insertOoc, markOoc, oocAhead, replyTo, sendWait, ownStarts, illusionsOf, dropWaitingTravel, TRAVEL_FORM } from '../../story/send.mjs';
 import { withGuide } from '../../story/guide.mjs';
-import { setLore, loreInLine, isBattleLore, varTexts, writeVars, trainerLore, writeTrainerLore, loreRuleOf, legendsHere } from '../../story/lore.mjs';
+import { MAP_VAR, setLore, loreInLine, isBattleLore, varTexts, writeVars, trainerLore, trainerPrompt, writeTrainerLore, loreRuleOf, legendsHere } from '../../story/lore.mjs';
 import { chatGimmicks, heldGimmicksOf } from '../../story/gimmicks.mjs';
 import { fixPrompt, mayHold, holds, varsIn, sameVars } from '../../story/prompt-fix.mjs'; // the prompt right before it is sent (fixRequest)
 import { applyCompat, compatLang, hasSettlement, bagMoney, dropTaken, battleScene, compatTravelVars, COMPAT_STRENGTH, otherBotChat, useBotJudgement, botJudged, ownMoneyShown } from '../../story/compat.mjs';
 import { sceneIn, latestScene, sceneRegionBefore } from '../../story/scene.mjs';
+import { MAP_HEADER, locationTexts, refreshLocation, mapProgress, refreshProgress } from '../../story/map-progress.mjs';
+import { MAP_HISTORY, mapRequest, recordMap, beforeTrip, mapDue, keepMap } from '../../story/map-history.mjs';
+import { mapsLoaded } from '../../story/map-data.mjs';
+import { tripTag } from '../../story/map-trip.mjs';
+import { setMapLocation, blockage, destinationTag, campingOptions, campingTravelLine, mapNow } from '../../story/map.mjs';
+import { seviiBoatOffers } from '../../story/map-sevii.mjs';
+import { confirmRide } from '../../story/map-rides.mjs';
 import { victoryChoices } from '../../story/settlement.mjs';
 import { rerollSnapshot, restartSpec, snapshotResult } from '../../director/index.js';
 import { waitingTrainer, battleShape } from '../../engine/core.mjs';
@@ -422,8 +429,10 @@ let windowLine = Promise.resolve();
 function syncWindow() {
   const run = windowLine.then(async () => {
     const top = windows.at(-1);
+    for (const w of windows) if (w !== top) w.stage.onTop?.(false);
     if (top) await showFrame(() => risuai.showContainer('fullscreen'), top.stage);
     else { await risuai.hideContainer(); frameHidden(); }
+    top?.stage.onTop?.(true);
   });
   windowLine = run.catch(() => {});
   return run;
@@ -431,7 +440,9 @@ function syncWindow() {
 export async function showWindow(owner, stage = {}) {
   const at = windows.findIndex(w => w.owner === owner);
   if (at >= 0) windows.splice(at, 1);
-  windows.push({ owner, stage });
+
+  if (stage.base) windows.unshift({ owner, stage }); else windows.push({ owner, stage });
+  if (stage.base && windows.length > 1 && at >= 0) return;
   await syncWindow();
 }
 export async function hideWindow(owner) {
@@ -640,13 +651,16 @@ async function onDisplay(text) {
   checkEnded(pass);
 
   const lang = currentLang(pass.chat);
-  const chip = stories.length ? renderStoryChip(stories.map(s => ({ ...s.info, vs: chipOpponent(pass, s.info, lang) })), lang) : '';
+
+  const told = stories.filter(s => s.info.form !== TRAVEL_FORM);
+  const chip = told.length ? renderStoryChip(told.map(s => ({ ...s.info, vs: chipOpponent(pass, s.info, lang) })), lang) : '';
+  const chipOf = s => (s.info.form === TRAVEL_FORM ? renderTravelChip(s.inner, lang) : s === told[0] ? chip : '');
 
   const cuts = blockCutsFromBlocks(shown, found, reading), cutAt = new Map(cuts.filter(c => c.block).map(c => [c.block.start, c]));
   const cut = piece => ({ ...piece, start: cutAt.get(piece.start)?.start ?? piece.start, end: cutAt.get(piece.start)?.end ?? piece.end });
   const pieces = [...blocks.map(b => cut({ ...b, what: 'block' })), ...tags.map(t => ({ ...t, what: 'tag' })), ...marks.map(m => ({ ...m, what: 'mark' })),
 
-    ...stories.map((s, i) => ({ ...s, what: 'story', html: i ? '' : chip, end: s.end + /^\s*/.exec(shown.slice(s.end))[0].length })),
+    ...stories.map(s => ({ ...s, what: 'story', html: chipOf(s), end: s.end + /^\s*/.exec(shown.slice(s.end))[0].length })),
     ...shopsFromBlocks(found, id).map(s => cut({ ...s, what: 'shop' })),
 
     ...zonesFromBlocks(found, id).flatMap((z, n, all) => {
@@ -2309,15 +2323,16 @@ const raidGuideFor = (chat, den) => {
 };
 const varsOf = (state, where) => {
   const battle = battleForVars(where), den = denFor(state, where);
-  return varTexts(state, { sim: costumeSim(sim, varsNowCtx(where.chat).costumePikachu014), battle, ...naming(currentLang(where.chat)), effectItems: bagTools(battle, where.chat), badges: badgesFor(where.chat),
-    keyItems: keyItemsFor(where.chat, state), den, raids: raidGuideFor(where.chat, den), abilities: abilitiesNow(where.chat), money: bagMoneyFor(state, where.chat) });
+  const now = mapsLoaded && botJudged(where.chat) !== null ? mapNow(where.chat) : {};
+  return { ...locationTexts(now), mapProgress: mapProgress(where.chat, state, now), ...varTexts(state, { sim: costumeSim(sim, varsNowCtx(where.chat).costumePikachu014), battle, ...naming(currentLang(where.chat)), effectItems: bagTools(battle, where.chat), badges: badgesFor(where.chat),
+    keyItems: keyItemsFor(where.chat, state), den, raids: raidGuideFor(where.chat, den), abilities: abilitiesNow(where.chat), money: bagMoneyFor(state, where.chat) }) };
 };
 
 const rematchEntries = (state, where) => (gameBattlesOff(where.chat) ? [] : trainerLore(state, naming(currentLang(where.chat))));
 
 const writeStoryVars = (into, state, where) => [writeVars(into, varsOf(state, where)), writeTrainerLore(into, rematchEntries(state, where))].some(Boolean);
 
-const varsKey = where => JSON.stringify([where.id, where.text ?? textKey(where.chat), stateVars().map(name => where.chat?.scriptstate?.[name] ?? null),
+const varsKey = where => JSON.stringify([mapsLoaded, botJudged(where.chat), where.chat?.scriptstate?.[MAP_HISTORY], where.chat?.scriptstate?.$pkb_SinnohEdition, where.chat?.scriptstate?.$yp_StartRegion, where.id, where.text ?? textKey(where.chat), stateVars().map(name => where.chat?.scriptstate?.[name] ?? null),
   hashKey(where.chat?.scriptstate?.[PROGRESS_VAR] ?? ''),
   battleForVars(where), currentLang(where.chat), chatValuesOf(where.chat).effectItems, gameBattlesOff(where.chat), otherBotChat(where.chat), badgesFor(where.chat),
   keyItemsFor(where.chat), raidGuideFor(where.chat, null), abilitiesNow(where.chat)]);
@@ -2346,7 +2361,7 @@ function rememberVars(id, chat) {
 
 async function freshVars(pass) {
   const state = await pass.state();
-  return { ...varsOf(state, pass), lore: rematchEntries(state, pass).map(({ key, content }) => ({ key, content })) };
+  return { ...varsOf(state, pass), lore: rematchEntries(state, pass).map(trainerPrompt) };
 }
 
 let freshMemo = null;
@@ -2372,13 +2387,22 @@ async function parsedCbs(text) {
 const sendCtx = lang => storyCtx().catch(error => { showToast(doc, failureNote(WHAT.latest, error, lang)).catch(() => {}); return null; });
 
 async function withLatest(messages, pass) {
-  const at = isOn(pass) ? acts.latestTarget(messages, pass.chat) : -1;
-  if (at < 0) return messages;
+  if (!isOn(pass)) return messages;
+  const at = acts.latestTarget(messages, pass.chat), kept = acts.keptLogs(pass.chat);
+  if (at < 0) return acts.placeLatest(messages, { kept });
   const ctx = await sendCtx(currentLang(pass.chat));
   const pieces = acts.latestPieces(pass.chat, pass.table, { names: dexName, lang: currentLang(pass.chat), commands: commandsOn(settings), ctx });
-  const { latest, line, log, top } = pieces;
-  if (!acts.toldAlready(messages[at], pass.chat, latest)) acts.noteTold(pass.chat, pieces); // a retry keeps the log of the first try
-  return acts.placeLatest(messages, { chat: pass.chat, latest, line: await parsedCbs(line), log: await parsedCbs(log), top: await parsedCbs(top) });
+  const { latest, open } = pieces, own = open ? null : kept.get(pass.chat.message[latest].chatId)?.pieces; // going on with a reply: what it was asked with
+  const sent = own ? { latest, ...own } : { latest, line: await parsedCbs(pieces.line), log: await parsedCbs(pieces.log), top: await parsedCbs(pieces.top) };
+  if (!acts.toldAlready(messages[at], pass.chat, latest)) { // a retry keeps the log of the first try
+    acts.noteTold(pass.chat, pieces);
+    if (open) {
+      const keep = settings.promptCache === 'keep', from = [];
+      if (keep) for (const { log, top, ...source } of pieces.partsOf()) from.push({ ...source, ...(log ? { log: await parsedCbs(log) } : {}), ...(top ? { top: await parsedCbs(top) } : {}) });
+      acts.noteLog(pass.chat, { ...sent, from }, keep);
+    }
+  }
+  return acts.placeLatest(messages, { chat: pass.chat, ...sent, kept });
 }
 
 async function fixRequest(messages) {
@@ -2388,7 +2412,31 @@ async function fixRequest(messages) {
   let out = messages;
   try { out = await fixVars(out, pass); } catch (error) { console.warn('[poke-battle] 보내는 글의 파티·가방을 바로잡지 못함', error); }
   try { out = await withLatest(out, pass); } catch (error) { console.warn('[poke-battle] 마지막 글에 붙일 것을 붙이지 못함', error); }
+  if (isOn(pass) && mayHold(out)) {
+    const value = !mapsLoaded || pass.unreadable ? '' : freshMemo?.key === varsKey(pass)
+      ? freshMemo.fresh.mapProgress : pass.chat.scriptstate?.[MAP_VAR] ?? '';
+    const progress = await parsedCbs(value);
+    const locations = locationTexts(mapsLoaded && !pass.unreadable && otherBotChat(pass.chat) ? mapNow(pass.chat) : {});
+    locations.location = await parsedCbs(locations.location);
+    out = out.map(m => {
+      if (typeof m.content !== 'string' || !mayHold([m])) return m;
+      const content = refreshLocation(refreshProgress(m.content, progress), locations);
+      return content === m.content ? m : { ...m, content };
+    });
+    noteMapRequest(pass, out.find(m => mayHold([m]) && m.content.includes(MAP_HEADER))?.content);
+  }
   return acts.placeLatest(out); // whatever happened above, no marker goes out
+}
+
+function noteMapRequest(pass, content) {
+  if (!mapsLoaded || !isOn(pass) || !content?.includes(MAP_HEADER)) return;
+  const now = mapNow(pass.chat), regions = [];
+  if (!now.here || now.positionKey !== now.key) return;
+  if (/→ (roadblock|hoenn|sinnoh):/.test(content)) regions.push(now.here.region);
+  if (content.includes('→ sevii:')) regions.push('sevii');
+  const record = mapRequest(pass.chat, now, regions);
+  if (record) void writeChat(pass.target, record, { vars: true, defer: true })
+    .catch(error => console.warn('[poke-battle] 지도 안내 시작 기록', error));
 }
 
 const PROMPT_UP_MS = 400;
@@ -2557,7 +2605,7 @@ async function pendingFixes(pass) {
   const battle = newChatStart(pass.chat, settings) || chatRulesDue(pass.chat, settings) || optionsBehind(pass.chat, settings);
   return { lore, vars: differ || fills, progress: progressReadying(pass.id, pass.chat), follow: followMoves(pass), behind: settingsBehind(pass.chat, chatSettings(pass.chat, settings)), battle, world: worldBehind(pass.chat),
     settle: acts.settleQueue({ message: pass.chat.message, scriptstate: { ...pass.chat.scriptstate } }),
-    told: acts.toldDue(pass.chat), placed: acts.tagsBack(pass.chat),
+    logs: acts.logsDue(pass.chat), map: mapDue(pass.chat), told: acts.toldDue(pass.chat), placed: acts.tagsBack(pass.chat),
     lost: lostResult(pass.chat, pass.last, pass.table) >= 0, ends: ends.drop.length + ends.add.length > 0,
 
     rekey: rekeyDue(pass) };
@@ -2621,6 +2669,8 @@ function writeFixes(pass, fixes, { messages = true, attach = null, defer = false
         }
         setFollow(chat, battleIn({ id: pass.id, chat }).key);
       }
+      if (fixes.map) keepMap(chat);
+      if (fixes.logs) acts.keepLogs(chat); // after the tags are on their messages (bindTold)
     }, { vars: !!(fixes.vars || fixes.lore || (messages && (fixes.lost || fixes.ends || fixes.rekey || fixes.told))) });
     if (wrote === HELD) await clearDerived(found, { messages });
     attached?.landed?.();
@@ -2654,15 +2704,16 @@ function sendPiece(chat, target, what) {
   if (!range) {
     if (!notes.length) return null;
     const logEnd = point.logEnd ?? 0;
-    return { text: failedOoc(notes), info: { battle: key, turns: null, result: '' },
+    return { text: failedOoc(notes), info: { battle: key, turns: null, result: '', ...cacheInfo(settings.promptCache, settings.oocTrial) },
       send: { upto: Math.max(point.upto, 0), logFrom: logEnd, logEnd, screenEnd: point.screenEnd, ended: false, snapshot: at.snapshot ?? null, stage: source.stage } };
   }
   const built = buildOoc(settings.sendFormat, { ...source, key }, range,
     { ...naming(battleLang(target, chat)),
-      guide: settings.oocTrial, firstPerson: chatValuesOf(chat).firstPerson });
+      guide: settings.oocTrial, promptCache: settings.promptCache, firstPerson: chatValuesOf(chat).firstPerson });
   const text = notes.length ? built.text.replace(/\)$/, `\n${notes.join('\n')})`) : built.text;
   const upto = at.ended ? at.endTurn ?? 0 : built.info.turns?.[1] ?? Math.max(point.upto, 0);
-  return { text, info: built.info, send: { upto, spent: battleSpent(settings.sendFormat, range.read), logFrom: range.from, logEnd: range.to, screenEnd: at.screenEnd, ended: at.ended, snapshot: at.snapshot ?? null, stage: source.stage } };
+  const send = { upto, spent: battleSpent(settings.sendFormat, range.read), logFrom: range.from, logEnd: range.to, screenEnd: at.screenEnd, ended: at.ended, snapshot: at.snapshot ?? null, stage: source.stage };
+  return { text, info: { ...built.info, over: sendsInside(chat, key, send) }, send };
 }
 
 function recordSend(chat, key, send) {
@@ -3024,6 +3075,59 @@ export async function fishPeek(rod, target = null) {
   if (battleIn(pass).key) throw failed('inBattle');
   const cast = castIn(pass.chat, await storyCtx(), rod, strengthBots.has(pass.target?.chaId));
   return { rod, id: cast.id, n: cast.n, hook: cast.hook, place: cast.place };
+}
+
+export async function sendTravel(line, target, service = null, trip = null) {
+  const text = String(line ?? '').trim();
+  if (!text && !service) return;
+  const ctx = await storyCtx();
+  let mark = null;
+  const wrote = await writeChat(target, (chat, found) => {
+    if (battleIn({ id: idOf(found.target), chat }).key) throw failed('inBattle');
+    let request = text;
+    const lang = currentLang(chat), now = mapNow(chat);
+    const compat = compatBots.has(found.target.chaId);
+    if (!now.maps || (!compat && !now.other)) throw failed('writeBlocked');
+    if (['start', 'position', 'off'].includes(service?.action)) return !compat && setMapLocation(chat, now, service);
+    if (now.setup || (now.other && now.key !== now.positionKey)) return false;
+    if (service) {
+      if (service.action === 'restore') return !!acts.restoreCampingGear(chat, ctx, service.to, lang);
+      const { state } = acts.pendingState(chat, ctx);
+      if (service.action === 'pass') {
+        if (now.here?.id !== service.from) return false;
+        const { open } = blockage({ now, state, lang, to: service.to, service: service.service });
+        if (!open.length) return false;
+        recordMap(chat, { open });
+        return true;
+      }
+      if (service.ride) {
+        const offer = confirmRide(now, state, lang, service.ride);
+        if (!offer) return false;
+        request = offer.line;
+        trip = { ...tripTag(offer.at, offer.to[1]), arrival: offer.to[0] };
+      } else if (service.seviiService) {
+        const offer = seviiBoatOffers(now, state, lang).find(trip => trip.service === service.seviiService
+          && (!service.seviiTo || (trip.to[0] === service.seviiTo[0] && trip.to[1] === service.seviiTo[1])));
+        if (!offer) return false;
+        request = offer.line;
+        trip = { ...tripTag(offer.at, offer.to[1]), arrival: offer.to[0] };
+      } else {
+        if (service.action !== 'collect' || !campingOptions(now, state, service.to).includes('collect')) return false;
+        request = campingTravelLine(lang);
+        trip = { ...tripTag(now.here.id, service.to), event: 'camping' };
+      }
+    }
+    const salt = `${Date.now()}:${Math.random()}`;
+    acts.adoptQueue(chat, ctx, { salt });
+    const tag = acts.attachQueue(chat, ctx, { salt });
+    beforeTrip(chat);
+    dropWaitingTravel(chat);                               // a newer choice replaces a trip still waiting to be sent
+    mark = insertOoc(chat, { text: `(${request})`, info: { form: TRAVEL_FORM, ...destinationTag(now, lang, trip, compat), ...cacheInfo(settings.promptCache, false) }, tail: tag ? acts.tagText(tag) : '' }).mark;
+    return true;
+  }, { vars: true, missing: true });
+  if (wrote === HELD) throw failed('writeBlocked');
+  if (wrote === true && mark && settings.autoSend) await sendChatOn(target, mark, currentLang(null));
+  return wrote;
 }
 
 export async function fishCast(rod, target = null, { expect = null } = {}) {
@@ -3390,11 +3494,13 @@ async function onPrompt(text) {
     if (out.trim()) return out;
     const fresh = await latestFresh({ anyway: true });
     const pieces = fresh ? acts.latestPieces(fresh.chat, fresh.table, { ...naming(fresh), ctx: await sendCtx(currentLang(fresh.chat)) }) : null;
-    return pieces?.line || pieces?.log || pieces?.top ? prompt(fresh, 'request', { hold: true }) : plain ? undefined : out;
+    if (pieces?.line || pieces?.log || pieces?.top) return prompt(fresh, 'request', { hold: true });
+    return acts.keptAlone(pass.chat, text) ? acts.HOLD_KEPT : plain ? undefined : out;
   }
   const fresh = await latestFresh();
   if (fresh) {
     const pieces = acts.latestPieces(fresh.chat, fresh.table, { ...naming(fresh), ctx: await sendCtx(currentLang(fresh.chat)) });
+    noteMapRequest(fresh, fresh.chat.scriptstate?.[MAP_VAR]);
     acts.noteTold(fresh.chat, pieces);
     if (!plain || acts.readQueue(fresh.chat).actions.length) return prompt(fresh, 'attach', { pieces });
     const { log, top } = pieces;
@@ -3476,6 +3582,9 @@ export async function setTale(key, value, target) {
 
 let settingsApp;
 let settingsSaves = Promise.resolve();
+
+export const mapZoomNow = () => { deviceLoaded(); const zi = device().get('mapZoom'); return Number.isInteger(zi) ? zi : null; };
+export async function setMapZoom(zi) { await deviceLoaded(); if (device().get('mapZoom') !== zi) await device().set('mapZoom', zi); }
 
 export function saveSettingsInOrder(next) {
   const save = () => saveSettings(risuai.pluginStorage, sharedPart(next, sharedSwitches, device()));

@@ -15,6 +15,9 @@ import { readTime, clockHourOf, readRegion, readWeather, readPlaceWord } from '.
 import { badgesNamed } from './badges.mjs';
 import { norm } from './norm.mjs';
 import { readHair, readOutfit } from './trainer-colors.mjs';
+import { MAP_ROADBLOCKS } from './map-roadblocks.mjs';
+import { SEVII_STAGES } from './map-conditions.mjs';
+import { SINNOH_PROGRESS } from './map-sinnoh.mjs';
 import { readStyles } from './trainer-pool.mjs';
 import { readFormWords, readsNamesSince } from './form-words.mjs';
 import { ITEM_NAMES_SINCE, Z_RING_NAMES, DYNAMAX_BAND_NAMES } from './items.mjs';
@@ -753,6 +756,10 @@ const readsAddBall = reading => reading?.addBall011 !== false;
 const BALL_KEYS = words({ ball: ['ball', '볼'] });
 
 const CHANGE_KEYS = words({
+  roadblock: ['roadblock'],
+  sevii: ['sevii'],
+  hoenn: ['hoenn'],
+  sinnoh: ['sinnoh'],
   add: ['add', 'get', 'catch', '추가', '얻음', '받음', '잡음'], level: ['level', 'levelup', 'lv', '레벨', '레벨업'], heal: ['heal', 'restore', '회복', '치료'],
   item: ['item', 'bag', 'items', '도구', '가방', '아이템'], release: ['release', 'farewell', '놓아주기', '떠나보내기', '방생'],
   deposit: ['deposit', 'tobox', '맡기기', '보관'], withdraw: ['withdraw', 'toparty', '꺼내기'], nickname: ['nickname', 'rename', '별명', '이름'],
@@ -1276,10 +1283,23 @@ const HEAL_MODS = words({ status: ['status', 'statusonly', 'cure', '상태', '�
 const ALL = words({ all: ['all', 'party', 'everyone', '전체', '모두', '전부', '파티'] });
 const NONE = words({ none: ['none', 'nothing', 'remove', '없음', '빼기', '없애기', '해제'] });
 
+export function changeLocation(body) {
+  for (const { key, value } of lines(body, []).reverse()) {
+    if (key !== 'location') continue;
+    const parts = value.split(/[|｜]/).map(s => s.trim());
+    if (!parts.slice(0, 2).every(Boolean)) continue;
+    const [region, location] = parts;
+    if (!location) return { location: region, site: null, place: readPlaceWord(region) ?? null }; // the place alone: in the region it was
+    return { region: readRegion(region), mapRegion: region, location, site: null, place: readPlaceWord(location) ?? null };
+  }
+  return null;
+}
+
 export function parseChange(body, reading) {
   const errors = [], warnings = [];
   const ops = [];
   for (const { key, value, line } of lines(body, errors)) {
+    if (key === 'location') continue; // A scene field only, never a state operation.
     const read = CHANGE_KEYS.get(key), op = read === 'badge' && !readsBadgeField(reading) ? undefined : read;
     if (!op) { errors.push(note('unknownKey', { line })); continue; }
     if (!value) { errors.push(note('noValue', { text: line })); continue; }
@@ -1296,6 +1316,30 @@ export function parseChange(body, reading) {
 function parseOp(op, value, errors, warnings, reading) {
   const warn = text => warnings.push(text);
   switch (op) {
+    case 'roadblock': {
+      const id = value.trim().toLowerCase();
+      if (Object.hasOwn(MAP_ROADBLOCKS, id)) return { op, id };
+      errors.push(note('badRoadblock', { value }));
+      return null;
+    }
+    case 'sevii': {
+      const stage = value.trim().toLowerCase();
+      if (SEVII_STAGES.includes(stage)) return { op, stage };
+      errors.push(note('badSeviiStage', { value }));
+      return null;
+    }
+    case 'hoenn': {
+      const event = value.trim().toLowerCase();
+      if (event === 'peeko-rescued' || event === 'route112-magma-gone') return { op, event };
+      errors.push(note('badHoennEvent', { value }));
+      return null;
+    }
+    case 'sinnoh': {
+      const event = `sinnoh_${value.trim().toLowerCase().replaceAll('-', '_')}`;
+      if (SINNOH_PROGRESS.has(event) && !['sinnoh_journey_before', 'sinnoh_newmoon_boat_open'].includes(event)) return { op, event };
+      errors.push(note('unknownKey', { line: `sinnoh: ${value}` }));
+      return null;
+    }
     case 'add': {
       const r = parseSet(value, errors, true, warnings, reading, readsItemTags(reading));
       return r && { op, set: r.set, to: r.to, ...(r.ot ? { ot: r.ot } : {}), ...(r.custom ? { custom: r.custom } : {}), ...(r.ball ? { ball: r.ball } : {}) };

@@ -1,4 +1,4 @@
-import { CHANGE_ENTRY, VARS, trainerEntries } from './lore.mjs';
+import { CHANGE_ENTRY, VARS, trainerEntries, trainerPrompt } from './lore.mjs';
 
 const PLACES = Object.fromEntries(Object.keys(VARS).map(k => [k, `{{getvar::${VARS[k].slice(1)}}}`]));
 
@@ -21,7 +21,7 @@ export function sectionOf(vars) {
 }
 
 export const varsIn = chat => ({ ...Object.fromEntries(Object.entries(VARS).map(([k, name]) => [k, chat?.scriptstate?.[name]])),
-  lore: trainerEntries(chat).map(({ key, content }) => ({ key, content })) });
+  lore: trainerEntries(chat).map(trainerPrompt) });
 /** Whether two of varsIn are the same */
 export const sameVars = (a, b) => !!a && !!b && Object.keys(VARS).every(k => a[k] === b[k])
   && a.lore.length === b.lore.length && a.lore.every((e, i) => e.key === b.lore[i].key && e.content === b.lore[i].content);
