@@ -178,7 +178,7 @@ category('evMochi', 'special', 'healthmochi musclemochi resistmochi geniusmochi 
 category('mints', 'special', named(/mint$/), { tickets: 3, cap: 24, price: later(20000, 'SV 20,000') });
 
 category('bottlecap', 'special', 'bottlecap goldbottlecap', { tickets: { bottlecap: 4, goldbottlecap: 2 }, price: later(20000, 'SV 20,000'),
-	prices: { goldbottlecap: same('choiceband', 'capped at the Choice level (user)') } });
+	prices: { goldbottlecap: same('choiceband', 'capped at the Choice level') } });
 category('terashard', 'special', named(/terashard$/), { gimmick: 'tera', tickets: 3, cap: 24, price: value(500, 'value step (item data 500)') });
 category('rareBalls', 'special', 'fastball friendball heavyball levelball loveball lureball moonball dreamball beastball safariball sportball parkball',
 	{ tickets: 4, cap: 24, price: same('netball', 'same family: special balls') });

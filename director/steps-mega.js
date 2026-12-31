@@ -144,7 +144,7 @@ export function createMegaTera({ view, warn, ledger, names, dex, lang = DEFAULT_
   async function present(event) {
     const { kind, args: a } = event;
     switch (kind) {
-    // a wild Tera Pokemon's Tera breaks (engine/wild-tera.mjs - public PR #85)
+    // a wild Tera Pokemon's Tera breaks (engine/wild-tera.mjs)
     case '-story-shield': {
       const [event, phase, type, hp, max, charge, used, orb] = a;
       shield = { kind: 'tera', phase: Number(phase), shield: Number(hp), shieldMax: Number(max),

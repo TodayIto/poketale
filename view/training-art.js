@@ -68,7 +68,7 @@ export const HANG = Object.freeze({
 
 const PIECES = [['.OO.', 'OLBO', 'OBBO', 'OBO.', '.O..'], ['.OOO.', 'OLBBO', 'OBBBO', '.OBBO', 'OBBO.', '.OO..'], ['OO.', 'OBO', 'OBO', '.OO']];
 
-/** The bag as SVG (the preview kit): id (null - blank), state, flash */
+/** The bag as SVG: id (null - blank), state, flash */
 export const bagSvg = (id, state = 'normal', flash = false) => pixelSvg(bagRows(bagSize(id), state, flash), { ...bagColors(css(colorOf(id))), F: '#ffffff' });
 export const hangSvg = name => pixelSvg(name === 'link0' ? HANG.link[0] : name === 'link1' ? HANG.link[1] : name.startsWith('strap') ? strapRows(name.slice(6) || 'm') : HANG[name], CHAIN);
 export const pieceSvg = (id, i) => pixelSvg(PIECES[i], bagColors(css(colorOf(id))));

@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 const root = new URL('../', import.meta.url);
 const OUT = 'view/anims/cutin-table.json';
 const SRC = 'vendor/pokerogue/assets/images/battle_anims/PRAS- Catastropika.png';
-const CELL = { left: 0, top: 192, width: 288, height: 96 }; // cells 10, 11, 12 (tools/cutin-preview.py CELL)
-const ERODE = Math.ceil(1.5 + 1.0 + 0.5); // cutin-preview.py bolt_inner: BLACK + WHITE + 0.5, rounded up
+const CELL = { left: 0, top: 192, width: 288, height: 96 }; // cells 10, 11, 12
+const ERODE = Math.ceil(1.5 + 1.0 + 0.5); // BLACK + WHITE + 0.5, rounded up
 const FACING = { L: 0, R: 1, F: 2 };
 
 export function mergePoints(files) {

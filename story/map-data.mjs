@@ -14,7 +14,9 @@ export let WORLD_MAPS = {};
 export let CROSSINGS = new Set();
 
 let pictureOf = () => null;
-export const pictureUrl = key => (key ? pictureOf(key) ?? null : null);
+export const hasPicture = key => !!key && !!pictureOf(key);
+/** Its address, made when it is first asked for (null: the set has none) */
+export const pictureUrl = async key => (key && await pictureOf(key)?.()) ?? null;
 
 export let mapsLoaded = 0;
 const builders = new Set();

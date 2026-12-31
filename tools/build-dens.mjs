@@ -87,11 +87,11 @@ async function keepDailySource() {
   writeRaidSource(ODDS_SRC, 'daily.csv', `region,total,daily\ngalar,${total},8\narmor,${limits.R1},8\ncrown,${limits.R2},8\n`, {
     bulbapedia: { title: 'Pokémon Den', url: DEN_ARTICLE, revision: 4676568, section: 'Mechanics / Active and inactive dens, 굴 목록' },
     pkhex: { repository: 'https://github.com/kwsch/PKHeX', commit: PKHEX, license: 'GPL-3.0' },
-    research: '사용자 조사 — Bulbapedia Pokémon Den 굴 목록과 PKHeX RaidSpawnList8의 본편·Armor·Crown 세 블록에 같은 규칙 적용. 갑옷섬 90곳과 왕관설원 86곳에서도 각각 하루 8곳을 독립 추첨한다. PKHeX에서는 블록 구분과 크기를 확인했다.',
+    research: 'Bulbapedia Pokémon Den 굴 목록과 PKHeX RaidSpawnList8의 본편·Armor·Crown 세 블록에 같은 규칙 적용. 갑옷섬 90곳과 왕관설원 86곳에서도 각각 하루 8곳을 독립 추첨한다. PKHeX에서는 블록 구분과 크기를 확인했다.',
     exclusions: '감시탑 유적지의 Watchtower Lair(특수 굴)와 거인의 침소 레지기가스 굴 제외. PokeAPI 일반·레어 별 등급 표에 남는 일반 굴은 각각 2곳과 21곳.',
     derived: { 'daily.csv': { from: [url, RAID_LIST, RAID_BLOCKS],
       sha256_of_source: { 'Pokémon Den': sha256(bytes), 'RaidSpawnList8.cs': sha256(list), 'SaveBlockAccessor8SWSH.cs': sha256(blocks) },
-      rule: '와일드에리어 일반 굴 99곳과 가득 찬 자연 활성 굴 8곳. DLC는 R1·R2별 일반 굴 수와 사용자 조사 일일 수를 사용하고 각 합계를 PokeAPI와 대조한다.' } },
+      rule: '와일드에리어 일반 굴 99곳과 가득 찬 자연 활성 굴 8곳. DLC는 R1·R2별 일반 굴 수와 조사한 일일 수를 사용하고 각 합계를 PokeAPI와 대조한다.' } },
     normalization: 'CSV UTF-8, LF. SHA-256 of upstream uses raw bytes.',
   });
 }

@@ -121,7 +121,7 @@ function orderSegment(segment) {
   const back = () => { if (dollBack) { out.push({ cue: 'doll-back', move: head }); dollBack = false; } };
   segment.forEach((e, i) => {
     if (inHit.has(i) || ohko.includes(e)) return;
-    if (e.kind === 'faint') back(); // R4: the doll returns before the faint
+    if (e.kind === 'faint') back(); // the doll returns before the faint
     const hit = hits.find(h => h.damage === i);
     if (!hit) {
       out.push(e);

@@ -130,7 +130,7 @@ function strip(w, h, placed, { wrap = true, foot = true } = {}) {
   return g;
 }
 
-// the clumps (spec 3-2, 4-1, 4-2)
+// the clumps
 const K = {
   K1: [34, [[5, 6, 18, -3], [9, 7, 28, 4], [14, 7, 31, 9], [19, 6, 22, 8]]],
   K2: [30, [[5, 6, 16, -2], [10, 7, 26, 6], [15, 6, 20, 7]]],
@@ -469,7 +469,7 @@ function layer(part, name, inkName, { style = '', cls = '' } = {}) {
   return `<i class="${P}znl ${P}zn-${part} ${P}znt-${name} ${P}znk-${inkName}${cls}"${style ? ` style="${style}"` : ''}>${fill}${lettersOf(name).map(c => `<i class="${P}zl${c}"></i>`).join('')}</i>`;
 }
 
-/** The rustle's bits (spec 8-4): [left %, direction, high path, delay ms] */
+/** The rustle's bits: [left %, direction, high path, delay ms] */
 export const ZONE_BITS = Object.freeze([[6, -1, 1, 0], [15, 1, 0, 40], [24, -1, 0, 20], [33, 1, 1, 60], [42, -1, 1, 0], [56, 1, 0, 80], [65, -1, 1, 40], [74, 1, 0, 20],
   [84, -1, 1, 60], [93, 1, 0, 0]]);
 
@@ -498,7 +498,7 @@ export function fieldArt(scene, { moment = null, time = 'day' } = {}) {
 
 export const coverArt = (scene, style) => { const s = ZONE_SCENES[scene] ?? ZONE_SCENES.grass; return layer('cover', ...s.cover, { style }); };
 
-// -- the dropped item's spot (spec 10-2) --
+// -- the dropped item's spot --
 
 export function dropSpotCss({ side, u, v }) {
   if (side === 'U') {
@@ -591,7 +591,7 @@ function artCss() {
   for (const [part, { css: rule, fill, repeat, full }] of Object.entries(PARTS))
     css.push(`.${P}zn-${part}{${rule}${repeat ? `--mr:${repeat};` : ''}${full ? '--ch:100%;' : ''}${fill === 'M' ? '--zF:var(--zM);' : ''}}`);
   css.push(`.${P}zs-forest{background:#a9d6b6;}`,
-    // a wide card (PC): the mountain's boulders one size bigger (17-4)
+    // a wide card (PC): the mountain's boulders one size bigger
     `@container (min-width:420px){ .${P}zn-rockl{${tileVars('rock_huge')}width:184px;height:128px;} .${P}zn-rockr{${tileVars('rock_big')}width:136px;height:96px;} }`,
     `.${P}zs-sea .${P}zn-bit{bottom:calc(54% + 4px);bottom:calc(round(nearest,54%,2px) + 4px);}`, `.${P}zs-cave{background:#1c2a36;}`,
     // the swamp's overcast: a pale grey-blue band low in the sky

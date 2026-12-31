@@ -509,14 +509,18 @@ const readLook = (value, styleFields) => {
 
 export const seededIndex = (seed, n) => parseInt(hashKey(seed), 36) % n;
 
-export function hashKey(str) {
-  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-  const s = String(str);
+export function hashKey(str) { return hashEnd(hashOver(String(str))); }
+
+/** hashKey in parts: hashKey(a + b) is hashEnd(hashOver(b, hashOver(a))) */
+export function hashOver(s, [h1, h2] = [0xdeadbeef, 0x41c6ce57]) {
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);
     h1 = Math.imul(h1 ^ c, 2654435761);
     h2 = Math.imul(h2 ^ c, 1597334677);
   }
+  return [h1, h2];
+}
+export function hashEnd([h1, h2]) {
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   const n = 4294967296 * (2097151 & h2) + (h1 >>> 0);
@@ -541,6 +545,7 @@ export const readsBlockEdges = reading => reading?.blockEdges !== false;
 
 export function findBlocks(text, reading) {
   const s = String(text ?? '');
+  if (!/pkb-/i.test(s)) return [];
   if (!readsBlockEdges(reading)) return [...s.matchAll(readsZoneBlock(reading) ? BLOCK_RE : OLD_BLOCK_RE)].map(m => blockOf(m[1], m[2], m.index, m.index + m[0].length));
   return [...mentionsOut(s).matchAll(narrowFor(reading))].map(m => {
     const from = m.index + m[0].indexOf('>') + 1;
@@ -676,11 +681,13 @@ const zonesInText = (text, id, reading) => zonesFromBlocks(findBlocks(text, read
 export const zonesIn = (message, index, reading) => zonesInText(message?.data ?? '', messageId(message, index), reading);
 
 export function findTags(text) {
-  return [...String(text ?? '').matchAll(TAG_RE)].map(m => ({ key: m[1], start: m.index, end: m.index + m[0].length }));
+  const s = String(text ?? '');
+  return !s.includes('<pkb#') ? [] : [...s.matchAll(TAG_RE)].map(m => ({ key: m[1], start: m.index, end: m.index + m[0].length }));
 }
 
 export function findMarks(text) {
-  return [...String(text ?? '').matchAll(MARK_RE)].map(m => ({ kind: m[1], key: m[2], start: m.index, end: m.index + m[0].length }));
+  const s = String(text ?? '');
+  return !s.includes('<pkb!') ? [] : [...s.matchAll(MARK_RE)].map(m => ({ kind: m[1], key: m[2], start: m.index, end: m.index + m[0].length }));
 }
 export const markText = (kind, key) => `<pkb!${kind}:${key}>`;
 
@@ -715,7 +722,7 @@ const BATTLE_KEYS = words({
 
   weather: ['weather', '날씨', '기상'], date: ['date', 'day', '날짜', '일자'],
   boss: ['boss', '보스'],
-  // a Titan partner battle (public PR #85 - read only with readsTitans)
+  // a Titan partner battle (read only with readsTitans)
   titan: ['titan', 'titanbattle', '타이탄', '주인포켓몬', '주인포켓몬배틀'],
   // a Max Raid's stars (read only with readsRaidBlock)
   raid: ['raid', 'maxraid', 'raidstars', 'raidbattle', 'maxraidbattle', '레이드', '맥스레이드', '레이드별', '맥스레이드배틀', '레이드배틀'],

@@ -162,7 +162,7 @@ Move animation data, by upstream `battle-anims/REUSE.toml`:
   Only the move names in bit order are extracted from `PKHeX.Core/PersonalInfo/Info/PersonalInfo8LA.cs`.
   No PKHeX code or original files are included for this table. See `data/sources/alpha-moves/source.json`
   for checksums and conversion details.
-- Also used, **in the plugin file** since 0.1.3 (public PR #85): Scarlet / Violet's fixed wild Tera encounters at the same
+- Also used, **in the plugin file** since 0.1.3 (PR #85): Scarlet / Violet's fixed wild Tera encounters at the same
   revision (`PKHeX.Core/Resources/legality/wild/Gen9/encounter_fixed_paldea.pkl`), decoded by this project's own
   `tools/build-wild-tera.mjs` (no PKHeX code) into `data/sources/wild-tera/slots.csv` and `data/wild-tera.json`: the given
   Tera Types (Stellar too), species and forms, levels, moves, ability and IV constraints and the met-location areas, with
@@ -256,7 +256,7 @@ Move animation data, by upstream `battle-anims/REUSE.toml`:
 
 ### 1.11 PokéPark 2 voice-line table
 
-- `data/pokepark2-voices.json` (public PR #12): which PokéPark 2 voice stream belongs to which
+- `data/pokepark2-voices.json` (PR #12): which PokéPark 2 voice stream belongs to which
   Pokémon, and at which moments the game plays it (greeting, hurt, attacking or angry, happy),
   read by hand out of the game's sound-bank cue tables and the scripts that play them. It was made
   outside this repository and cannot be made again with this repository's tools; it is kept as the
@@ -274,7 +274,7 @@ Move animation data, by upstream `battle-anims/REUSE.toml`:
   (`files/itemtool/itemdata/item_data.csv`, `src/scrcmd_mart.c`).
 - What is included: only the item and TM prices of generations 1-4 and which TMs their shops sell, written into
   `data/sources/game-prices.json` and from there into `data/shop.json`; no code or other data from these projects
-  (public PR #14).
+  (PR #14).
 
 ---
 
@@ -291,7 +291,7 @@ into `dist/poke-battle.js`, and this project does not relicense them.
   GAME FREAK inc.), and some files are LicenseRef-POKEMON-REBORN, CC0-1.0 or AGPL-3.0-only. The
   original `pokemon-emerald-pro.ttf` is downloaded only when the embedded subset cannot be loaded.
   The ball sheet `images/pb.png` has six balls; the browser draws the other 21 balls onto it after it loads
-  (`view/ball-art.js`, public PR #75: copies of its own closed, opening and open frames in other colours). Nothing
+  (`view/ball-art.js`, PR #75: copies of its own closed, opening and open frames in other colours). Nothing
   of it is stored in this repository.
 - **Pokémon Showdown sprites** — `https://play.pokemonshowdown.com/sprites/` (`ani`, `gen5ani`,
   `gen5`, `trainers`). These images are not covered by Pokémon Showdown's

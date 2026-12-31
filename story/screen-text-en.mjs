@@ -24,7 +24,7 @@ export default Object.freeze({
   'card.band.trainer': 'Wants to battle!',
   'card.band.wild': 'A wild Pokémon appeared!',
   'card.band.raid': 'Max Raid Battle!',
-  'card.band.teraRaid': 'Tera Raid Battle!', // public PR #85
+  'card.band.teraRaid': 'Tera Raid Battle!',
   'card.band.progress': 'In battle',
   'card.band.done': 'Battle result',
   'card.band.locked': 'Another battle is on',
@@ -346,7 +346,7 @@ export default Object.freeze({
   'zone.oneBattle': 'Available once the other battle is over.',
   'card.oneBattle': 'You can start this once the other battle is over.',
   'zone.repel': 'Repel active',
-  'zone.tera.ready': 'A Terastallized Pokémon is nearby!', // public PR #85 - a wild Tera Pokemon still to come on this card
+  'zone.tera.ready': 'A Terastallized Pokémon is nearby!', // a wild Tera Pokemon still to come on this card
   'zone.tera.type': '{{type}} Tera',
   'zone.drop': 'Dropped item',
   'zone.den': 'Glowing Pokémon Den',
@@ -1073,7 +1073,7 @@ export default Object.freeze({
   'settings.row.battleStyle': 'Battle style',
   'settings.battleStyle.set': 'Set',
   'settings.battleStyle.switch': 'Switch',
-  'settings.help.battleStyle': 'Switch offers a free swap before a trainer replaces a fainted Pokémon in singles. Set sends the replacement out immediately.',
+  'settings.help.battleStyle': 'Switch offers a free swap before a trainer replaces a fainted Pokémon in singles. Set sends the replacement out immediately. A battle in progress is not affected.',
   'settings.tab.screen': 'Display',
   'settings.tab.sound': 'Sound',
   'settings.tab.story': 'Story',

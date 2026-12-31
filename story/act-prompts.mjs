@@ -123,7 +123,7 @@ export function gimmickLine(gimmicks) {
 }
 
 const OPPONENT_GIMMICK_LINE = (doWhat, words, example) => `To have the opponent ${doWhat}, write ${words} after its move (e.g. opponent Flamethrower ${example}).`;
-/** The same for the opponent's move (public PR #79): null for none */
+/** The same for the opponent's move: null for none */
 function opponentGimmickLine(gimmicks) {
   const list = GIMMICK_ORDER.filter(g => gimmicks.includes(g));
   if (!list.length) return null;

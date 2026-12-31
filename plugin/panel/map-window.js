@@ -226,21 +226,13 @@ export function createMapWindow({ document = globalThis.document, maps = MAPS_IN
   const views = {};
   let viewsOf = 0;
 
-  const shortened = new Map();
-  async function shorten(long) {
-    const url = win.URL.createObjectURL(new win.Blob([Uint8Array.from(win.atob(long.slice(long.indexOf(',') + 1)), c => c.charCodeAt(0))], { type: 'image/png' }));
+  async function mapPicture(key) {
+    const url = await pictureUrl(key);
+    if (!url) return null;
     const image = new win.Image();
     image.src = url;
-    try { await image.decode(); } catch (error) { win.URL.revokeObjectURL(url); throw error; }
+    await image.decode();
     return { url, image };
-  }
-  function shortAddress(long) {
-    if (!shortened.has(long)) shortened.set(long, shorten(long));
-    return shortened.get(long);
-  }
-  function dropShortened() {
-    for (const made of shortened.values()) made.then(({ url }) => win.URL.revokeObjectURL(url), () => {});
-    shortened.clear();
   }
 
   const fontsIn = () => { for (const v of Object.values(views)) v.relayout(); };
@@ -429,7 +421,7 @@ export function createMapWindow({ document = globalThis.document, maps = MAPS_IN
     const tip = document.createElement('div'); tip.className = 'pkm-tip'; tip.hidden = true; layer.appendChild(tip);
 
     const v = { cx: MW / 2, cy: MH / 2, me: null, pin: null, zoom: null };
-    let vw = 0, vh = 0, laidZ = -1, queued = false, panning = 0, drawnKey = null, picture = null;
+    let vw = 0, vh = 0, laidZ = -1, queued = false, panning = 0, drawnKey = null, picture = null, pictureLost = false;
     const onMap = id => G().on[region].has(id);
     const herePt = () => (here() && onMap(here()) ? at(here(), region) : null);
     const chosenZoom = () => (S.zi === 0 ? Math.min(vw / (MW - 2 * EDGE), vh / (MH - 2 * EDGE)) || 0.3 : ZOOMS[S.zi]);
@@ -547,12 +539,12 @@ export function createMapWindow({ document = globalThis.document, maps = MAPS_IN
       const key = pictureKey(region, era());
       if (key !== picture) {
         picture = key;
-        const url = pictureUrl(key), show = address => world.style.setProperty('--pkm-picture', address ? `url("${address}")` : 'none');
-        show(url);
-        if (url?.startsWith('data:image/png;base64,')) {
-          const short = shortAddress(url);
-          short.then(made => { if (picture === key && shortened.get(url) === short) show(made.url); }, error => console.warn('[poke-battle] 지도 그림의 짧은 주소를 쓰지 못함', error));
-        }
+        const show = made => {
+          if (picture !== key) return;
+          v.picture = made;
+          world.style.setProperty('--pkm-picture', made ? `url("${made.url}")` : 'none');
+        };
+        mapPicture(key).then(show, error => { console.warn('[poke-battle] 지도 그림을 보이지 못함', error); pictureLost ||= picture === key; show(null); });
       }
       for (const { id, el } of names) el.textContent = labelName(id, lang(), era());
       for (const area of areaNames) area.el.textContent = (area.labels[lang()] ?? area.labels.ko).text;
@@ -845,7 +837,9 @@ export function createMapWindow({ document = globalThis.document, maps = MAPS_IN
       })();
     }
     const reset = () => { panning++; clearTravelVisual(); v.me = v.zoom = null; me.classList.remove('out', 'in'); };
-    return { host, sync, travel, home, focusOn, jump, reset, clearTravelVisual: () => { clearTravelVisual(); v.zoom = null; }, camera: () => [v.cx, v.cy], relayout: () => { laidZ = -1; request(); } };
+    // the window opened again: a picture that could not be had is asked for again
+    const askPicture = () => { if (pictureLost) { pictureLost = false; picture = drawnKey = null; } };
+    return { host, sync, travel, askPicture, home, focusOn, jump, reset, clearTravelVisual: () => { clearTravelVisual(); v.zoom = null; }, camera: () => [v.cx, v.cy], relayout: () => { laidZ = -1; request(); } };
   }
   const view = () => { const r = shownRegion(); return mapsHere() && hasMap(r) ? (views[r] ??= mapView(r)) : null; };
   function switchBorderMap(region, fade = false) {
@@ -1283,7 +1277,7 @@ export function createMapWindow({ document = globalThis.document, maps = MAPS_IN
         resetHops();
       }
       const other = viewsOf !== next.now.maps;    // the first maps, or others than the ones drawn so far
-      if (other) { for (const region of Object.keys(views)) delete views[region]; dropShortened(); roadCache.clear(); viewsOf = next.now.maps; }
+      if (other) { for (const region of Object.keys(views)) delete views[region]; roadCache.clear(); viewsOf = next.now.maps; }
       const first = !data, moved = data && (other || data.now.key !== next.now.key || data.now.here?.id !== next.now.here?.id ||
         data.now.mapEra !== next.now.mapEra);
 
@@ -1299,6 +1293,7 @@ export function createMapWindow({ document = globalThis.document, maps = MAPS_IN
       if (readyToBoard) { S.departure = null; S.sel = here(); S.menu = 'place'; }
       if (S.sel && mapsHere() && !G().all.has(S.sel)) { S.sel = null; S.menu = null; }
       root.hidden = covered;
+      if (first) for (const v of Object.values(views)) v.askPicture();
       render();
       if (readyToBoard) view()?.focusOn(here());
       else if (first || (moved && !arriving)) view()?.home(null, true);

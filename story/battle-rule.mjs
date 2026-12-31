@@ -22,7 +22,7 @@ export const genRuleOn = value => value === 'auto' || isGen(value);
 export const numbersRule = value => (value === 'champions' ? 'champions' : DEFAULT_RULE);
 
 export const GEN_OPTIONS = Object.freeze({
-  eraGimmicks: Object.freeze({ ids: ERA_GIMMICK_MODES, none: DEFAULT_ERA_GIMMICKS, grey: 'enable' }), // the engine's ids (engine/era-gimmicks.mjs - G1b)
+  eraGimmicks: Object.freeze({ ids: ERA_GIMMICK_MODES, none: DEFAULT_ERA_GIMMICKS, grey: 'enable' }), // the engine's ids (engine/era-gimmicks.mjs)
   expShare: Object.freeze({ ids: EXP_SHARE_IDS, none: 'always', grey: 'always' }),
   learnMoves: Object.freeze({ ids: LEARN_MOVES_IDS, none: 'base', grey: 'base' }),
   gameShop: Object.freeze({ ids: Object.freeze([false, true]), none: false, grey: false }),

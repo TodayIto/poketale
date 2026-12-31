@@ -1,7 +1,7 @@
 import { createStoryBattle, extractResult } from '../engine/core.mjs';
 import { createProtocolReader } from './parse.js';
 import { createSteps } from './steps.js';
-import { arrange } from './order.js'; // grouping + ordering table (R1-R6)
+import { arrange } from './order.js'; // grouping + ordering table
 import { text, ownText, nameWithAffix, screenLog, recordingView } from './text.js';
 import { checkLang, DEFAULT_LANG } from './lang.js';
 import { simpleAI, isReviving, lockedTurn } from './simple-ai.js';
@@ -17,7 +17,7 @@ import { moveMenuInfo } from './move-info.js';
 import { replaceMove } from '../engine/exp.mjs'; // snapshot input 'learn'
 import { chooseEnemyParts, hasEnemyItem } from '../engine/bag.mjs'; // boss healing items (ai/index.js 'item <item>' parts)
 import { formatRules } from '../engine/rules.mjs'; // Champions rules: no Key Stone asked (steps-mega.js specGimmicks)
-import { battleRuleGen } from '../engine/generation.mjs'; // the battle's rule generation (0.1.0 G2 - steps-mega.js specGimmicks)
+import { battleRuleGen } from '../engine/generation.mjs'; // the battle's rule generation (steps-mega.js specGimmicks)
 import { commitChoice } from '../ai/commit.js'; // AI state reflects only choices the engine accepted
 import { chooseDouble } from './double.js';
 import { moveTargets } from './targets.js';
@@ -317,7 +317,7 @@ export async function runBattle({ sim, spec, options = {}, view, names, lang = D
 
     const battleOptions = spec.dynamaxShown === true ? { ...options, dynamaxShown: true } : options;
 
-    const gimmicks = specGimmicks(spec, { champions: formatRules(sim, battle.format).champions, gen: battleRuleGen(battle), battle }); // the generation rule's table too (0.1.0 G2)
+    const gimmicks = specGimmicks(spec, { champions: formatRules(sim, battle.format).champions, gen: battleRuleGen(battle), battle }); // the generation rule's table too
     const seen = new Set(warnings);
     const warn = kind => {
       if (seen.has(kind)) return;

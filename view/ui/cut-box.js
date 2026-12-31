@@ -132,7 +132,7 @@ export function boxFrame(scene, width, height) {
   });
 }
 
-// --- the party screen with four on the field (spec 9-2) ---
+// --- the party screen with four on the field ---
 
 export const FIELD_SLOT = Object.freeze({ width: 110, height: 30, x: 9, ys: Object.freeze([12, 46, 80, 114]) });
 const SLOT_FRAMES = Object.freeze(['', '_sel', '_fnt', '_fnt_sel', '_swap', '_swap_sel']);

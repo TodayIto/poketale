@@ -5,7 +5,7 @@ export const FISH_GAME = Object.freeze({
     bst: 0.25,
     rarity: 0.22, // often 0 / some 0.5 / rare 1
     ivs: 0.08,
-    floor: 0.12, // never easier than this, however strong the party (PLAN 1-3)
+    floor: 0.12, // never easier than this, however strong the party
     levelFrom: 0.5, bstFrom: 200, bstSpan: 400, ivTotal: 186,
   }),
 

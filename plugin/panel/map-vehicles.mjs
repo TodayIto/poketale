@@ -1,4 +1,4 @@
-import { MAP_ART, pictureUrl } from '../../story/map-data.mjs';
+import { MAP_ART, hasPicture, pictureUrl } from '../../story/map-data.mjs';
 
 const PACE = {
   hoenn: { road: 153, board: 153, boat: 297, ship: 342 },
@@ -38,7 +38,7 @@ function voyage(length, pace) {
 
 export function trainFilm(name, back) {
   const train = art()?.trains[name], frames = back ? train?.reverse : train?.forward;
-  if (!frames || !pictureUrl(name)) return null;
+  if (!frames || !hasPicture(name)) return null;
   return { ms: (frames.length - 1) * train.frame_ms, train: name, at(ms) {
     const [number, x, y] = frames[Math.min(frames.length - 1, Math.floor(ms / train.frame_ms))];
     return { pin: null, eye: [x, y], train: { number, x, y } };
@@ -214,13 +214,15 @@ export function createMapVehicles(world, svg, win) {
     const { track: line, left, top, cell: size } = art().trains[name];
     const rail = absolute('img', svg, { left: `${left}px`, top: `${top}px`, maxWidth: 'none' }), cell = absolute('div', null, { left: '0', top: '0', width: `${size}px`, height: `${size}px`, overflow: 'hidden', willChange: 'transform' });
     const sheet = doc.createElement('img');
-    rail.alt = sheet.alt = ''; rail.hidden = cell.hidden = true; rail.src = line; sheet.src = pictureUrl(name);
+    rail.alt = sheet.alt = ''; rail.hidden = cell.hidden = true; rail.src = line;
     Object.assign(sheet.style, { position: 'absolute', left: '0', top: '0', maxWidth: 'none' });
     cell.append(sheet);
-    return (train = { name, track: rail, cell, sheet });
+    const loaded = pictureUrl(name).then(url => { sheet.src = url ?? ''; return sheet.decode(); });
+    loaded.catch(() => {}); // the ride goes on without its picture (ready)
+    return (train = { name, track: rail, cell, loaded });
   }
   function drawTrain(name, { number, x, y }) {
-    const { track: rail, cell, sheet } = stage(name), { cell: size, columns } = art().trains[name];
+    const { track: rail, cell } = stage(name), sheet = cell.firstChild, { cell: size, columns } = art().trains[name];
     rail.hidden = cell.hidden = false;
     cell.style.transform = `translate(${x - size / 2}px,${y - size / 2}px)`;
     sheet.style.transform = `translate(${-size * (number % columns)}px,${-size * Math.floor(number / columns)}px)`;
@@ -247,8 +249,8 @@ export function createMapVehicles(world, svg, win) {
 
     ready(film) {
       const all = [...(film.lies ?? []).flatMap(lie => Object.values(lie.pictures).flat()).map(lay), ...(film.sprite ? [image(film.sprite)] : []),
-        ...(film.train ? [stage(film.train).track, stage(film.train).sheet] : [])];
-      return Promise.race([Promise.allSettled(all.map(el => el.decode())), new Promise(done => win.setTimeout(done, 2000))]);
+        ...(film.train ? [stage(film.train).track] : [])];
+      return Promise.race([Promise.allSettled([...all.map(el => el.decode()), ...(film.train ? [stage(film.train).loaded] : [])]), new Promise(done => win.setTimeout(done, 2000))]);
     },
     show(film, { lie, vehicle, train: carriage, pulse: light }) {
       rest(lie);

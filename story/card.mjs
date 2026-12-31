@@ -50,7 +50,7 @@ export function battleTitle(spec, lang, { level = true, raid = !!spec?.raid } = 
 export const RAID_LOOKS = Object.freeze({
   normal: Object.freeze({ band: '#b8174a', edge: '#78001e', fill: '#fff3f6', ink: '#8c1037' }),
   rare: Object.freeze({ band: '#7440c0', edge: '#45207f', fill: '#f7f2ff', ink: '#4f2a8a' }),
-  // a Tera raid (public PR #85): the crystal's teal
+  // a Tera raid: the crystal's teal
   tera: Object.freeze({ band: '#1f7f99', edge: '#0f4f61', fill: '#effafd', ink: '#135a6d' }),
 });
 const LOOKS = {

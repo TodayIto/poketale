@@ -1,7 +1,7 @@
 import { findBlocks, findMarks, findTags, hashKey } from './blocks.mjs';
 import { CHAT_RULES_VAR, progressVersionOf, recordProgressVersion } from './chat-rules.mjs';
 import { statusWindows } from './compat.mjs';
-import { isRecord, readStored } from './stored.mjs';
+import { isRecord, readKept, readStored } from './stored.mjs';
 
 export const PROGRESS_VAR = '$pkb_progress';
 export const PROGRESS_BACKUP_VAR = '$pkb_progress_backup';
@@ -26,21 +26,20 @@ const progressShape = value => isPoint(value.base) && Array.isArray(value.steps)
   && (value.prefix === undefined || Array.isArray(value.prefix) && value.prefix.every(row => Array.isArray(row) && validId(row[0])
     && (row[1] === 'char' || row[1] === 'user') && typeof row[2] === 'string'));
 
+const readRecord = readKept(raw => {
+  const parsed = readStored(raw, { v: PROGRESS_VERSION, shape: progressShape });
+  if (parsed.status !== 'ok') return parsed;
+  const { table, steps } = parsed.value;
+  return table && !readProgressTable(table) || !progressPoint(parsed.value, steps.length - 1) ? { status: 'corrupt', value: null } : parsed;
+}, 2); // the record and its backup
+
 const progressReadCache = new WeakMap();
 export function readProgress(chat) {
   const raw = chat?.scriptstate?.[PROGRESS_VAR], marker = chat?.scriptstate?.[CHAT_RULES_VAR];
   const cached = progressReadCache.get(chat);
   if (cached && cached.raw === raw && cached.marker === marker) return cached.result;
-  const parsed = readStored(raw, { v: PROGRESS_VERSION, shape: progressShape });
-  let result = parsed;
-  if (parsed.status === 'none' && progressVersionOf(chat) !== null) result = { status: 'lost', value: null };
-
-  if (parsed.status === 'ok') {
-    const { table, steps } = parsed.value;
-    if (table && !readProgressTable(table) || !progressPoint(parsed.value, steps.length - 1)) {
-      result = { status: 'corrupt', value: null };
-    }
-  }
+  let result = readRecord(raw);
+  if (result.status === 'none' && progressVersionOf(chat) !== null) result = { status: 'lost', value: null };
   if (chat && typeof chat === 'object') progressReadCache.set(chat, { raw, marker, result });
   return result;
 }
@@ -126,7 +125,15 @@ export function progressAfterWrite(chat, expected, previous) {
 
 export const progressMessage = message => message && !message.isComment && (message.role === 'char' || message.role === 'user');
 
+const stamps = new WeakMap(); // message -> its stamp while it holds the same text, time and role
 export function progressStamp(message) {
+  const { data, time, role, disabled } = message, kept = stamps.get(message);
+  if (kept && kept.data === data && kept.time === time && kept.role === role && kept.disabled === disabled) return kept.stamp;
+  const stamp = stampOf(message);
+  stamps.set(message, { data, time, role, disabled, stamp });
+  return stamp;
+}
+function stampOf(message) {
   const text = String(message.data ?? '');
   const time = Number.isFinite(message.time) ? message.time : '';
   return `${message.role}:${Number(!!message.disabled)}:${time}:${text.length}:${hashKey(text)}`;
@@ -158,9 +165,13 @@ export function replacedProgressIds(chat, progress) {
   return seen.size ? known : null;
 }
 
+/** The message a saved step stands for: its game-bearing text under its ID */
+export const archivedMessage = step => ({ chatId: step.id, role: step.stamp.split(':', 1)[0], data: step.source ?? '', ...(Number.isFinite(step.time) ? { time: step.time } : {}) });
+export const prefixMessages = progress => (progress.prefix ?? []).map(([chatId, role, data]) => ({ chatId, role, data }));
+
 export function progressTimeline(chat, progress) {
   const ids = new Map(progress.steps.map((step, index) => [step.id, index]));
-  const messages = (progress.prefix ?? []).map(([chatId, role, data]) => ({ chatId, role, data }));
+  const messages = prefixMessages(progress);
   const indices = new Map(), archived = new Map(), seen = new Set(messages.map(message => message.chatId));
   let at = -1, fork = false;
   for (const [index, message] of (chat.message ?? []).entries()) {
@@ -176,7 +187,7 @@ export function progressTimeline(chat, progress) {
       if (fork || next <= at) return null;
       for (let i = at + 1; i < next; i++) {
         const row = progress.steps[i];
-        messages.push({ chatId: row.id, role: row.stamp.split(':', 1)[0], data: row.source ?? '', ...(Number.isFinite(row.time) ? { time: row.time } : {}) });
+        messages.push(archivedMessage(row));
         archived.set(row.id, row);
       }
       at = next;
@@ -189,28 +200,30 @@ export function progressTimeline(chat, progress) {
 }
 
 export function progressChanges(before, after) {
-  const changes = [];
-  function find(left, right, path) {
+  const changes = [], path = []; // one path, walked in place: copied only into a change
+  const deeper = (left, right, key) => { path.push(key); find(left, right); path.pop(); };
+  function find(left, right) {
     if (left === right) return;
     if (Array.isArray(left) && Array.isArray(right)) {
       const shared = Math.min(left.length, right.length);
-      for (let index = 0; index < shared; index++) find(left[index], right[index], [...path, index]);
+      for (let index = 0; index < shared; index++) deeper(left[index], right[index], index);
       for (let index = shared; index < right.length; index++) changes.push([[...path, index], right[index]]);
       if (shared < left.length) changes.push([[...path, 'length'], shared]);
     } else if (isRecord(left) && isRecord(right)) {
       for (const key of Object.keys(left)) if (!Object.hasOwn(right, key)) changes.push([[...path, key]]);
-      for (const [key, value] of Object.entries(right)) {
-        if (Object.hasOwn(left, key)) find(left[key], value, [...path, key]);
-        else changes.push([[...path, key], value]);
+      for (const key of Object.keys(right)) {
+        if (Object.hasOwn(left, key)) deeper(left[key], right[key], key);
+        else changes.push([[...path, key], right[key]]);
       }
     } else {
-      changes.push([path, right]);
+      changes.push([[...path], right]);
     }
   }
-  find(before, after, []);
+  find(before, after);
   return changes;
 }
 
+const own = value => (value && typeof value === 'object' ? structuredClone(value) : value);
 function applyChanges(point, changes) {
   for (const [path, value] of changes) {
     const last = path.length - 1, key = path[last];
@@ -226,21 +239,25 @@ function applyChanges(point, changes) {
         into.length = value;
       } else {
         if (typeof key !== 'number' || key > into.length || value === undefined) return false;
-        into[key] = structuredClone(value);
+        into[key] = own(value);
       }
     } else if (value === undefined) {
       if (!Object.hasOwn(into, key)) return false;
       delete into[key];
     } else {
-      Object.defineProperty(into, key, { value: structuredClone(value), configurable: true, writable: true, enumerable: true });
+      Object.defineProperty(into, key, { value: own(value), configurable: true, writable: true, enumerable: true });
     }
   }
   return true;
 }
 
+const isEmpty = state => Object.keys(state).length === 0;
+const keepsNone = (acts, tag, changes) => changes.length === 0 && acts[tag]?.v === 2;
+
 export function archiveProgressTable({ snaps, ...table }) {
   let before = {};
   const snapshots = Object.entries(snaps).map(([tag, state]) => {
+    if (isEmpty(state) && keepsNone(table.acts, tag, [])) return [tag, []];
     const changes = progressChanges(before, state);
     before = state;
     return [tag, changes];
@@ -248,33 +265,51 @@ export function archiveProgressTable({ snaps, ...table }) {
   return { ...table, snapshots };
 }
 
-const tablesOf = new WeakMap();
-function readProgressTable(archive) {
-  if (tablesOf.has(archive)) return tablesOf.get(archive);
-  const { snapshots, fills, meta, acts } = archive;
-  if (!Array.isArray(snapshots) || ![fills, meta, acts].every(isRecord)) return null;
-  const state = {}, snaps = Object.create(null);
+function eachSnapshot(snapshots, visit) {
+  const state = {};
   for (const row of snapshots) {
-    if (!Array.isArray(row) || !validId(row[0]) || !Array.isArray(row[1]) || !row[1].every(isChange) || !applyChanges(state, row[1])) return null;
-    snaps[row[0]] = structuredClone(state);
+    if (!Array.isArray(row) || !validId(row[0]) || !Array.isArray(row[1]) || !row[1].every(isChange) || !applyChanges(state, row[1])) return false;
+    visit(row[0], state, row[1]);
   }
-  const table = { snaps, fills, meta, acts };
-  tablesOf.set(archive, table);
-  return table;
+  return true;
 }
+
+const tablesOk = new WeakMap();
+function readProgressTable(archive) {
+  if (!tablesOk.has(archive)) {
+    const { snapshots, fills, meta, acts } = archive;
+    tablesOk.set(archive, Array.isArray(snapshots) && [fills, meta, acts].every(isRecord) && eachSnapshot(snapshots, () => {}));
+  }
+  return tablesOk.get(archive) ? archive : null;
+}
+
+const mergedTables = new WeakMap();
 
 export function progressTable(progress, live) {
   if (!progress.table) return live;
   const saved = readProgressTable(progress.table);
   if (!saved) return null;
-  return { v: 1, snaps: { ...saved.snaps, ...live.snaps }, fills: { ...saved.fills, ...live.fills }, meta: { ...saved.meta, ...live.meta }, acts: { ...saved.acts, ...live.acts } };
+  const kept = mergedTables.get(saved);
+  if (kept && kept.live === live) return kept.table;
+
+  const snaps = Object.create(null);
+  eachSnapshot(saved.snapshots, (tag, state, changes) => { snaps[tag] = Object.hasOwn(live.snaps, tag) ? live.snaps[tag] : keepsNone(saved.acts, tag, changes) ? {} : structuredClone(state); });
+  const table = { v: 1, snaps: { ...snaps, ...live.snaps }, fills: { ...saved.fills, ...live.fills }, meta: { ...saved.meta, ...live.meta }, acts: { ...saved.acts, ...live.acts } };
+  mergedTables.set(saved, { live, table });
+  return table;
 }
+
+const POINT_BACK = 30;
+const pointsOf = new WeakMap();
 
 export function progressPoint(progress, index) {
   if (!Number.isSafeInteger(index) || index < -1 || index >= progress.steps.length || !isPoint(progress.base)) return null;
-  const point = structuredClone(progress.base);
-  for (let i = 0; i <= index; i++) {
-    if (!applyChanges(point, progress.steps[i].changes) || !isPoint(point)) return null;
+  const { base, steps } = progress, was = pointsOf.get(progress);
+  const from = was && was.base === base && was.steps === steps && was.index <= index ? was : { index: -1, point: base };
+  const point = structuredClone(from.point), keep = index - POINT_BACK;
+  for (let i = from.index + 1; i <= index; i++) {
+    if (!applyChanges(point, steps[i].changes) || !isPoint(point)) return null;
+    if (i === keep) pointsOf.set(progress, { base, steps, index: i, point: structuredClone(point) });
   }
   return point;
 }

@@ -138,7 +138,7 @@ export function createPanelScreens({ fetchBytes, settings = () => ({}), volume, 
   async function screensFor(host, shown, notice) {
     const options = settings();
     return createOutsideScreens({ sim, fetchBytes, levelUp: loadLevelUp, exp: EXP_TABLE, trainer, battleFormat, lang: shown,
-      viewOptions: { theme: options.theme, volume, voicePacks, pictureWays: viewPictureWays(options.panelPicture) },
+      viewOptions: { theme: options.theme, quality: options.quality, volume, voicePacks, pictureWays: viewPictureWays(options.panelPicture) },
       createView: async viewOptions => {
         host.loading.show(); // while the next screen loads (level-up finish: learn move -> evolution)
         const view = await createView(viewOptions);

@@ -157,10 +157,15 @@ export function rulesAt(chat) {
 }
 
 function rulesIn(messages, rules) {
-
+  const places = new Map(); // most rules start at the same message: each place is looked for once
+  const placeOf = mark => {
+    const key = JSON.stringify([mark.at, mark.time]);
+    if (!places.has(key)) places.set(key, markPlace(messages, mark));
+    return places.get(key);
+  };
   const starts = Object.fromEntries(RULE_NAMES.map(name => {
     const mark = rules?.[name];
-    return [name, mark?.at === null || (!mark && !messages.length) ? -Infinity : !mark ? messages.length - 1 : markPlace(messages, mark)];
+    return [name, mark?.at === null || (!mark && !messages.length) ? -Infinity : !mark ? messages.length - 1 : placeOf(mark)];
   }));
 
   const after = (name, i, time) => i > starts[name] || (i === starts[name] && typeof time === 'number' && typeof rules?.[name]?.time === 'number' && time >= rules[name].time);

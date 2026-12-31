@@ -24,7 +24,7 @@ export default Object.freeze({
   'card.band.trainer': '승부를 걸어왔다!',
   'card.band.wild': '야생 포켓몬이 나타났다!',
   'card.band.raid': '맥스레이드배틀!',
-  'card.band.teraRaid': '테라 레이드배틀!', // public PR #85
+  'card.band.teraRaid': '테라 레이드배틀!',
   'card.band.progress': '배틀 중',
   'card.band.done': '배틀 결과',
   'card.band.locked': '다른 배틀 중',
@@ -346,7 +346,7 @@ export default Object.freeze({
   'zone.oneBattle': '다른 배틀이 끝나면 할 수 있음',
   'card.oneBattle': '다른 배틀이 끝나면 시작할 수 있음',
   'zone.repel': '스프레이 효과 중',
-  'zone.tera.ready': '테라스탈한 포켓몬이 있다!', // public PR #85 - a wild Tera Pokemon still to come on this card
+  'zone.tera.ready': '테라스탈한 포켓몬이 있다!', // a wild Tera Pokemon still to come on this card
   'zone.tera.type': '{{type}} 테라스탈',
   'zone.drop': '떨어진 도구',
   'zone.den': '빛나는 포켓몬 굴',
@@ -1073,7 +1073,7 @@ export default Object.freeze({
   'settings.row.battleStyle': '배틀 방식',
   'settings.battleStyle.set': '고정',
   'settings.battleStyle.switch': '교체',
-  'settings.help.battleStyle': '트레이너와의 싱글배틀에서 상대 포켓몬이 쓰러지면 ‘교체’는 내 포켓몬을 바꿀지 묻습니다. ‘고정’은 다음 상대가 바로 나옵니다.',
+  'settings.help.battleStyle': '트레이너와의 싱글배틀에서 상대 포켓몬이 쓰러지면 ‘교체’는 내 포켓몬을 바꿀지 묻습니다. ‘고정’은 다음 상대가 바로 나옵니다. 진행 중인 배틀에는 적용되지 않습니다.',
   'settings.tab.screen': '화면',
   'settings.tab.sound': '소리',
   'settings.tab.story': '이야기',

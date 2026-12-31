@@ -56,12 +56,11 @@ const READINGS = new WeakMap();
 
 function readingsOf(chat) {
   const messages = chat?.message ?? [];
-  const key = JSON.stringify([chat?.scriptstate?.[SETTING_CHANGES_VAR] ?? null, messages.length, messages.map(m => m?.chatId ?? null)]);
-  const kept = chat && typeof chat === 'object' ? READINGS.get(chat) : null;
-  if (kept?.key === key) return kept.readAt;
+  const raw = chat?.scriptstate?.[SETTING_CHANGES_VAR] ?? null, kept = chat && typeof chat === 'object' ? READINGS.get(chat) : null;
+  if (kept && kept.raw === raw && kept.ids.length === messages.length && messages.every((m, i) => kept.ids[i] === (m?.chatId ?? null))) return kept.readAt;
   const rules = rulesAt(chat), read = [];
   const readAt = i => (read[i + 1] ??= rules(i)); // i from -1
-  if (chat && typeof chat === 'object') READINGS.set(chat, { key, readAt });
+  if (chat && typeof chat === 'object') READINGS.set(chat, { raw, ids: messages.map(m => m?.chatId ?? null), readAt });
   return readAt;
 }
 

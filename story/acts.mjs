@@ -15,7 +15,7 @@ import { zonePrompt } from './zone-ledger.mjs';
 import { coveredMarks, readSave } from './save.mjs';
 import { withGuide } from './guide.mjs';
 import { boxOf } from './diary.mjs';
-import { itemId, customInfo, withItemTags, customItemId, isCampingGear } from './custom-items.mjs';
+import { itemId, customInfo, customItemId, isCampingGear } from './custom-items.mjs';
 import { say } from './screen-text.mjs';
 import { commandsIn } from './commands.mjs';
 import { answeredLine } from './act-prompts.mjs';
@@ -675,10 +675,11 @@ export function attachQueue(chat, ctx, { salt = '', uptoIndex, ids = null, time 
   if (!sent.length) return null;
   const alone = { ...chat, scriptstate: { ...chat.scriptstate } };
   writeQueue(alone, { ...queue, actions: sent });
-  const pending = pendingState(alone, ctx, { uptoIndex }), { state, table, errors } = pending, fails = failing(pending);
+  const pending = pendingState(alone, ctx, { uptoIndex }), { table, errors } = pending, fails = failing(pending);
   const tag = hashKey(`acts:${JSON.stringify(queue.since)}:${sent.map(a => a.id).join(',')}:${salt}`);
   const tell = sent.filter(a => !before.has(a.id) && !fails.has(a.id));
-  table.snaps[tag] = withItemTags(state);
+
+  table.snaps[tag] = {};
   table.acts = { ...table.acts, [tag]: {
     events: sent.flatMap(a => a.events ?? []), errors,
     ...(tell.length < sent.length ? { tell: tell.flatMap(a => a.events ?? []) } : {}), // the AI is not told what it was told before, nor what fails

@@ -40,7 +40,7 @@ export const FISH_SFX = Object.freeze({
   plop: { path: 'battle_anims/PRSFX- Splash.wav', volume: 0.2, gap: 300 }, // the bobber lands
   nibble: { path: 'se/pb_bounce_1.wav', volume: 0.3, gap: 150 },
   exclaim: { path: 'battle_anims/GEN8- Exclaim.wav', volume: 0.6, gap: 300, key: true },
-  hook: { path: 'battle_anims/PRSFX- Dive1.wav', volume: 0.3, gap: 200, key: true }, // a splash (the user's pick): 0.3 = about as loud as landed (measured)
+  hook: { path: 'battle_anims/PRSFX- Dive1.wav', volume: 0.3, gap: 200, key: true }, // a splash: 0.3 = about as loud as landed (measured)
   tug: { path: 'se/pb_move.wav', volume: 0.2, gap: 350 },
   away: { path: 'se/flee.wav', volume: 0.35, gap: 500, key: true }, // too soon / too late / it slipped away
   broke: { path: 'se/hit_weak.wav', volume: 0.35, gap: 500, key: true },

@@ -1,4 +1,5 @@
 import { readStored, isUnreadable, isRecord } from './stored.mjs';
+import { readProgress } from './progress.mjs';
 
 export const MAP_HISTORY = '$pkb_map_history';
 const KEEP_LOST = 20; // the newest rows stay also while they are taken back
@@ -13,10 +14,13 @@ const namesOf = chat => (chat?.message ?? []).map(nameOf);
 const placesOf = names => new Map(names.map((name, i) => [name, i]));
 
 const seenNames = new Map();
+const SEEN_CHATS = 4;
+
+const orderOf = chat => seenNames.get(chat.id) ?? readProgress(chat).value?.steps.map((step, i) => nameOf({ chatId: step.id, time: step.time }, i));
 
 const cutOff = (row, name, names) => name !== row.first && names.length > 0 && names.every(left => timeOf(left) > timeOf(name));
 
-function settled(row, names, places, seen) {
+function settled(row, names, places, order) {
   const on = row.on ?? null, at = on === null ? -1 : places.get(on);
   if (on === null) return row;
   if (at !== undefined) {
@@ -31,7 +35,7 @@ function settled(row, names, places, seen) {
     const next = names[places.get(row.alt.name) + 1];
     return next === undefined || places.has(row.next) && row.next !== row.alt.name ? row : { ...row, next };
   }
-  const lost = row.alt?.name ?? on, was = seen?.indexOf(lost) ?? -1;
+  const lost = row.alt?.name ?? on, seen = order(), was = seen?.indexOf(lost) ?? -1;
   const to = (name, before) => {
     const { next: _, ...rest } = row, next = names[(places.get(name) ?? -1) + 1];
     return { ...rest, alt: { name, ...(before ? { before: true } : {}) }, ...(next !== undefined ? { next } : {}) };
@@ -51,8 +55,8 @@ function settled(row, names, places, seen) {
 const settledRows = chat => {
   const rows = rowsOf(chat);
   if (!rows.length) return { rows, now: rows, names: [], places: null };
-  const names = namesOf(chat), places = placesOf(names), seen = seenNames.get(chat.id);
-  return { rows, now: rows.map(row => settled(row, names, places, seen)), names, places };
+  const names = namesOf(chat), places = placesOf(names), order = () => orderOf(chat);
+  return { rows, now: rows.map(row => settled(row, names, places, order)), names, places };
 };
 
 function placeOf(row, places) {
@@ -94,7 +98,11 @@ export function beforeTrip(chat) {
 export function mapDue(chat) {
   const { rows, now, names } = settledRows(chat);
   if (now.some((row, i) => row !== rows[i])) return true;
-  if (rows.length && chat.id != null) seenNames.set(chat.id, names);
+  if (rows.length && chat.id != null) {
+    seenNames.delete(chat.id);
+    seenNames.set(chat.id, names);
+    if (seenNames.size > SEEN_CHATS) seenNames.delete(seenNames.keys().next().value);
+  }
   return false;
 }
 export function keepMap(chat) {

@@ -262,7 +262,7 @@ class FieldLayout {
       const b = layout.bases[side], [x, y] = mapPoint(b, BASE_HOME[side]);
       move(base, { x, y, scaleX: b.zoom, scaleY: b.zoom, alpha: b.show ? 1 : 0 });
     }
-    // the small bases of the middle ones (rule 4)
+    // the small bases of the middle ones
     const wanted = new Set(layout.middles.map(m => m.position));
     for (const m of layout.middles) {
       const base = this.middleBase(m), now = !base.visible;
@@ -272,7 +272,7 @@ class FieldLayout {
     for (const [position, base] of Object.entries(this.middles)) if (!wanted.has(position)) move(base, { alpha: 0 });
     // the sky
     const sky = { ...this.sky.state }, to = { tilt: layout.camera.tilt, level: layout.who && layout.who !== 'quad' ? 1 : 0 };
-    // the info boxes (rule 6)
+    // the info boxes
     const shown = Object.keys(mons).filter(position => s.info?.[position]);
     const spots = quad ? quadSpots(shown) : layout.who ? compactSpots(shown) : {};
 

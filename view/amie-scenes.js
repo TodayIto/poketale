@@ -283,7 +283,7 @@ export function corners(c, dark, light, extra = () => '') {
     return twoFrames(c, pic(0), pic(1), i ? 3.4 : 2.6);
   }).join('');
 }
-/** L6: up to six little things floating down across the screen */
+/** up to six little things floating down across the screen */
 export function floaters(c, colors, n, size = DOT) {
   let s = '';
   for (let i = 0; i < n; i++) {

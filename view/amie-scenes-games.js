@@ -32,7 +32,7 @@ export function berryScene(options = {}) {
   });
   L1 += drift(c, P(T.shade, shade) + P(T.cloud, cloud), w + 64, 3);
   if (c.time === 'night') for (const f of [0.06, 0.3, 0.72, 0.94]) L1 += P(T.star, run(q(w * f), q(cb + 6 + (f * 37 % 1) * (gy - hh - cb - 16)), 2));
-  // L2: a low hedge of round bumps, lower in the middle 40%
+  // a low hedge of round bumps, lower in the middle 40%
   const hedge = (k, ph) => x => gy - hh * k * (0.55 + 0.45 * Math.abs(Math.sin(x / 7 + ph + Math.sin(x / 17) * 2))) * (0.6 + 0.4 * Math.min(1, edge(c, x) * 6));
   const L2 = P(tint(B.hedge), ridge(c, hedge(1, 0), gy + 2)) + P(tint(mix(B.hedge, B.back, 0.4)), ridge(c, hedge(0.6, 2), gy + 2));
 

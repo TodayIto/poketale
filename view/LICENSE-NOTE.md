@@ -12,11 +12,11 @@
 | `index.js` | `src/main.ts`, `src/scene-base.ts` | 1920×1080, 320×180 좌표, 배율 6, pixelArt/FIT 설정. 게임·설정 의존성 제거 |
 | `scene.js` | `src/battle-scene.ts` | 배경, field/fieldUI/UI 컨테이너 생성·깊이·배율. 작은 장면 하나로 변경 |
 | `scene.js` | `src/field/arena.ts`, `src/field/arena-base.ts` | biome 배경·a/b 바닥 텍스처 지정. 규칙·날씨·장식·무작위 요소 제거 |
-| `sprites/pokemon.js` | `src/field/pokemon.ts` | 그림+틴트 그림 생성, origin, playAnim/getSprite/getTintSprite/getSpriteScale/getFieldPositionOffset, tint/untint. 데이터·계산·globalScene 제거; T07에서 전체 프레임 union bbox의 고정 origin·가시 영역 배치·배율 적용 |
+| `sprites/pokemon.js` | `src/field/pokemon.ts` | 그림+틴트 그림 생성, origin, playAnim/getSprite/getTintSprite/getSpriteScale/getFieldPositionOffset, tint/untint. 데이터·계산·globalScene 제거; 전체 프레임 union bbox의 고정 origin·가시 영역 배치·배율 적용 |
 | `scene.js`, `ui/battle-info.js` | `src/field/pokemon.ts` | showInfo/hideInfo의 좌우 슬라이드 거리·시간·ease를 정보창 클래스로 이동 |
-| `scene.js` | `src/phases/summon-phase.ts` | 볼 위치·650ms 투척, 150/500ms 포물선·회전, 틴트/배율 250ms, 등장 지연. 트레이너·파티·규칙 제거, Promise로 연결; 볼 열림 입자는 T35에서 더함(아래 T35 절). T07에서 볼 도착점을 새 배치에 연결하고 등장 배율을 최종 배율에 비례시킴 |
+| `scene.js` | `src/phases/summon-phase.ts` | 볼 위치·650ms 투척, 150/500ms 포물선·회전, 틴트/배율 250ms, 등장 지연. 트레이너·파티·규칙 제거, Promise로 연결; 볼 열림 입자를 더함(아래 "화면 다듬기" 절). 볼 도착점을 새 배치에 연결하고 등장 배율을 최종 배율에 비례시킴 |
 | `scene.js` | `src/phases/switch-summon-phase.ts` | 회수 틴트·최종 배율의 0.5배로 250ms 축소, 750ms 지연. 교체 결정 제거 |
-| `scene.js` | `src/phases/faint-phase.ts` | 느린 울음 뒤 500ms Sine 하강, 정보창 숨김. 기절 판정·부활·승패·친밀도 제거. 원본의 +150 떨어지기는 T35에서 발밑 마스크로 가라앉기로 바꿈(아래 T35 절) |
+| `scene.js` | `src/phases/faint-phase.ts` | 느린 울음 뒤 500ms Sine 하강, 정보창 숨김. 기절 판정·부활·승패·친밀도 제거. 원본의 +150 떨어지기는 발밑 마스크로 가라앉기로 바꿈(아래 "화면 다듬기" 절) |
 | `scene.js` | `src/phases/damage-anim-phase.ts` | 효과별 hit/hit_strong/hit_weak, 100ms 간격 6회 번쩍임 뒤 HP 갱신. 피해 계산 제거 |
 | `ui/battle-info.js` | `src/ui/battle-info/battle-info.ts`, `player-battle-info.ts`, `enemy-battle-info.ts` | 양쪽 위치·요소 좌표, HP 색 기준·Sine 트윈·250~5000ms 속도, 숫자 스프라이트. 경험치·퓨전·보스·도감·능력치·타입 제거 |
 | `ui/message.js` | `src/ui/handlers/message-ui-handler.ts`, `battle-message-ui-handler.ts` | 메시지 배경·(12,-39) 위치·두 줄·20ms 문자 출력·확인 입력. 대사 명령·이름창·통계 제거; 긴 문장 페이지 처리 추가 |
@@ -28,12 +28,12 @@
 
 `audio.js`는 위 연출 코드가 쓰는 소리 키를 `<audio crossOrigin>`로 연결하는 새 어댑터다. PokeRogue AudioManager 자체는 가져오지 않았다.
 그림 셰이더는 가져오지 않았으며 Phaser 기본 tintFill과 겹친 틴트 스프라이트로 단순화했다.
-`sprites/showdown.js`의 디코더는 이 저장소 `plugin/probe/main.js`에서 옮겨 예외 정리·대체 순서·모든 프레임의 불투명 영역 합집합·행 분할을 더했다.
-`sprites/placement.js`와 `sprites/pokerogue.js`는 T07의 새 코드다. 각각 공통 배치 계산과 PokeRogue 아틀라스의 잘린 프레임 복원·상자 측정을 담당하며 PokeRogue 원본 코드를 새로 복사하지 않았다.
+`sprites/showdown.js`의 디코더는 자체 코드이며 예외 정리·대체 순서·모든 프레임의 불투명 영역 합집합·행 분할을 더했다.
+`sprites/placement.js`와 `sprites/pokerogue.js`는 새 코드다. 각각 공통 배치 계산과 PokeRogue 아틀라스의 잘린 프레임 복원·상자 측정을 담당하며 PokeRogue 원본 코드를 새로 복사하지 않았다.
 
-T09에서는 `sprites/placement.js`가 PokeRogue의 캔버스 아래 가운데 자리(player 106,148 / enemy 236,84)와 아틀라스 합친 상자를 기준으로 Showdown 그림의 넓이·아래 가운데를 맞춘다. PokeRogue 출처 그림은 원래 캔버스 원점과 1배를 유지한다. `anims/player.js`의 복제 그림 좌표에는 비대칭 가로 원점 보정 한 항을 더했다. 새 PokeRogue 코드 파일을 복사하지 않았다.
+`sprites/placement.js`는 PokeRogue의 캔버스 아래 가운데 자리(player 106,148 / enemy 236,84)와 아틀라스 합친 상자를 기준으로 Showdown 그림의 넓이·아래 가운데를 맞춘다. PokeRogue 출처 그림은 원래 캔버스 원점과 1배를 유지한다. `anims/player.js`의 복제 그림 좌표에는 비대칭 가로 원점 보정 한 항을 더했다. 새 PokeRogue 코드 파일을 복사하지 않았다.
 
-T11에서는 프레임별 불투명 픽셀 수의 중앙값으로 몸 넓이를 맞추고 배율을 1/12 단위로 반올림한다. T09의 합친 상자와 아래 가운데 자리는 유지한다. 새 `sprites/pixels.js`는 픽셀 수·중앙값 계산용 자체 코드다.
+프레임별 불투명 픽셀 수의 중앙값으로 몸 넓이를 맞추고 배율을 1/12 단위로 반올림한다. 합친 상자와 아래 가운데 자리는 유지한다. 새 `sprites/pixels.js`는 픽셀 수·중앙값 계산용 자체 코드다.
 
 `tools/build-pokerogue-boxes.mjs`가 고정 원본의 `src/enums/{species-id,species-form-key}.ts`, `src/data/balance/species/generation-*.ts`를 읽어 `data/pokerogue-sprite-map.json`을 생성한다. 에셋의 `images/pokemon/*.json`, `images/pokemon/back/*.json`에서 sourceSize와 spriteSourceSize 합집합을 추출하고 각 PNG를 풀어 불투명 픽셀 수 중앙값을 더한 `data/pokerogue-boxes.json`은 `embedded:pokerogue-boxes`로 내장한다. 각 방향은 `[sourceW, sourceH, x, y, unionW, unionH, medianOpaquePixels]`다. 이미지 자체나 게임 규칙 코드는 이 표에 포함하지 않는다.
 
@@ -50,22 +50,22 @@ T11에서는 프레임별 불투명 픽셀 수의 중앙값으로 몸 넓이를 
 - `images/ui/{overlay_hp,numbers,bg}.json`
 - `images/statuses_ko.json`, `images/pb.json`
 - `images/pokemon/{25,130}.json`, `images/pokemon/back/{25,130}.json`,
-  `images/pokemon/shiny/{25,130}.json`, `images/pokemon/back/shiny/{25,130}.json` — 개발 페이지 빌드만 (`pokemonAtlases`, 배포 플러그인에는 넣지 않음)
+  `images/pokemon/shiny/{25,130}.json`, `images/pokemon/back/shiny/{25,130}.json` — 배포 플러그인에는 넣지 않음
 
 런타임 직접 로드: plains 등 biome의 `images/arenas/*_{bg,a,b}.png`, 위 아틀라스의 PNG,
 `images/ui/pbinfo_{player,enemy_mini}.png`, 한국어 HP/Lv 라벨, `images/ui/windows/window_1.png`, `images/ui/prompt.png`,
 `audio/se/{pb_rel,hit,hit_strong,hit_weak,faint}.wav`, `audio/cry/<번호>.m4a`, `audio/bgm/battle_wild.mp3`.
 
-글꼴 (CLEAN-1): `fonts/pokemon-emerald-pro.ttf` 를 받지 않고 **조각을 플러그인에 넣는다** — `tools/build-font.mjs` 가 ASCII·한글 음절 전부·우리 문구에 쓴 글자만 남겨
+글꼴: `fonts/pokemon-emerald-pro.ttf` 를 받지 않고 **조각을 플러그인에 넣는다** — `tools/build-font.mjs` 가 ASCII·한글 음절 전부·우리 문구에 쓴 글자만 남겨
 `data/fonts/emerald-ko.woff2` 로 만들고(글자 수를 줄이고 쓰지 않는 레이아웃 표(rtla)를 뺀 것, 그리고 아래 두 글자 외에 글자 모양·힌팅은 그대로), `build/plugins.mjs` `FONT_FILES` 가 base64 로 넣는다.
-**고친 글자 (FONT-GENDER, 2026-11-09)**: ♂(U+2642)·♀(U+2640) 두 글리프의 모양을 우리가 그린 픽셀 그림(`view/gender-mark.js` `GENDER_MARK_BATTLE`, 본편 모양 — ♂ 화살이 오른쪽 위로 비스듬히)으로 바꿨다.
+**고친 글자**: ♂(U+2642)·♀(U+2640) 두 글리프의 모양을 우리가 그린 픽셀 그림(`view/gender-mark.js` `GENDER_MARK_BATTLE`, 본편 모양 — ♂ 화살이 오른쪽 위로 비스듬히)으로 바꿨다.
 글꼴의 16픽셀 격자(64단위 한 픽셀)에 9픽셀 높이, 기준선 위. ♂ 너비 6 → 9픽셀, ♀ 6 그대로. 다른 글리프는 그대로.
 내장 글꼴이 안 올라갈 때만 원본 TTF 를 직접 받는다. 이 글꼴의 권리 표기는 글꼴 파일 name 표의 것: "Pokémon Emerald Pro", Copyright crystalwalrein 2013,
 FontStruct 로 만듦, **CC BY-SA 3.0** (http://creativecommons.org/licenses/by-sa/3.0/). 조각에도 name 표를 전부 남긴다. 조각은 원본을 고친 것(글자 줄이기 + 위 두 글자 모양)이므로 같은 조건(CC BY-SA 3.0, 저작자 표시, 고친 것 표시 — 이 글과 THIRD-PARTY-NOTICES.md 1.8)으로 배포한다.
 
 Showdown 그림은 `play.pokemonshowdown.com/sprites/`의 ani → gen5ani → gen5 원본을 사용한다.
 
-## T18 (특성 팝업·능력치 패널·폼 변화·대타)
+## 특성 팝업·능력치 패널·폼 변화·대타
 
 | 우리 파일 | 원본 경로 | 발췌·변경 범위 |
 |---|---|---|
@@ -81,18 +81,18 @@ Showdown 그림은 `play.pokemonshowdown.com/sprites/`의 ani → gen5ani → ge
 `audio/battle_anims/PRSFX- Transform.wav`, `audio/battle_anims/PRSFX- Substitute2.wav`, 그리고 기존 `battle-anims/common-*.json`·`*-charging.json` 이 가리키는 그림·소리.
 `director/text-effects-ko.json` 은 `locales/ko` 의 battler-tags·arena-tag·weather·terrain·ability-trigger·modifier·move-trigger·pokemon-form-battle·status-effect 전체와 battle·fight-ui-handler·pokemon-info 일부를 평탄화한 것 (문장 수정 없음).
 
-## T19 (메가진화·테라스탈)
+## 메가진화·테라스탈
 
 | 우리 파일 | 원본 경로 | 발췌·변경 범위 |
 |---|---|---|
-| `ui/mega-tera.js` | `src/ui/handlers/command-ui-handler.ts`, `src/ui/handlers/fight-ui-handler.ts` | 테라 버튼 자리 (217,-38.7)+(-32,15)·1.3배·타입 프레임, ←/→/결정 흐름, 버튼 칸이면 커서 숨김, 메시지 줄바꿈 910, 기술 메뉴 `cursor_tera` 0.7배. 더블(fieldIndex)·테라 횟수 계산 제거 (감독이 request 로 알려 줌). 메가·Z·울트라버스트 단추와 그 커서는 원본 없음 — 우리 도트(`ui/z-art.js`, PokeRogue 테라 단추·커서의 그림체로 그림. 메가 단추는 원작 키스톤 도구 그림을 참고한 키스톤 — 사용자 2026-11-20). 다이맥스 단추·커서·거다이 표시도 우리 도트 (`ui/z-art.js` dmax_button·cursor_dmax·gmax_mark — 다이맥스 문장 모양을 따라 그림, 원작 그림 복사 없음), 켜짐은 테라 빛을 붉은색으로, 테라와 함께면 단추 칸 하나에 위아래 작은 화살표(우리 도트)로 바꿈 |
+| `ui/mega-tera.js` | `src/ui/handlers/command-ui-handler.ts`, `src/ui/handlers/fight-ui-handler.ts` | 테라 버튼 자리 (217,-38.7)+(-32,15)·1.3배·타입 프레임, ←/→/결정 흐름, 버튼 칸이면 커서 숨김, 메시지 줄바꿈 910, 기술 메뉴 `cursor_tera` 0.7배. 더블(fieldIndex)·테라 횟수 계산 제거 (감독이 request 로 알려 줌). 메가·Z·울트라버스트 단추와 그 커서는 원본 없음 — 우리 도트(`ui/z-art.js`, PokeRogue 테라 단추·커서의 그림체로 그림. 메가 단추는 원작 키스톤 도구 그림을 참고한 키스톤). 다이맥스 단추·커서·거다이 표시도 우리 도트 (`ui/z-art.js` dmax_button·cursor_dmax·gmax_mark — 다이맥스 문장 모양을 따라 그림, 원작 그림 복사 없음), 켜짐은 테라 빛을 붉은색으로, 테라와 함께면 단추 칸 하나에 위아래 작은 화살표(우리 도트)로 바꿈 |
 | `tera.js` | `src/pipelines/glsl/sprite-frag-shader.frag`(191-206행과 도우미 함수), `src/pipelines/sprite.ts`, `src/phases/tera-phase.ts`, `src/ui/battle-info/battle-info.ts`(teraIcon), `src/data/type.ts`(getTypeRgb) | 셰이더의 테라 부분만 PostFX 로 (팔레트·융합·그림자·밤낮 색 제거, 화면 좌표 → 그림 좌표 변환 추가, 무늬 좌표 fract), 정보창 아이콘 자리·색, 테라스탈 순서(애니 → 빛) |
-| `dynamax.js` (D3 시안) | 원본 없음 (PokeRogue 에 다이맥스 배틀 없음) | 우리 연출 — PokeRogue 의 흰 칠하기·배율 트윈(폼 변화·돌아오기) 방식을 빌려 붉게 칠하고 커지기·줄어들기, 거다이 그림은 `changeForm` 으로 바꿈. 붉은 테두리 빛은 우리 임시 연출 (연출 일감 DA2 가 바꿈). 정보창 표시는 없음 (2차 시안) |
+| `dynamax.js` | 원본 없음 (PokeRogue 에 다이맥스 배틀 없음) | 우리 연출 — PokeRogue 의 흰 칠하기·배율 트윈(폼 변화·돌아오기) 방식을 빌려 붉게 칠하고 커지기·줄어들기, 거다이 그림은 `changeForm` 으로 바꿈. 붉은 테두리 빛은 우리 연출. 정보창 표시는 없음 |
 
 런타임 직접 로드 추가: `images/ui/button_tera.png`(+JSON 내장, `embedded:view`), `images/ui/cursor_tera.png`, `images/ui/icon_tera.png`, `images/effects/tera.png`,
 그리고 기존 `battle-anims/common-terastallize.json` 이 가리키는 그림·소리.
 
-## T21 (가방 화면·볼 던지기·도구 대상 고르기)
+## 가방 화면·볼 던지기·도구 대상 고르기
 
 | 우리 파일 | 원본 경로 | 발췌·변경 범위 |
 |---|---|---|
@@ -105,7 +105,7 @@ Showdown 그림은 `play.pokemonshowdown.com/sprites/`의 ani → gen5ani → ge
 런타임 직접 로드 추가: `images/items.png`, `images/effects/pb_particles.png`, `audio/se/{pb_throw,crit_throw,pb_catch,pb_bounce_1,pb_move,pb_lock}.wav`. 볼 그림은 기존 `images/pb.png`(pb·gb·ub·mb·lb, 나머지 21종은 아래 "볼 그림" 절의 `ball-art.js` 가 덧붙여 그린다).
 `director/text-bag-ko.json` 은 `locales/ko` 의 battle(singleWildAppeared·pokemonCaught·pokemonBrokeFree·noPokeballTrainer·noPokeballForce·regainHealth·ppHealBerry)·party-ui-handler(anyEffect·hasEnergy)·status-effect(*.heal) 를 뽑은 것 (문장 수정 없음).
 
-## T23 (경험치·레벨업·기술 배우기·진화)
+## 경험치·레벨업·기술 배우기·진화
 
 | 우리 파일 | 원본 경로 | 발췌·변경 범위 |
 |---|---|---|
@@ -121,7 +121,7 @@ Showdown 그림은 `play.pokemonshowdown.com/sprites/`의 ani → gen5ani → ge
 `images/arenas/default_bg.png`, `images/effects/evo_sparkle.png`, `images/effects/evo_bg.mp4`(<video>, 못 받으면 없이), `audio/se/{exp,level_up,level_up_fanfare,charge,beam,sparkle,shine}.wav`,
 `audio/bgm/bw/{evolution,evolution_fanfare}.mp3`. `director/text-exp-ko.json` 은 `locales/ko` battle·menu 일부와 move.json 의 effect(기술 설명, Showdown id 로 묶음) — 문장 수정 없음.
 
-## T27 (도망가기)
+## 도망가기
 
 | 우리 파일 | 원본 경로 | 발췌·변경 범위 |
 |---|---|---|
@@ -129,7 +129,7 @@ Showdown 그림은 `play.pokemonshowdown.com/sprites/`의 ani → gen5ani → ge
 
 런타임 직접 로드 추가: `audio/se/flee.wav`. 문구는 `locales/ko/battle.json` 의 runAwaySuccess·runAwayCannotEscape·noEscapeTrainer·noEscapePokemon·noEscapeFlee·escapeVerbFlee (`director/text-ko.json`, 문장 수정 없음).
 
-## T29 (바이옴 · 배틀 시작 연출)
+## 바이옴 · 배틀 시작 연출
 
 | 우리 파일 | 원본 경로 | 발췌·변경 범위 |
 |---|---|---|
@@ -141,12 +141,12 @@ Showdown 그림은 `play.pokemonshowdown.com/sprites/`의 ani → gen5ani → ge
 빌드에 새로 넣은 데이터 (`embedded:view` 의 `FIELD_ATLASES_GZ_B64`, gzip+base64 26KB): 트레이너 308개·움직이는 바이옴 4개의 프레임 자리.
 런타임 직접 로드 추가: `images/arenas/<바이옴>_{bg,a,b,b_1,b_2,b_3}.png`(고른 바이옴만), `images/trainer/<상대 트레이너>.png`, `images/trainer/trainer_{m,f}_back{,_pb}.png`(고른 쪽만), `audio/bgm/<바이옴>.mp3`(야생 + 바이옴을 고른 경우).
 
-## T30 (파티 화면 "능력치를 본다" — 요약 화면)
+## 파티 화면 "능력치를 본다" — 요약 화면
 
 | 우리 파일 | 원본 경로 | 발췌·변경 범위 |
 |---|---|---|
 | `ui/summary.js` (새 파일) | `src/ui/handlers/summary-ui-handler.ts`(SummaryUiMode.DEFAULT: setup·show·processInput·setCursor·populatePageContainer PROFILE/STATS/MOVES·showStatus/hideStatus·showMoveSelect/hideMoveSelect), `party-ui-handler.ts`(processSummaryOption) | 좌표·글자 모양·페이지 밀기(214, 250ms)·↑↓ 파티원·개체값 보기 그대로. 뺀 것: 사탕·우승 리본·행운·퓨전·패시브·지닌 도구 아이콘·메모 둘째 줄(만난 곳)·기술 순서 바꾸기/잊기·UI 효과음·그림 셰이더(이로치 색·테라 빛). 터치 조작(밀기·탭 글자·머리글)은 원본에 없어 새로 씀 |
-| `ui/learn-move.js` | (T23) `summary-ui-handler.ts` | 기술 쪽 조립을 `buildMoveEffect`·`buildMovesPage`·`MoveDetails` 로 떼어 요약 화면과 같이 씀. DEFAULT 모드 다섯째 줄("그만둔다")·hideMoveSelect·효과 창 보임 상태(moveEffectsVisible) 추가, 글자 모양 SUMMARY_STATS(_PINK/_BLUE/_GOLD)·SUMMARY_RED·금색 도감 번호·성별 색 추가 |
+| `ui/learn-move.js` | `summary-ui-handler.ts` | 기술 쪽 조립을 `buildMoveEffect`·`buildMovesPage`·`MoveDetails` 로 떼어 요약 화면과 같이 씀. DEFAULT 모드 다섯째 줄("그만둔다")·hideMoveSelect·효과 창 보임 상태(moveEffectsVisible) 추가, 글자 모양 SUMMARY_STATS(_PINK/_BLUE/_GOLD)·SUMMARY_RED·금색 도감 번호·성별 색 추가 |
 | `ui/party.js` | `party-ui-handler.ts`(addCommonOptions 의 SUMMARY) | 칸 메뉴 "그만둔다" 앞에 "능력치를 본다" (칸에 summary 가 있을 때, 기술 고르기 모드 제외), 요약 화면이 열려 있는 동안 키를 넘김 (몇 줄) |
 
 빌드에 새로 넣은 JSON: 없음 (`summary_moves_cursor`·`button_tera` 아틀라스는 이미 `embedded:view`).
@@ -154,10 +154,10 @@ Showdown 그림은 `play.pokemonshowdown.com/sprites/`의 ani → gen5ani → ge
 `images/ui/text_images/ko/summary/summary_{tabs_1,tabs_2,dexnb_label_overlay_shiny,profile_profile_title,profile_ability,profile_memo_title,stats_item_title,stats_stats_title,stats_exp_title,stats_expbar_title}_ko.png`
 (요약 화면을 처음 열 때). `director/text-summary-ko.json`(`tools/extract-summary-text.mjs`) 은 `locales/ko` 의 nature.json(성격 이름 25)·pokemon-summary.json natureFragment·ability.json description(Showdown 특성 id 로 묶음) — 문장 수정 없음.
 
-**T36 추가**: `flow-extras.js` — `src/phases/battle-phase.ts`(showEnemyTrainer 의 x −16·y +16·alpha 1·750ms), `src/phases/attempt-capture-phase.ts`(잡았다 확인 뒤 hideInfo).
+**추가**: `flow-extras.js` — `src/phases/battle-phase.ts`(showEnemyTrainer 의 x −16·y +16·alpha 1·750ms), `src/phases/attempt-capture-phase.ts`(잡았다 확인 뒤 hideInfo).
 `ui/message-codes.js` — `src/ui/handlers/message-ui-handler.ts`(@c/@d/@s/@f 풀기, delayMap·soundMap 동작), `src/utils/common.ts`(getFrameMs). 글자 자리 세는 방식(공백 제외)은 자체.
 
-## T35 (화면 다듬기)
+## 화면 다듬기
 
 | 우리 파일 | 원본 경로 | 발췌·변경 범위 |
 |---|---|---|
@@ -171,7 +171,7 @@ Showdown 그림은 `play.pokemonshowdown.com/sprites/`의 ani → gen5ani → ge
 
 빌드에 새로 넣은 데이터: 없음. 런타임 직접 로드 추가: `images/effects/pb_particles.png` 를 준비(preload) 때 받는다 (예전엔 볼을 던질 때만).
 
-## MOVE-REMINDER (기술 떠올리기, 2026-11-03)
+## 기술 떠올리기
 
 | 우리 파일 | 원본 경로 | 발췌·변경 범위 |
 |---|---|---|
@@ -202,7 +202,7 @@ Showdown 그림은 `play.pokemonshowdown.com/sprites/`의 ani → gen5ani → ge
 
 ## 볼 그림 (PokeRogue 에 없는 볼 21종)
 
-public PR #75 (EVSkyFall) 에서 가져옴 (0.1.1). 가방 목록(`ui/bag.js`)·요약(`ui/summary.js`)·배우기 화면도 볼은 이 시트에서 그린다 (`ui/bag.js` ballFrame).
+PR #75 (EVSkyFall) 에서 가져옴 (0.1.1). 가방 목록(`ui/bag.js`)·요약(`ui/summary.js`)·배우기 화면도 볼은 이 시트에서 그린다 (`ui/bag.js` ballFrame).
 
 | 우리 파일 | 원본 경로 | 발췌·변경 범위 |
 |---|---|---|

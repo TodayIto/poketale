@@ -47,12 +47,12 @@
     "item_flavor_text.en.csv": {
       "from": "item_flavor_text.csv",
       "sha256_of_source": "f85281c97e4a423fb6ae673a3d2cfab116ac2e7bb9fcdecfb43ac8b1e1fb8676",
-      "rule": "language_id=9 (영어) 행 중 도구마다 version_group_id 가 가장 큰 한 줄만. 행 내용은 그대로 (도구의 영어 공식 설명 — 공개 PR #10, 사용자 2026-11-19)"
+      "rule": "language_id=9 (영어) 행 중 도구마다 version_group_id 가 가장 큰 한 줄만. 행 내용은 그대로 (도구의 영어 공식 설명)"
     },
     "item_flavor_text.gen2-5.csv": {
       "from": "item_flavor_text.csv",
       "sha256_of_source": "f85281c97e4a423fb6ae673a3d2cfab116ac2e7bb9fcdecfb43ac8b1e1fb8676",
-      "rule": "학습장치(item_id 193) 행 중 version_group_id 3~14 (2~5세대 게임)의 language_id=3 (한국어)·9 (영어) 행 전부. 행 내용은 그대로 (2~5세대 채팅에서 지니는 도구인 학습장치의 그 세대 공식 설명 — 사용자 2026-11-22 4-5). 한국어 행은 원본에 없음"
+      "rule": "학습장치(item_id 193) 행 중 version_group_id 3~14 (2~5세대 게임)의 language_id=3 (한국어)·9 (영어) 행 전부. 행 내용은 그대로 (2~5세대 채팅에서 지니는 도구인 학습장치의 그 세대 공식 설명). 한국어 행은 원본에 없음"
     }
   },
   "normalization": "UTF-8, CRLF normalized to LF before hashing"

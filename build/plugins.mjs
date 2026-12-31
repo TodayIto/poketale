@@ -401,7 +401,7 @@ export function phaserBuildOptions(extra = {}) {
 	return {
 		stdin: { contents: "module.exports = () => require('phaser');", resolveDir: process.cwd(), sourcefile: 'phaser-prelude.js' },
 		bundle: true, minify: true, keepNames: false, format: 'iife', globalName: PHASER_VAR,
-		platform: 'browser', target: 'es2022', charset: 'utf8', write: false, plugins: [phaserSlim], ...extra,
+		platform: 'browser', target: 'es2022', charset: 'ascii', write: false, plugins: [phaserSlim], ...extra,
 	};
 }
 
@@ -411,7 +411,7 @@ export function battleBuildOptions(extra = {}) {
 		entryPoints: ['plugin/battle/main.js'], bundle: true, minify: true, keepNames: true, format: 'iife',
 		platform: 'browser', target: 'es2022', write: false,
 
-		charset: 'utf8',
+		charset: 'ascii', // buildBattle narrow
 		plugins: [showdownBrowser, phaserFromPrelude, embeddedAnims, embeddedLevelUp, embeddedViewBattle, embeddedPokerogueBoxes, embeddedExp, embeddedExpText, slimNames, slimAiMoveTable],
 		...extra,
 	};
@@ -423,8 +423,14 @@ export const LICENSE_HEADER = `// SPDX-License-Identifier: AGPL-3.0-only
 // Third-party notices: THIRD-PARTY-NOTICES.md in the source
 `;
 
+function narrow(text) {
+	const raw = text.match(/\.raw`(?:[^`\\]|\\[^])*`/g)?.find(template => /[^\x00-\xff]/.test(template));
+	if (raw) throw new Error(`String.raw with letters the build would change: ${raw.slice(0, 80)}`);
+	return text.replace(/[^\x00-\xff]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+}
+
 // Bundle license notices, Phaser and the plugin.
 export async function buildBattle(extra = {}) {
 	const [phaser, main] = await Promise.all([build(phaserBuildOptions(extra)), build(battleBuildOptions(extra))]);
-	return { code: `${LICENSE_HEADER}${phaser.outputFiles[0].text}\n${main.outputFiles[0].text}`, phaser, main };
+	return { code: `${LICENSE_HEADER}${narrow(phaser.outputFiles[0].text)}\n${narrow(main.outputFiles[0].text)}`, phaser, main };
 }

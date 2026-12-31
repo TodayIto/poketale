@@ -4,7 +4,7 @@
 import { extraScore, EXTRA_MOVES } from './extra-moves.js';
 import table from './pokerogue-moves.json' with { type: 'json' };
 import { hpRatio, typeEffectiveness } from './matchup.js';
-import { moveCategory } from '../engine/later-moves.mjs'; // a later move's own category in generations 1-3 (0.1.0 G1b)
+import { moveCategory } from '../engine/later-moves.mjs'; // a later move's own category in generations 1-3
 
 export const MOVE_TABLE = table.moves;
 const STATUS_EFFECT_CHANCE_EXCEPT = new Set(['orderup', 'electroshot']); // ab-attrs.ts 1291

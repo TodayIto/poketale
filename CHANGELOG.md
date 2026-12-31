@@ -2,6 +2,16 @@
 
 Version links open the corresponding public commits. Dates are in UTC.
 
+## 1.0.1 — 2026-12-31
+
+- Long chats and chats with many Pokémon use much less memory. On a PC, peak memory dropped from about 1.3 GB to 0.6 GB when opening a chat with 4,000 messages, and from about 1.4 GB to 0.5 GB when opening a chat with 100 Pokémon.
+- The panel no longer builds up memory with long use. Map pictures are loaded only while they are shown.
+- **Battle style** (**Set** or **Switch**) now follows the setting at the start of a battle, even if you change it after the battle card appears. **Retry** works the same way. Battles already in progress are unchanged.
+- If the map download fails again, the message and **Try again** stay on screen.
+- Fixed Pokémon generations going wrong after **Turn Map Off**. Chats saved with the wrong generation while the map was on are corrected the next time they save.
+
+**Upgrading from 1.0.0** — Keep playing with your existing saves. Chats played on 1.0.1 still open on 1.0.0 if you go back. The plugin file is about 0.5 MB larger than 1.0.0.
+
 ## [1.0.0](https://github.com/TodayIto/poketale/commit/07dab84b4f8fb2b1ddc5af60b4d764e0b9ba87b7) — 2026-12-30
 
 - **Travel → Map &amp; Journey** shows your position and the places you’ve visited across 12 areas, including the Sevii Islands, Kitakami and Blueberry Academy. Choose a destination to see how to reach it. Walk, Surf, Fly or take a ship, then continue the trip in chat.

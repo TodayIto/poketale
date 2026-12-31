@@ -416,7 +416,7 @@ export function sceneLines(read, namer, sides = {}, { battle = null, previous = 
           if (next?.type === 'heal' && key(next.mon) === id && next.delta >= 50) {
             add(() => `${used()} on ${name(m)} → ${hp(next)}`);
           } else {
-            // A single small use retains 026 B-2's existing bag sentence.
+            // A single small use keeps the existing bag sentence.
             repeat(`item:${owner(m)}:${e.item}`, n => n > 1 ? used() + times(n) : singleItem(e));
           }
           break;

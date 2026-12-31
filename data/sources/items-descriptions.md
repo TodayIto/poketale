@@ -1,6 +1,6 @@
 # 가방 도구 설명 출처
 
-[기존 PokeAPI 고정본](pokeapi/source.json)의 한국어·영어 공식 설명을 우선한다. 원 PR #80이 직접 쓴 문구 중 이 고정본에 해당 언어의 원문이 없는 항목은 아래 자료에서 찾은 원문을 [보충 데이터](items-official-extra.json)에 기록했다. 표시용 줄바꿈과 2세대의 텍스트 종결 기호만 제거했다.
+[기존 PokeAPI 고정본](pokeapi/source.json)의 한국어·영어 공식 설명을 우선한다. 이 고정본에 해당 언어의 원문이 없는 항목은 아래 자료에서 찾은 원문을 [보충 데이터](items-official-extra.json)에 기록했다. 표시용 줄바꿈과 2세대의 텍스트 종결 기호만 제거했다.
 
 | 원작 | 한국어 | 영어 | 출처 |
 | --- | ---: | ---: | --- |
@@ -147,7 +147,7 @@
 
 [한국어 이름](https://github.com/tanripj/pokemon_text_dumps/blob/d67e1c3cbcf56571b84b1951a4d2dfc6619dc468/sv/3.0.1/gametext/sv-3.0.1_gametext_korean.txt#L15081-L15085) · [한국어 설명](https://github.com/tanripj/pokemon_text_dumps/blob/d67e1c3cbcf56571b84b1951a4d2dfc6619dc468/sv/3.0.1/gametext/sv-3.0.1_gametext_korean.txt#L12520-L12524) · [영어 이름](https://github.com/tanripj/pokemon_text_dumps/blob/d67e1c3cbcf56571b84b1951a4d2dfc6619dc468/sv/3.0.1/gametext/sv-3.0.1_gametext_english.txt#L15081-L15085) · [영어 설명](https://github.com/tanripj/pokemon_text_dumps/blob/d67e1c3cbcf56571b84b1951a4d2dfc6619dc468/sv/3.0.1/gametext/sv-3.0.1_gametext_english.txt#L12520-L12524)
 
-원작 한국어의 버프 이름은 `반짝반짝 파워`다. 여정 탭에는 기획서의 표기 `빛나는 파워`를 사용한다. [원작 한국어](https://github.com/tanripj/pokemon_text_dumps/blob/d67e1c3cbcf56571b84b1951a4d2dfc6619dc468/sv/3.0.1/gametext/sv-3.0.1_gametext_korean.txt#L25954)
+원작 한국어의 버프 이름은 `반짝반짝 파워`다. 이 게임의 여정 탭에는 `빛나는 파워`로 적는다. [원작 한국어](https://github.com/tanripj/pokemon_text_dumps/blob/d67e1c3cbcf56571b84b1951a4d2dfc6619dc468/sv/3.0.1/gametext/sv-3.0.1_gametext_korean.txt#L25954)
 
 ## 직접 쓴 설명
 

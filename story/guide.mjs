@@ -13,7 +13,7 @@ export function guideLines(info, mode = true) {
   else {
     const scenes = info.form === 'scenes';
     for (const [i, line] of GUIDE_CORE.entries()) {
-      if (scenes && i === 5) continue; // C6
+      if (scenes && i === 5) continue;
       if (scenes && i === 1) {
         lines.push(info.lines >= 21 ? GUIDE_AMOUNT[2].text : 'Make each line its own vivid moment.');
         if (info.lines <= 8) lines.push('Build the scene around these lines, using only the moves they name.');
@@ -42,7 +42,7 @@ export function guideShows(read, { raid = false } = {}) {
     else if (e.type === 'move' && e.z) found.add('zmove');
     else if (['mega', 'burst', 'dynamax', 'tera'].includes(e.type)) found.add(e.type);
   }
-  if (raid) found.add(raid === 'tera' ? 'teraRaid' : 'raid'); // a Tera raid (public PR #85): its own line
+  if (raid) found.add(raid === 'tera' ? 'teraRaid' : 'raid'); // a Tera raid: its own line
   return SHOWS.filter(key => found.has(key)).join(' ');
 }
 

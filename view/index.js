@@ -111,7 +111,7 @@ export async function createBattleView(options) {
 
   view.dynamax = (side, options) => life.run(() => { if (!POSITIONS.includes(side)) throw new Error(`Invalid side: ${side}`); return scene.dynamax.dynamax(side, options); });
   view.undynamax = (side, options) => life.run(() => { if (!POSITIONS.includes(side)) throw new Error(`Invalid side: ${side}`); return scene.dynamax.undynamax(side, options); });
-  // Ball throw (view-api.md). The bag menu opens via chooseAction's bag
+  // Ball throw. The bag menu opens via chooseAction's bag
   view.throwBall = (...args) => life.run(() => throwBall(scene, ...args));
 
   view.runAway = () => life.run(() => runAway(scene));

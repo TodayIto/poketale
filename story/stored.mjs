@@ -14,5 +14,18 @@ export function readStored(raw, { v = 1, shape = () => true } = {}) {
   return shape(value) ? { status: 'ok', value } : { status: 'corrupt', value: null };
 }
 
+export function readKept(read, size) {
+  const kept = [];
+  const take = raw => { const at = kept.findIndex(row => row.raw === raw); return at < 0 ? null : kept.splice(at, 1)[0]; };
+  const put = (raw, result) => { take(raw); kept.unshift({ raw, result }); kept.length = Math.min(kept.length, size); return result; };
+  const get = raw => {
+    if (typeof raw !== 'string') return read(raw);
+    const row = take(raw);
+    if (row) kept.unshift(row);
+    return row ? row.result : put(raw, read(raw));
+  };
+  return Object.assign(get, { put });
+}
+
 /** Whether the value is a plain object (for shape checks) */
 export const isRecord = value => !!value && typeof value === 'object' && !Array.isArray(value);

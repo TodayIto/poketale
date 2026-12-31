@@ -12,7 +12,7 @@ const PACK = new URL('view/anims/pack/', ROOT);
 export const OUT = new URL('view/anims/z/', ROOT);
 
 export const Z_ANIMS = [
-  // the 18 type Z-moves (0.1.0 Z step 2a)
+  // the 18 type Z-moves
   'breakneck-blitz', 'inferno-overdrive', 'hydro-vortex', 'gigavolt-havoc', 'bloom-doom', 'subzero-slammer', 'all-out-pummeling',
   'acid-downpour', 'tectonic-rage', 'supersonic-skystrike', 'shattered-psyche', 'savage-spin-out', 'continental-crush',
   'never-ending-nightmare', 'devastating-drake', 'black-hole-eclipse', 'corkscrew-crash', 'twinkle-tackle',

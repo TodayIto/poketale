@@ -21,7 +21,7 @@ CSV의 `local_language_id=3`은 한국어, `9`는 영어다. 이름표에 필요
 CSV 내용은 그대로 두고 CRLF 줄바꿈만 LF로 정규화했다. `source.json`에 CSV와 라이선스의 SHA-256을 기록했다.
 빌더는 네트워크 없이 체크섬을 확인한 뒤 실행한다. 위 판의 vendor가 준비되어 있으면 별도 다운로드가 필요 없다.
 
-생성 규칙과 예외는 `tools/build-names.mjs`, 소비자 API는 `names/README.md`에 있다.
+생성 규칙과 예외는 `tools/build-names.mjs`에 있다.
 
 `pokemon_species.csv`(같은 고정 커밋)는 포획률(`capture_rate`)용이다. `tools/build-catch-rates.mjs` 가 체크섬을 확인하고
 `data/catch-rates.json`(도감 번호 → 포획률)을 만든다. Showdown 데이터에는 포획률이 없다.

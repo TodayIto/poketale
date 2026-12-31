@@ -10,7 +10,7 @@ import { checkLang, DEFAULT_LANG } from './lang.js';
 import { loadExpText } from './steps-exp.js';
 import { gimmickSuffix, specGimmicks, maxEntries, maxDeniedSource } from './steps-mega.js';
 import { formatRules } from '../engine/rules.mjs';
-import { battleRuleGen } from '../engine/generation.mjs'; // the battle's rule generation (0.1.0 G2 - steps-mega.js specGimmicks)
+import { battleRuleGen } from '../engine/generation.mjs'; // the battle's rule generation (steps-mega.js specGimmicks)
 import { commitChoice } from '../ai/commit.js';
 import { twinSeat } from '../engine/seats.mjs';
 import { positionAt } from './read.js';

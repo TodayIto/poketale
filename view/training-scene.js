@@ -121,7 +121,7 @@ export function trainingScene(options = {}) {
   const tb = q(h) + 2, th = tall ? 28 : 16, tx = tall ? 10 : 12;
   const tuft = f => P(gd, oval(tx, tb, 10, 4) + blades(c, tx, tb, th, 5, f, -1)) + P(gm, blades(c, tx + 2, tb, th * 0.7, 3, f, -1));
   const L5 = twoFrames(c, tuft(0), tuft(1), 2.6);
-  // -- L6: at night two or three fireflies at the sides, low over the yard
+  // -- at night two or three fireflies at the sides, low over the yard
   let L6 = '';
   if (night) {
     for (let i = 0; i < 3; i++) {

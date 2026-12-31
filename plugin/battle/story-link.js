@@ -1,4 +1,5 @@
 import * as sim from '../../engine/browser-engine.mjs';
+import { listen } from '../listeners.js';
 import { findBlocks, findTags, findMarks, markText, parseBattle, parseAct, actBlock, actsIn, hashKey, messageId, battlesIn, battlesFromBlocks, blockAnchorIn, stripForPrompt, blockCutsFromBlocks, hasBlocks, shopsFromBlocks, zonesFromBlocks, blockScene } from '../../story/blocks.mjs';
 import { readTable, writeTable, tableStatus, createFolds, applyBattles, toEngineSpec, pruneTable, stateVars, computeState, nextStageSpec, battlesBefore, stageOf, backToBack, battleRecord, hatchedParty, toolsIn, ownsExpShare, levelUpMoves, blockShape, partyMoved, inPartyOrder, leadOver, withBag, crossEra, abilityRecord, inRule, formatNumbers } from '../../story/state.mjs';
 import { progressDue, rebuildProgress, stateHistory, syncProgress } from '../../story/state.mjs';
@@ -56,7 +57,7 @@ import { createFetchBytes } from './fetch-bytes.js';
 import { viewPictureWays } from './picture-route.js'; // the picture route the battle view takes (pictureWays option)
 import { createReplyWatch } from './reply-watch.js';
 import { showFrame, frameHidden } from './stage.js'; // window placement = the chat column
-import { deviceStore, DEVICE_SETTINGS, deviceValue, withDevice, sharedPart, deviceSettings, deviceShift } from './device-store.js'; // this device's panel choices (public PR #7)
+import { deviceStore, DEVICE_SETTINGS, deviceValue, withDevice, sharedPart, deviceSettings, deviceShift } from './device-store.js'; // this device's panel choices
 import { panelLift } from '../../story/panel-html.mjs'; // the widest a dragged panel may go
 import { DEFAULT_SETTINGS, DEFAULT_LOOK, settingsUnreadable, LANG_OPEN, hostLang, initialSendFormat, loadSettings, saveSettings, normalizeSettings, SEND_FORMATS, DIFFICULTIES, PANEL_OPEN_CHOICES, mountSettings, mountPreparing, botEnabled, botKey, botsSwitched, lookOf, chosenGender, adoptOldLook, commandsOn, auxOn, IMPORT_NAMES_SHOWN, volumeFeed } from './settings.js';
 import { mountImportScreen } from './import-screen.js';
@@ -79,7 +80,7 @@ import { battleWallet } from '../../story/wallet-chat.mjs'; // our wallet in a c
 import { GAME_WORLD_VAR, readGameWorld, gameWorldOf, setGameWorld, inGame } from '../../story/game-world.mjs';
 import { loadPicture, savePicture, adoptOldPicture, entryMe } from './my-picture.js';
 import { loadSprite, spritesOf } from './my-sprite.js'; // my own sprites from a zip: the front pose and the back throw
-import { voicePackStore } from './voice-pack-store.js'; // the player's voice packs - this device's store (public PR #12)
+import { voicePackStore } from './voice-pack-store.js'; // the player's voice packs - this device's store
 import { storyCss, sheetCss, SHEET_CLASS } from '../../story/style.mjs';
 import { cardBounds } from '../../story/named.mjs';
 import { opponentPictureWithGender, foePartnerPicture, partnerPicture } from '../../story/trainer-look.mjs'; // card face - the same picture choice as the battle screen
@@ -89,7 +90,7 @@ import { battleNamesIn } from './names.js';
 import { say } from '../../story/screen-text.mjs';
 import { createShopCards, SHOP_ACTIONS } from './shop-card.js'; // shop cards (<pkb-shop> blocks) and their buttons
 import { createZoneCards, ZONE_ACTIONS } from './zone-card.js'; // wild zone cards (<pkb-zone> blocks) and their buttons
-import { safariZoneAt } from '../../story/safari-zone.mjs';
+import { safariZoneAt } from '../../story/safari-zone.mjs'; // a wild battle in the Safari Zone: Safari Balls only in the Bag
 
 const SPRITE = id => `https://play.pokemonshowdown.com/sprites/gen5/${id}.png`;
 const TRAINER = id => `https://play.pokemonshowdown.com/sprites/trainers/${id}.png`;
@@ -130,17 +131,43 @@ const screenNames = lang => battleNamesIn(lang, sim.Dex);
 
 const characters = new Map(); // index:chat id -> chaId
 const botNames = new Map(); // chaId -> name
-async function characterAt(charIndex, chat, { fresh = false } = {}) {
-  const key = `${charIndex}:${chat?.id ?? ''}`;
-  if (!fresh && characters.has(key)) { const chaId = characters.get(key); return { chaId, name: botNames.get(chaId) }; }
-  if (!fresh && gate.bot?.charIndex === charIndex) { characters.set(key, gate.bot.chaId); return { chaId: gate.bot.chaId, name: gate.bot.name }; } // the gate just read this card
+
+const cards = new Map();
+
+const nameNow = async () => { try { return await risuai.parseRisuChat('{{char}}'); } catch { return null; } };
+
+const loreNow = async () => { try { return await risuai.getCurrentLorebookEntries(); } catch { return null; } };
+
+const turnedCompat = (card, lore) => !card.compat && !card.looked && applyCompat(lore, false).found.length > 0;
+/** looked: read because of its lore now (turnedCompat) */
+function keepCard(charIndex, character, { looked = false } = {}) {
+
+  const looks = Object.fromEntries([true, false].map(on => { const { lore: _, ...look } = applyCompat(character.globalLore, on); return [on, look]; }));
+  const card = { charIndex, looked, chaId: character.chaId ?? null, name: typeof character.name === 'string' ? character.name : '',
+    compat: looks.false.found.length > 0, looks, // a compatible bot's card (offChat: its entries back to its own)
+    chats: new Set((Array.isArray(character.chats) ? character.chats : []).map(chat => chat?.id).filter(Boolean)) };
+  cards.set(charIndex, card);
+  if (card.chaId) botNames.set(card.chaId, card.name);
+  return card;
+}
+const cardHolds = (card, chat) => !!card && (!chat?.id || card.chats.has(chat.id));
+
+async function characterAt(charIndex, chat, { fresh = false, read = false } = {}) {
+  const key = `${charIndex}:${chat?.id ?? ''}`, card = cards.get(charIndex);
+  if (!fresh && !read && characters.has(key)) { const chaId = characters.get(key); return { chaId, name: botNames.get(chaId) }; }
+  let turned = false;
+  if (!read && cardHolds(card, chat) && (fresh ? await nameNow() === card.name : gate.bot?.charIndex === charIndex)) {
+
+    const lore = fresh ? await loreNow() : [];
+    turned = Array.isArray(lore) && turnedCompat(card, lore);
+    if (Array.isArray(lore) && !turned) { characters.set(key, card.chaId); return { chaId: card.chaId, name: card.name, ...(fresh ? { lore: card.compat ? lore : [] } : {}) }; }
+  }
   const character = await risuai.getCharacterFromIndex(charIndex).catch(() => null);
   if (!character) return null;
-  const info = { chaId: character.chaId ?? null, name: typeof character.name === 'string' ? character.name : '', lore: character.globalLore };
-  characters.set(key, info.chaId);
-  botNames.set(info.chaId, info.name);
-  if (gate.bot?.charIndex === charIndex) gate.bot = { ...gate.bot, chaId: info.chaId, name: info.name }; // a fresh read (input, settings): the gate takes a new name too
-  return info;
+  const { chaId, name, compat } = keepCard(charIndex, character, { looked: turned });
+  characters.set(key, chaId);
+  if (gate.bot?.charIndex === charIndex) gate.bot = { charIndex, chaId, name, compat }; // a fresh read (input, settings): the gate takes a new name too
+  return { chaId, name, lore: character.globalLore };
 }
 
 async function isGreeting(pass, text) {
@@ -181,7 +208,20 @@ const targetOf = (charIndex, chatIndex, chat, character) => {
 /** Name of one chat - by position for a chat that had no chat id */
 const idOf = target => `${target.chaId}:${chatKey(target)}`;
 
-const textKey = chat => JSON.stringify((chat?.message ?? []).map(m => [m?.chatId ?? null, String(m?.data ?? '')]));
+const NUMBERED = 9;
+const numbered = [];
+let numbers = 0;
+function numberOf(name, parts) {
+  const at = numbered.findIndex(row => row.name === name && row.parts.length === parts.length && row.parts.every((part, i) => part === parts[i]));
+  const row = at < 0 ? { name, parts, n: ++numbers } : numbered.splice(at, 1)[0];
+  numbered.unshift(row);
+  numbered.length = Math.min(numbered.length, NUMBERED);
+  return row.n;
+}
+const textNumber = (id, chat) => numberOf(`${id}:text`, (chat?.message ?? []).flatMap(m => [m?.chatId ?? null, String(m?.data ?? '')]));
+const partsNumber = (name, vars) => numberOf(name, vars.flatMap(([key, value]) => [key, typeof value === 'object' ? JSON.stringify(value) : value]));
+const varsNumber = (id, chat) => partsNumber(`${id}:vars`, Object.entries(chat?.scriptstate ?? {}).filter(([k]) => k.startsWith('$pkb_') || stateVars().includes(k))
+  .sort(([a], [b]) => (a < b ? -1 : 1)));
 
 const unreadableChat = chat => [tableStatus(chat), saveStatus(chat), acts.queueStatus(chat), readImports(chat).status, readSettingChanges(chat).status, readBattlesOff(chat).status,
   readBattleRule(chat).status, readChatRules(chat).status].some(isUnreadable);
@@ -207,7 +247,7 @@ function makePass(charIndex, chatIndex, chat, character, seq) {
     get lastBattleKey() { return this.survey.lastBattleKey; },
     get save() { return memo('save', () => readSave(chat)); },
     get last() { return memo('last', () => readLast(chat)); },
-    get text() { return memo('text', () => textKey(chat)); },
+    get text() { return memo('text', () => textNumber(this.id, chat)); },
 
     get readAt() {
       return memo('readAt', () => {
@@ -229,8 +269,7 @@ function makePass(charIndex, chatIndex, chat, character, seq) {
 
     get key() {
 
-      return memo('key', () => JSON.stringify([this.id, this.text, otherBotChat(chat),
-        Object.entries(chat.scriptstate ?? {}).filter(([k]) => k.startsWith('$pkb_') || stateVars().includes(k)).sort(([a], [b]) => (a < b ? -1 : 1))]));
+      return memo('key', () => JSON.stringify([this.id, this.text, otherBotChat(chat), varsNumber(this.id, chat)]));
     },
 
     computed() { return memo('computed', () => storyCtx().then(ctx => acts.pendingState(chat, ctx, { survey: this.survey }))); },
@@ -272,13 +311,18 @@ async function gateBot(where) {
   if (where && gate.key !== chatKey(where)) return true; // not the chat judged now (a send's late re-read): the open chat's card stays
   gate.bot = null;
   if (!where) return true;
+
+  const kept = cards.get(where.charIndex);
+  if (kept && botOn(kept.name) && await nameNow() === kept.name) {
+    if (gate.key === chatKey(where)) gate.bot = { charIndex: where.charIndex, chaId: kept.chaId, name: kept.name, compat: kept.compat };
+    return true;
+  }
   let failed = false;
   const character = await risuai.getCharacterFromIndex(where.charIndex).catch(() => { failed = true; return null; });
   if (gate.key !== chatKey(where)) return true;
   if (!character) return !failed;
-  gate.bot = { charIndex: where.charIndex, chaId: character.chaId ?? null, name: typeof character.name === 'string' ? character.name : '',
-    compat: applyCompat(character.globalLore, false).found.length > 0 }; // a compatible bot's card (offChat: its entries back to its own)
-  if (gate.bot.chaId) botNames.set(gate.bot.chaId, gate.bot.name);
+  const { chaId, name, compat } = keepCard(where.charIndex, character);
+  gate.bot = { charIndex: where.charIndex, chaId, name, compat };
   const list = `${gate.bot.chaId}|${Array.isArray(character.chats) ? character.chats.length + '|' + character.chats.map(chat => chat?.id ?? '').join('|') : ''}`;
   if (gate.lists.get(where.charIndex) !== list) {
     gate.lists.set(where.charIndex, list);
@@ -306,6 +350,7 @@ function gateAt(where) {
 async function judgeChat(where, key) {
   if (key !== gate.key) {
     zones.clearHtml();
+    if (gate.where?.charIndex !== where?.charIndex) cards.clear(); // another bot: renamed or changed meanwhile, for all we know
     gate.key = key; gate.where = where;
     const read = await gateBot(where), current = gate.key === key;
     if (current && !read) gate.key = undefined; // the card could not be read: asked again next time
@@ -334,6 +379,28 @@ async function repairSlotChat({ charIndex, chatIndex, chat }) {
   return restoreAnchor(risuai.pluginStorage, chat);
 }
 
+const sameValue = (a, b) => a === b || (!!a && !!b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)
+  && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(key => Object.hasOwn(b, key) && sameValue(a[key], b[key])));
+let readMessages = { id: null, byId: new Map() };
+
+function shareMessages(chat) {
+  if (!chat.id || !Array.isArray(chat.message)) return;
+  const before = readMessages.id === chat.id ? readMessages.byId : new Map(), byId = new Map();
+  chat.message = chat.message.map(message => {
+    const old = message?.chatId ? before.get(message.chatId) : null, kept = old && sameValue(old, message) ? old : message;
+    if (kept?.chatId) byId.set(kept.chatId, kept);
+    return kept;
+  });
+  readMessages = { id: chat.id, byId };
+}
+
+async function endNow() {
+  try {
+    const end = await risuai.parseRisuChat('{{lastmessageid}}\u0001{{lastmessage}}');
+    return /^\d+\u0001/.test(end) ? end : null;
+  } catch { return null; }
+}
+
 /** Reads the chat open now afresh. fresh: the bot name too (characterAt) */
 function readPass(at = null, { fresh = false } = {}) {
   const seq = ++readSeq;
@@ -341,13 +408,15 @@ function readPass(at = null, { fresh = false } = {}) {
   const promise = (async () => {
     const where = at ?? await openIndexes();
     if (!where) return null;
+    const end = await endNow();
     const chat = await chatAt(where.charIndex, where.chatIndex);
     if (!chat) return null;
-    const pass = makePass(where.charIndex, where.chatIndex, chat, await characterAt(where.charIndex, chat, { fresh }), seq);
+    const pass = Object.assign(makePass(where.charIndex, where.chatIndex, chat, await characterAt(where.charIndex, chat, { fresh }), seq), { end, madeAt: Date.now() });
     if (isOn(pass) && await repairSlotChat(pass)) {
       pass.slotRepair = true;
       watchSoon();
     }
+    shareMessages(chat);
 
     if (settingsStatus === 'none') {
       settings = { ...settings, sendFormat: initialSendFormat(chat) };
@@ -364,11 +433,30 @@ function readPass(at = null, { fresh = false } = {}) {
 }
 
 async function sharedPass(text, at = null, { visible = false } = {}) {
+  const asked = readSeq;
   const where = at ?? await openIndexes();
   if (!where) return null;
-  const last = await lastPass;
-  if ((!visible || !screenChanged) && last && last.charIndex === where.charIndex && last.chatIndex === where.chatIndex && (text === undefined || last.has(text))) return last;
+  for (let reading = null; lastPass !== reading;) {
+    reading = lastPass;
+    const last = await reading;
+    if (last && last.charIndex === where.charIndex && last.chatIndex === where.chatIndex
+      && (last.seq > asked || ((!visible || !screenChanged) && (text === undefined || last.has(text))))) return last;
+  }
   return readPass(where);
+}
+
+const growing = new WeakMap();
+
+async function growingPass(text, where) {
+  const last = await lastPass;
+  if (!last?.chat.isStreaming || last.charIndex !== where.charIndex || last.chatIndex !== where.chatIndex || last.has(text) || !last.grows(text)) return null;
+  let made = growing.get(last);
+  if (made?.text !== text) {
+    const chat = { ...last.chat, message: [...last.chat.message.slice(0, -1), { ...last.chat.message.at(-1), data: text }] };
+    made = { text, pass: makePass(last.charIndex, last.chatIndex, chat, { chaId: last.target.chaId, name: last.bot, lore: last.lore }, last.seq) };
+    growing.set(last, made);
+  }
+  return made.pass;
 }
 
 const listeners = new Set();
@@ -639,7 +727,7 @@ async function onDisplay(text) {
   const marked = text.replace(SHOWN_RESULT_RE, '');
   if (!hasBlocks(marked) && !findTags(marked).length && !findMarks(marked).length && !findOocs(marked).length) return plainDisplay(text, open.where);
   // An unchanged card can depend on another message that was just edited.
-  const pass = await sharedPass(text, open.where, { visible: true });
+  const pass = await growingPass(text, open.where) ?? await sharedPass(text, open.where, { visible: true });
   if (!isOn(pass)) return undefined; // Nothing is done in chats of a bot that is off
   const shown = takenOut(pass, marked);
 
@@ -675,7 +763,7 @@ async function onDisplay(text) {
   for (const piece of pieces) {
     let html = '';
     if (piece.what === 'block' && piece.kind === 'battle' && zoneBattlesOf(pass).has(piece.key)) {
-      html = ''; // a zone try's battle: its zone card is its card (0.1.1 zone flow)
+      html = ''; // a zone try's battle: its zone card is its card
     } else if (piece.what === 'block' && piece.kind === 'battle') {
       let view = cardView(pass, piece.key, piece.body);
       if (await facesWaited()) view = cardView(pass, piece.key, piece.body); // a recoloured face just made (colorFace)
@@ -718,7 +806,13 @@ async function plainDisplay(text, where) {
   return html || choices ? withSheet(shown.replace(/\s+$/, '') + html + choices, !!html) : shown !== text ? shown : undefined;
 }
 
-const withSheet = (out, drew = true) => (sheetReady || !drew ? out : `${out.replace(/\s+$/, '')}\n\n<style>${storyCss({ scope: '' })}</style>\n\n`);
+let sheetSoon = null; // until the card styles are on the page, or cannot be
+const SHEET_WAIT_MS = 1000;
+
+async function withSheet(out, drew = true) {
+  if (!sheetReady && drew) await Promise.race([sheetSoon, sleep(SHEET_WAIT_MS)]);
+  return sheetReady || !drew ? out : `${out.replace(/\s+$/, '')}\n\n<style>${storyCss({ scope: '' })}</style>\n\n`;
+}
 
 function chipOpponent(pass, info, lang) {
   if (!info.battle) return info.vs;
@@ -800,9 +894,10 @@ let varsAt = null;
 const HELD = Symbol('held');
 
 const mayWrite = (found, { result = false } = {}) => isOn(found) || result;
-const progressInputKeys = [...stateVars(), BATTLES_OFF_VAR, GAME_WORLD_VAR];
-const progressInputsOf = chat => JSON.stringify(progressInputKeys.map(key => chat.scriptstate?.[key] ?? null));
-const progressRecoveryKey = chat => JSON.stringify([progressInputsOf(chat), chat.scriptstate?.[PROGRESS_VAR] ?? null]);
+const progressInputKeys = [...stateVars(), BATTLES_OFF_VAR, GAME_WORLD_VAR, MAP_HISTORY];
+
+const progressInputsOf = chat => progressInputKeys.map(key => chat.scriptstate?.[key] ?? null);
+const progressRecoveryKey = chat => [...progressInputsOf(chat), chat.scriptstate?.[PROGRESS_VAR] ?? null];
 const progressWrites = new Map(), progressRefused = new Map();
 const PROGRESS_CHECK_MS = 60_000;
 
@@ -863,7 +958,7 @@ function progressReadying(id, chat) {
   const note = progressRefusal(id, chat);
   if (note) {
     const retry = note.reconsider;
-    if (!retry || (matchesMessages(retry.messages, chat) && retry.inputs === progressInputsOf(chat))) return false;
+    if (!retry || (matchesMessages(retry.messages, chat) && sameValue(retry.inputs, progressInputsOf(chat)))) return false;
   }
   return progressDue(chat);
 }
@@ -888,7 +983,7 @@ async function checkProgress(pass) {
   if (!note) return;
   if (Date.now() - note.at > PROGRESS_CHECK_MS) { progressWrites.delete(pass.id); return; }
   const again = chat => {
-    if (progressInputsOf(chat) !== note.inputs) return false;
+    if (!sameValue(progressInputsOf(chat), note.inputs)) return false;
     if (progressAfterWrite(chat, note.expected, note.previous) !== 'behind') return false;
     const messages = chatMessages(chat);
     return note.messages.length <= messages.length && note.messages.every((message, i) => sameMessage(message, printMessage(messages[i])));
@@ -919,7 +1014,7 @@ async function writeRecords(found, change, { vars, result: commits = false }) {
   if (result === false) return false;
   acts.settleQueue(found.chat);
   if (on) {
-    const force = gameBefore !== progressInputsOf(found.chat);
+    const force = !sameValue(gameBefore, progressInputsOf(found.chat));
     const due = progressReadying(id, found.chat);
     const expected = (due || force && readProgress(found.chat).status === 'ok') && syncProgress(found.chat, await storyCtx(), { force });
     if (expected) found.progress = expected;
@@ -1127,7 +1222,7 @@ const chatMessages = chat => chat?.message ?? [];
 const printMessage = m => [m?.chatId ?? null, String(m?.data ?? ''), m?.role, m?.time, !!m?.disabled, !!m?.isComment, JSON.stringify(m?.pkbSlotLoad)];
 const slotStart = chat => JSON.stringify([chat.pkbSlotLoad, chat.pkbSlotChatId, chat.pkbSlotSource]);
 const chatPrint = chat => ({ start: slotStart(chat), messages: chatMessages(chat).map(printMessage),
-  lore: JSON.stringify(chat?.localLore ?? null), vars: JSON.stringify(chat?.scriptstate ?? null) });
+  lore: JSON.stringify(chat?.localLore ?? null), vars: { ...chat?.scriptstate } });
 const sameMessage = (before, after) => !!after && before.every((value, index) => value === after[index]);
 function matchesMessages(before, chat) {
   const after = chatMessages(chat);
@@ -1140,7 +1235,7 @@ async function recheck(found) {
   const same = !!now && (now.id ?? null) === found.target.chatId;
   if (same) {
     const base = found.base;
-    if (base.start === slotStart(now) && base.vars === JSON.stringify(now.scriptstate ?? null) && matchesMessages(base.messages, now)) {
+    if (base.start === slotStart(now) && sameValue(base.vars, now.scriptstate ?? {}) && matchesMessages(base.messages, now)) {
       const lore = now.localLore ?? [];
       if (base.lore === JSON.stringify(now.localLore ?? null)) return;
       if (found.mergeLore && JSON.stringify((JSON.parse(base.lore) ?? []).filter(isBattleLore)) === JSON.stringify(lore.filter(isBattleLore))) {
@@ -1155,8 +1250,8 @@ async function recheck(found) {
 }
 
 async function untilQuiet(find, waiting, sending = false, press = null) {
-  while (!press?.taken) {
-    const found = await find();
+  for (let found = null; !press?.taken;) {
+    if (!found || !await waitHolds(idOf(found.target), { sending })) found = await find();
     const wait = found ? quietIn(idOf(found.target), { sending }) : 0;
     if (!wait) return;
     waiting?.();
@@ -1177,17 +1272,20 @@ const strengthBots = new Set();
 
 const compatLine = (work, { sending = false } = {}) => whenQuiet(null, work, { sending }).catch(error => console.warn('[poke-battle] 호환 봇 항목을 맞추지 못함', error));
 
-async function compatAt(charIndex, chaId, on) {
-  const character = await risuai.getCharacterFromIndex(charIndex).catch(() => null);
-  if (!character || character.chaId !== chaId) return false;
-  const result = applyCompat(character.globalLore, on);
-  const first = !compatSeen.has(chaId);
+function notCompat(chaId, first = !compatSeen.has(chaId)) {
   compatSeen.add(chaId);
-  if (!result.found.length) { // not a compatible bot
-    compatStatus.delete(chaId);
-    if (compatBots.delete(chaId) || first) changed();
-    return true;
-  }
+  compatStatus.delete(chaId);
+  if (compatBots.delete(chaId) || first) changed();
+  return true;
+}
+
+async function compatAt(charIndex, chaId, on, look = null) {
+  const character = look ? null : await risuai.getCharacterFromIndex(charIndex).catch(() => null);
+  if (!look && character?.chaId !== chaId) return false;
+  const result = look ?? applyCompat(character.globalLore, on);
+  if (!result.found.length) return notCompat(chaId);
+  if (!look && cards.get(charIndex)?.compat === false) cards.delete(charIndex); // it was read when it had none
+  compatSeen.add(chaId);
   if (!compatBots.has(chaId)) { compatBots.add(chaId); changed(); }
   const masked = !!COMPAT_STRENGTH && on && result.found.includes(COMPAT_STRENGTH.name);
   if (masked !== strengthBots.has(chaId)) { if (masked) strengthBots.add(chaId); else strengthBots.delete(chaId); changed(); }
@@ -1201,6 +1299,7 @@ async function compatAt(charIndex, chaId, on) {
         const next = applyCompat(latest.globalLore, on);
         if (!next.changed) return;
         latest.globalLore = next.lore;
+        cards.delete(charIndex); // its entries are others now
         await risuai.setCharacterToIndex(charIndex, latest);
       });
     } catch (error) {
@@ -1234,9 +1333,10 @@ const reconcileBot = (name, on) => compatLine(async () => {
   }
 });
 
+const compatKey = pass => `${pass.id}:${isOn(pass)}`;
 function reconcileCompat(pass, line) {
   if (!pass?.target?.chaId) return Promise.resolve();
-  const key = `${pass.id}:${isOn(pass)}`;
+  const key = compatKey(pass);
   compatRunning = key;
   return syncCompat(pass.target, isOn(pass), line)
     .then(ok => { if (ok) compatDone = key; })
@@ -1250,8 +1350,24 @@ function compatForInput(pass) {
 
 function checkCompat(pass) {
   if (!pass?.target?.chaId) return;
-  const key = `${pass.id}:${isOn(pass)}`;
-  if (key !== compatRunning && key !== compatDone) reconcileCompat(pass);
+  const key = compatKey(pass);
+  if (key === compatRunning || key === compatDone) return;
+  compatRunning = key;
+  compatLook(pass).then(look => (look && !look.changed ? compatAt(pass.charIndex, pass.target.chaId, isOn(pass), look) : null)).catch(() => null).then(ok => {
+    if (compatRunning !== key) return;
+    if (ok) { compatDone = key; compatRunning = null; } else reconcileCompat(pass);
+  });
+}
+
+async function compatLook(pass) {
+  const card = cards.get(pass.charIndex), on = isOn(pass);
+  if (card?.chaId !== pass.target.chaId) return null;
+  const lore = await loreNow();
+  if ((await openIndexes())?.charIndex !== pass.charIndex) return null; // another bot's chat was opened meanwhile: those may be its entries
+  if (Array.isArray(lore) && turnedCompat(card, lore)) { card.looked = true; return null; }
+  if (!Array.isArray(lore) || !card.compat) return card.looks[on];
+  const look = applyCompat(lore, on);
+  return look.found.length ? look : null; // none of them now: its card says whether they are gone
 }
 
 const MAX_CHARACTERS = 2000, MAX_CHATS = 1000;
@@ -1318,8 +1434,22 @@ function bindButtons() {
   bindingButtons = next.catch(() => {});
   return next;
 }
+const boundButtons = new Map(); // the class only that button has -> off() (plugin/listeners.js)
+let buttonCount = 0;
+
+async function dropButtons() {
+  if (!boundButtons.size) return;
+  const here = await (await doc.querySelectorAll('.x-risu-pkb-btn.x-risu-pkb-bound')).length();
+  if (here >= boundButtons.size) return;
+  await Promise.all([...boundButtons].map(async ([name, off]) => {
+    if (await doc.querySelector(`.${name}`)) return;
+    boundButtons.delete(name);
+    await off();
+  }));
+}
 async function bindButtonsNow() {
   if (!doc) return;
+  await dropButtons();
   const list = await doc.querySelectorAll('.x-risu-pkb-btn:not(.x-risu-pkb-bound)');
   const n = await list.length();
   for (let i = 0; i < n; i++) {
@@ -1327,7 +1457,10 @@ async function bindButtonsNow() {
     const cls = await element.getClassName();
     const pick = prefix => cls.match(new RegExp(`x-risu-${prefix}-([a-z0-9]+)`))?.[1];
     const press = { key: pick('pkbk'), action: pick('pkba'), index: Number(pick('pkbi')), item: pick('pkbs') }; // item: a shop row's button
-    await element.addEventListener('click', () => onButton(press).catch(error => onButtonError(press, error)));
+    const off = await listen(element, 'click', () => onButton(press).catch(error => onButtonError(press, error)));
+    const name = `x-risu-pkbn-${++buttonCount}`;
+    boundButtons.set(name, off);
+    await element.addClass(name);
     await element.addClass('x-risu-pkb-bound'); // after the listener is attached - if it could not be, again next turn
   }
 }
@@ -1837,8 +1970,10 @@ async function prepareBattle(press, mode, retryOf, owner, leave = false) {
     const fought = blockRaid ? raidBlockBattle(written, blockRaid, { dex: sim.Dex, learnset: id => levelUpMoves(ctx, id) }) : written;
 
     const then = foldCtxAt(game.chat, ctx)(gameAt), mine = rowsApart(rule.value, then) ? own.myGimmicks : null;
+
+    if (start) start = { ...start, battleStyle: ruleValues(then).switchStyle013 && own.battleStyle === 'switch' ? 'switch' : undefined };
     spec = start ? restartSpec(start, freshSeed()) : toEngineSpec(state, fought, costumeContext({ ...chatNowCtx(game.chat, ctx), ...ruleValues(then), playerName, lang: currentLang(pass.chat) }),
-      { seed: freshSeed(), formatid: rule.format, battleStyle: then.chatRows?.battleStyle, expShare: own.expShare, eraGimmicks: own.eraGimmicks, expRate: own.expRate, effectItems: own.effectItems, foeGimmicks: own.foeGimmicks,
+      { seed: freshSeed(), formatid: rule.format, battleStyle: own.battleStyle, expShare: own.expShare, eraGimmicks: own.eraGimmicks, expRate: own.expRate, effectItems: own.effectItems, foeGimmicks: own.foeGimmicks,
         myGimmicks: mine, myHeldGimmicks: own.myHeldGimmicks !== false, picture: pictureOptions(key, pass.chat), player: playerOptions(persona.look),
         status: sceneIn(game.chat, gameAt, blockScene('battle', opened.body, reading)), // this block's scene fields come first
         safariZone: safariZoneAt(game.chat, gameAt, blockScene('battle', opened.body, reading)),
@@ -2120,7 +2255,7 @@ function resultChange(chat, origin, { outcome, result, apply }, ctx) {
   const format = origin.stage?.formatid ?? DEFAULT_FORMAT, numbers = formatNumbers(format), shown = inBattle(pending.state);
   if (!numbers) {
     console.warn('[poke-battle] 배틀 형식의 수치 규칙을 찾지 못함', format);
-    showToast(doc, failureNote(WHAT.format, failed('noFormat'), currentLang(chat))).catch(() => {}); // seen (B-5), the result still saved
+    showToast(doc, failureNote(WHAT.format, failed('noFormat'), currentLang(chat))).catch(() => {}); // seen, the result still saved
   }
   const before = numbers ? inRule(ctx?.sim, shown, numbers) : shown, base = inBattle(pending.base ?? pending.state);
 
@@ -2261,9 +2396,9 @@ const naming = lang => ({ lang, en: dexName });
 
 const varsCtxOf = new WeakMap();
 function varsNowCtx(chat) {
-  const sig = `${chat?.message?.length ?? 0}|${String(chat?.message?.at(-1)?.data ?? '').length}|${JSON.stringify(chat?.scriptstate ?? null)}`;
+  const sig = [chat?.message?.length ?? 0, String(chat?.message?.at(-1)?.data ?? '').length, { ...chat?.scriptstate }];
   const kept = chat && varsCtxOf.get(chat);
-  if (kept?.sig === sig && kept.settings === settings) return kept.now;
+  if (kept?.settings === settings && sameValue(kept.sig, sig)) return kept.now;
   const now = chatNowCtx(gameHistory(chat).chat, settings);
   if (chat) varsCtxOf.set(chat, { sig, settings, now });
   return now;
@@ -2307,7 +2442,7 @@ function denFor(state, where) {
       survey: where.survey ?? null });
   } catch (error) {
     console.warn('[poke-battle] den line skipped', error);
-    showToast(doc, failureNote(WHAT.den, error, currentLang(where.chat))).catch(() => {}); // seen (B-5), the vars still written
+    showToast(doc, failureNote(WHAT.den, error, currentLang(where.chat))).catch(() => {}); // seen, the vars still written
     return null;
   }
 }
@@ -2332,7 +2467,7 @@ const rematchEntries = (state, where) => (gameBattlesOff(where.chat) ? [] : trai
 
 const writeStoryVars = (into, state, where) => [writeVars(into, varsOf(state, where)), writeTrainerLore(into, rematchEntries(state, where))].some(Boolean);
 
-const varsKey = where => JSON.stringify([mapsLoaded, botJudged(where.chat), where.chat?.scriptstate?.[MAP_HISTORY], where.chat?.scriptstate?.$pkb_SinnohEdition, where.chat?.scriptstate?.$yp_StartRegion, where.id, where.text ?? textKey(where.chat), stateVars().map(name => where.chat?.scriptstate?.[name] ?? null),
+const varsKey = where => JSON.stringify([mapsLoaded, botJudged(where.chat), where.chat?.scriptstate?.[MAP_HISTORY], where.chat?.scriptstate?.$pkb_SinnohEdition, where.chat?.scriptstate?.$yp_StartRegion, where.id, where.text ?? textNumber(where.id, where.chat), partsNumber(`${where.id}:state`, stateVars().map(name => [name, where.chat?.scriptstate?.[name] ?? null])),
   hashKey(where.chat?.scriptstate?.[PROGRESS_VAR] ?? ''),
   battleForVars(where), currentLang(where.chat), chatValuesOf(where.chat).effectItems, gameBattlesOff(where.chat), otherBotChat(where.chat), badgesFor(where.chat),
   keyItemsFor(where.chat), raidGuideFor(where.chat, null), abilitiesNow(where.chat)]);
@@ -2466,17 +2601,20 @@ function observe(id, chat, { ours = false } = {}) {
 
   const seen = last < 0 ? undefined : before?.texts.get(messageId(messages[last], last)) ?? before?.texts.get(messageId(null, last));
   const same = !!before && (last < 0 || seen === messages[last].data) && !aboveChanged(before.order, messages);
+  const kept = same && before.order.length === messages.length && messages.every((m, i) => before.ids[i] === messageId(m, i));
   const streaming = !!chat?.isStreaming;
 
   const ended = !streaming && before?.streaming && before.grewAt;
   const changedAt = ours ? before?.changedAt ?? 0 : same && !streaming ? before.changedAt : ended || Date.now();
   observed.delete(id);
-  observed.set(id, { texts: new Map(messages.map((m, i) => [messageId(m, i), m.data])), order: messages.map(m => m?.data), changedAt, streaming });
+  observed.set(id, { ...(kept ? { texts: before.texts, order: before.order, ids: before.ids } : textsOf(messages)), changedAt, streaming });
   if (observed.size > SEEN_CHATS) observed.delete(observed.keys().next().value);
   rememberVars(id, chat);
   seeReplyWait(id, chat, { streaming, ours });
   if (replyWatch?.id === id) seeReplies(replyWatch, messages, { streaming, ours });
 }
+
+const textsOf = messages => ({ texts: new Map(messages.map((m, i) => [messageId(m, i), m.data])), order: messages.map(m => m?.data), ids: messages.map((m, i) => messageId(m, i)) });
 
 function aboveChanged(order, messages) {
   for (let i = 0; i < messages.length - 1; i++) if (order[i] !== messages[i]?.data) return true;
@@ -2494,7 +2632,7 @@ function quietIn(id, { sending = false } = {}) {
   return sending ? settle : Math.max(settle, replyWaitIn(id));
 }
 
-export const replyWait = { settleMs: 3000, maxMs: 180_000 }; // tests shorten these
+export const replyWait = { settleMs: 3000, maxMs: 180_000 };
 
 const replyWaits = new Map();
 
@@ -2680,7 +2818,7 @@ function writeFixes(pass, fixes, { messages = true, attach = null, defer = false
 
 async function catchUp(pass) {
   const wait = quietIn(pass.id);
-  if (wait) return watchLater(wait);
+  if (wait) return waitLater(pass.id, wait);
   if (isOn(pass) && await checkProgress(pass)) return;
   const fixes = await pendingFixes(pass);
   if (needsWrite(fixes)) await writeFixes(pass, fixes, { defer: true });
@@ -3657,7 +3795,7 @@ async function rebuildProgressIn(pass) {
   const before = progressRecoveryKey(seen), expected = chatMessages(seen).map(printMessage);
   const ctx = await storyCtx();
   const wrote = await writeChat(target, chat => {
-    if (progressRecoveryKey(chat) !== before || !matchesMessages(expected, chat)) return false;
+    if (!sameValue(progressRecoveryKey(chat), before) || !matchesMessages(expected, chat)) return false;
     return !!rebuildProgress(chat, ctx);
   }, { vars: true, missing: true });
   if (wrote !== true) return false;
@@ -3687,7 +3825,7 @@ export async function openSettings() {
       if (persona) { sprites = spritesOf(risuai.pluginStorage, persona); spriteBox = await sprites.read().catch(error => { console.warn('[poke-battle] 스프라이트 목록을 읽지 못함', error); return null; }); }
       packs = await voicePacks.list(); // read from this device's store (failures read as none - voice-pack-store.js)
       pass = await readPass();
-      if (pass) bot = { name: (await characterAt(pass.charIndex, pass.chat, { fresh: true }))?.name ?? '', compat: compatStatus.get(pass.target?.chaId)?.failed ?? '', compatOn: !!compatStatus.get(pass.target?.chaId)?.on,
+      if (pass) bot = { name: (await characterAt(pass.charIndex, pass.chat, { read: true }))?.name ?? '', compat: compatStatus.get(pass.target?.chaId)?.failed ?? '', compatOn: !!compatStatus.get(pass.target?.chaId)?.on,
         settlement: hasSettlement(pass.chat) };
       if (pass) imports = importsOf(pass.chat);
       if (pass) chatBattles = battlesOffOf(pass.chat);
@@ -4065,18 +4203,57 @@ const DOM_QUIET_MS = 120;
 
 const OFF_CHECK_MS = 300;
 let watchTimer = null, watching = false, watchAgain = false;
+let readDue = true;
 function chatChangedOnScreen() {
   screenChanged = true;
-  watchSoon();
+  watchSoon({ read: false });
 }
-function watchSoon() {
+function watchSoon({ read = true } = {}) {
+  readDue ||= read;
   if (watching) { watchAgain = true; return; }
   watchTimer ??= setTimeout(watchNow, gate.idle ? OFF_CHECK_MS : DOM_QUIET_MS);
 }
 
 function watchLater(ms = SETTLE_MS) {
+  readDue = true;
   clearTimeout(watchTimer);
   watchTimer = setTimeout(watchNow, ms);
+}
+
+async function endMoved(from) {
+  const end = from == null ? null : await endNow();
+  return end === null ? null : end !== from;
+}
+
+async function waitHolds(id, options) {
+  const last = await lastPass;
+  if (last?.id !== id || !quietIn(id, options)) return false;
+  const now = await openIndexes();
+  if (last.charIndex !== now?.charIndex || last.chatIndex !== now.chatIndex) return false;
+  const moved = await endMoved(last.end);
+  return last.chat.isStreaming ? moved === true : moved === false && !screenChanged;
+}
+const WRITING_LOOK_MS = 5000;
+
+async function writingTurn(open) {
+  const last = await lastPass;
+  if (!last?.chat.isStreaming || !(Date.now() - last.madeAt < WRITING_LOOK_MS) || last.charIndex !== open.where.charIndex || last.chatIndex !== open.where.chatIndex || !isOn(last)) return false;
+  if (!await endMoved(writingEnd ?? last.end)) return false;
+  writingEnd = await endNow();
+  observeGrow(last.id);
+  await bindButtons();
+  watchLater(DOM_QUIET_MS);
+  return true;
+}
+let writingEnd = null; // the end as the last writing turn saw it
+let lookAt = 0;
+
+async function readBefore(open) {
+  if (readDue || (lookAt && Date.now() >= lookAt)) return null;
+  const last = await lastPass;
+  if (!last || last.chat.isStreaming || last.charIndex !== open.where.charIndex || last.chatIndex !== open.where.chatIndex || await endMoved(last.end) !== false) return null;
+  if (screenChanged) lookAt ||= Date.now() + SETTLE_MS;
+  return last;
 }
 async function watchNow() {
   clearTimeout(watchTimer); watchTimer = null;
@@ -4088,10 +4265,17 @@ async function watchNow() {
     const open = await ourChatNow();
     const selected = gate.where;
     if (!open.ours) {
+      lookAt = 0;
       if (gate.key === open.key && gate.where === selected) zones.clearHtml();
       await fitActive(); await offChat(open); return;
     }
-    const reading = readPass(open.where); // the screen changed - read again (this turn's panel shares this read)
+    if (await writingTurn(open)) return;
+    writingEnd = null;
+
+    const before = await readBefore(open);
+    if (!before) lookAt = 0;
+    const reading = before ?? (readDue ? readPass(open.where) : sharedPass(undefined, open.where, { visible: true }));
+    readDue = false;
     gate.told = `${open.key}:on`;
     changed();
     const pass = await reading;
@@ -4118,11 +4302,12 @@ async function watchNow() {
     await refreshForge(pass);
     await shops.refresh(pass);
     if (gate.key === open.key && gate.where === selected) await zones.refresh(pass);
-  } catch (error) { console.error(error); }
+  } catch (error) { lookAt = 0; console.error(error); }
   finally {
     watching = false;
-    if (watchAgain) { watchAgain = false; watchSoon(); }
+    if (watchAgain) { watchAgain = false; watchSoon({ read: false }); }
     recheckQuiet(seen);
+    if (lookAt && !watchTimer) watchTimer = setTimeout(watchNow, Math.max(0, lookAt - Date.now()));
   }
 }
 
@@ -4152,7 +4337,19 @@ function markClean(key) {
 
 function recheckQuiet(id) {
   const wait = id === null ? 0 : quietIn(id);
-  if (wait && !watchTimer) watchTimer = setTimeout(watchNow, wait);
+  if (wait && !watchTimer) waitLater(id, wait);
+}
+function waitLater(id, ms) {
+  clearTimeout(watchTimer);
+  watchTimer = setTimeout(() => waitOn(id), ms);
+}
+
+async function waitOn(id) {
+  const holds = !readDue && await waitHolds(id);
+  watchTimer = null;
+  if (holds && !readDue && !(await lastPass).chat.isStreaming) { recheckQuiet(id); return; }
+  readDue = true;
+  await watchNow();
 }
 
 export async function startStoryLink({ pictures: route = null, sound = null } = {}) {
@@ -4167,18 +4364,23 @@ export async function startStoryLink({ pictures: route = null, sound = null } = 
     const name = await personaName(risuai);
     playerGender = lookOf(name ? adoptOldLook(settings, name) : settings, name).gender;
   } catch { /* the default gender */ }
+  let sheetDone;
+  sheetSoon = new Promise(resolve => { sheetDone = resolve; });
   await risuai.addRisuScriptHandler('display', onDisplay);
   await risuai.addRisuScriptHandler('process', onPrompt);
   await risuai.addRisuScriptHandler('input', onInput);
-  if (typeof risuai.addRisuChatListener === 'function') {
+
+  if (globalThis.pokeBattleDebug) Object.assign(globalThis.pokeBattleDebug, { queueAction, pendingParty });
+  try { doc = await windowDown(async lower => { if (windows.length) await lower(); return risuai.getRootDocument(); }); } // may ask the main-screen permission (mainDom)
+  finally { if (!doc) sheetDone(); }
+
+  if (!doc && typeof risuai.addRisuChatListener === 'function') {
     try { await risuai.addRisuChatListener('output', chatChangedOnScreen); }
     catch (error) { console.warn('[poke-battle] 답변 완료 알림을 연결하지 못함', error); }
   }
-
-  if (globalThis.pokeBattleDebug) Object.assign(globalThis.pokeBattleDebug, { queueAction, pendingParty });
-  doc = await windowDown(async lower => { if (windows.length) await lower(); return risuai.getRootDocument(); }); // may ask the main-screen permission (mainDom)
   if (doc) {
     try { await installSheet(); } catch (error) { console.warn('[poke-battle] 카드 CSS 를 넣지 못함 — 메시지마다 넣는다', error); }
+    sheetDone();
     const app = await doc.getElementById('app');
     const observer = await risuai.createMutationObserver(chatChangedOnScreen); // in an off chat the watch only checks which chat is open
     if (app) await observer.observe(app, { childList: true, subtree: true });

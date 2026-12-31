@@ -1,5 +1,5 @@
 import { costumeContext, costumeId, isCostume } from '../engine/costume-pikachu.mjs';
-import { findBlocks, findTags, findMarks, parseChange, parseBattle, battlesIn, hashKey, seededIndex, speciesName, sharedForms, pickForm, messageId, norm, stripBlocksRead, lookupId } from './blocks.mjs';
+import { findBlocks, findTags, parseChange, parseBattle, battlesIn, hashKey, hashOver, hashEnd, seededIndex, speciesName, sharedForms, pickForm, messageId, norm, stripBlocksRead, lookupId } from './blocks.mjs';
 import { expForLevel, calcExpGain, growthOf as growthOfSpecies, DEFAULT_EXP_RATE, storyExpRate, STORY_EXP_PACE } from '../engine/exp.mjs';
 import { STATS, STATUS_IDS, battleOnlyBase, completeSet, fixedTeraType, autoTeraType, formGimmickMissing, formItemMissing, learnsetOf, toID, gmaxOf, takesMaxSoup, DYNAMAX_LEVEL_MAX, abilitySlotOf } from '../engine/mon.mjs';
 import { levelEvolution, usesHeldItem, extraEvolutions, countOf, evolutionStops, ABSENT_TRADE_EVOLUTION, EVOLVE_FRIENDSHIP, lockMark, genMark } from '../engine/evolution.mjs';
@@ -22,7 +22,7 @@ import { bossBgm, personalName } from './named.mjs';
 import { foeGimmicks as foeGimmicksOf, dynamaxHere, gimmicksFor, heldGimmick, heldGimmicksOf, usableHeldGimmick, trainerGimmicks, writtenMegaSet } from './gimmicks.mjs';
 import { outcomeOf } from './outcome.mjs';
 import { opponentPicture, foePartnerPicture } from './trainer-look.mjs';
-import { readStored, isRecord } from './stored.mjs';
+import { readStored, readKept, isRecord } from './stored.mjs';
 import { ruleError, ruleNote } from './failure.mjs';
 import { surveyBattles, dropOocs } from './chat.mjs';
 import { battleScene, battleRegion, otherBotChat, COMPAT_LINE_RE, FIELD_WEATHERS, compatPartnerStart, COMPAT_PARTNER_VARS } from './compat.mjs';
@@ -33,6 +33,7 @@ import { SAVE_VAR } from './save.mjs';
 import { boxOf } from './diary.mjs';
 import { QUEUE_VAR, runAction } from './acts.mjs';
 import { IMPORT_VAR, readImports, applyImport, importPlace, inForce } from './import.mjs';
+import { markPlace } from './anchor.mjs';
 import { SETTING_CHANGES_VAR, foldValues, ruleValues, rulesAt, RULES } from './setting-changes.mjs';
 import { CHAT_RULES_VAR, readChatRules } from './chat-rules.mjs';
 import { BATTLE_RULE_VAR, foldCtxAt, genOption, genRuleOn, rowsApart, evolveGenOf, oneSpecialAt, abilityEraOf } from './battle-rule.mjs';
@@ -52,8 +53,9 @@ import { statSet, wildPoints, basePoints, pointsOf, pointsWrong, tidyPoints, kep
 import { sceneAt } from './scene.mjs';
 import { START_MONEY } from './wallet.mjs';
 import { BATTLES_OFF_VAR } from './battles-off.mjs';
+import { mapHistory, mapSession } from './map-history.mjs';
 import { GAME_WORLD_VAR } from './game-world.mjs';
-import { PROGRESS_VAR, PROGRESS_VERSION, archiveProgressTable, canRebuildProgress, compactProgress, progressChanges, progressMessage, progressOf, progressPoint, progressSource, progressStamp, progressTable, progressTimeline,
+import { PROGRESS_VAR, PROGRESS_VERSION, archivedMessage, archiveProgressTable, canRebuildProgress, compactProgress, prefixMessages, progressChanges, progressMessage, progressOf, progressPoint, progressSource, progressStamp, progressTable, progressTimeline,
   readProgress, recordProgress, recordRebuiltProgress, replacedProgressIds, returningProgress } from './progress.mjs';
 
 export const TABLE_VAR = '$pkb_states';
@@ -89,14 +91,19 @@ const trainerKey = battle => norm(personalName(battle));
 const emptyTable = () => ({ v: 1, snaps: {}, fills: {}, meta: {}, acts: {} });
 
 export function readTable(chat) {
-  const { status, value } = readTableRaw(chat);
-  if (status !== 'ok') return emptyTable();
-  return { v: 1, snaps: value.snaps ?? {}, fills: value.fills ?? {}, meta: value.meta ?? {}, acts: value.acts ?? {} };
+  return ownTable(storedTable(chat));
 }
 const TABLE_PARTS = ['snaps', 'fills', 'meta', 'acts'];
-const readTableRaw = chat => readStored(chat?.scriptstate?.[TABLE_VAR], { shape: t => TABLE_PARTS.every(k => t[k] === undefined || isRecord(t[k])) });
+const NO_TABLE = emptyTable();
 
-export const tableStatus = chat => readTableRaw(chat).status;
+const tableOf = readKept(raw => {
+  const { status, value } = readStored(raw, { shape: t => TABLE_PARTS.every(k => t[k] === undefined || isRecord(t[k])) });
+  return { status, table: status === 'ok' ? { v: 1, snaps: value.snaps ?? {}, fills: value.fills ?? {}, meta: value.meta ?? {}, acts: value.acts ?? {} } : NO_TABLE };
+}, 2); // the chat's own and its game timeline's (buildProgressHistory)
+const storedTable = chat => tableOf(chat?.scriptstate?.[TABLE_VAR]).table;
+const ownTable = ({ v, snaps, fills, meta, acts }) => ({ v, snaps: { ...snaps }, fills: { ...fills }, meta: { ...meta }, acts: { ...acts } });
+
+export const tableStatus = chat => tableOf(chat?.scriptstate?.[TABLE_VAR]).status;
 
 export function writeTable(chat, table) {
   chat.scriptstate ??= {};
@@ -203,8 +210,25 @@ function progressRules(chat) {
   return { ...rules, values, changes };
 }
 
-const capturedInputs = (chat, table) => hashKey(JSON.stringify([otherBotChat(chat), table, progressRules(chat), chat.scriptstate?.[BATTLES_OFF_VAR], chat.scriptstate?.[GAME_WORLD_VAR],
-  stateVars().filter(key => ![TABLE_VAR, QUEUE_VAR, CHAT_RULES_VAR].includes(key)).map(key => chat?.scriptstate?.[key] ?? null)]));
+const tableHashes = new WeakMap(); // a timeline's table (never changed) -> the hash so far of [otherBot, table
+const overTable = (other, table) => hashOver(`[${other},${JSON.stringify(table)}`);
+
+function mapOnFrom(chat) {
+  const session = otherBotChat(chat) ? mapSession(mapHistory(chat)) : null;
+  return session?.start ? chat.message?.[session.at]?.chatId ?? '' : undefined;
+}
+
+function capturedInputs(chat, table, kept = false) {
+  const other = otherBotChat(chat), map = mapOnFrom(chat);
+  const rest = JSON.stringify([progressRules(chat), chat.scriptstate?.[BATTLES_OFF_VAR], chat.scriptstate?.[GAME_WORLD_VAR],
+    stateVars().filter(key => ![TABLE_VAR, QUEUE_VAR, CHAT_RULES_VAR].includes(key)).map(key => chat?.scriptstate?.[key] ?? null), ...(map === undefined ? [] : [map])]);
+  let row = kept ? tableHashes.get(table) : null;
+  if (row?.other !== other) {
+    row = { other, hash: overTable(other, table) };
+    if (kept) tableHashes.set(table, row);
+  }
+  return hashEnd(hashOver(`,${rest.slice(1)}`, row.hash));
+}
 
 function keepProgressValues(record, kept) {
   if (!Array.isArray(record?.changes) || !record.changes.some(change => !kept(change))) return record;
@@ -292,8 +316,20 @@ function keepProgressInputs(game, dormant, progress, lastOld) {
   };
 }
 
+const tableTexts = new WeakMap(); // a merged table -> its text
+/** A merged table's text, written once and read back as the table itself */
+function tableText(table) {
+  let text = tableTexts.get(table);
+  if (text === undefined) tableTexts.set(table, text = JSON.stringify(table));
+  tableOf.put(text, { status: 'ok', table });
+  return text;
+}
+
 const progressHistories = new WeakMap();
 
+const readOf = message => ({ message, id: message?.chatId, real: !!progressMessage(message), data: message?.data, time: message?.time, disabled: message?.disabled });
+const asRead = (row, message) => row.message === message && row.id === message?.chatId && row.real === !!progressMessage(message) && row.data === message?.data
+  && row.time === message?.time && row.disabled === message?.disabled;
 function progressHistory(chat, progress) {
   const messages = chat.message, vars = chat.scriptstate ?? {};
   const bot = otherBotChat(chat);
@@ -304,21 +340,23 @@ function progressHistory(chat, progress) {
   const originStamp = stamp && progressStamp(stamp);
   if (previous && previous.progress === progress && previous.originStamp === originStamp && previous.messages === messages && previous.bot === bot && previous.id === chat.id
     && previous.source.length === (messages?.length ?? 0)
-    && previous.source.every(([message, id, real], i) => message === messages[i] && id === message?.chatId && real === !!progressMessage(message))
+    && previous.source.every((row, i) => asRead(row, messages[i]))
     && previous.vars.length === Object.keys(vars).length
     && previous.vars.every(([key, raw]) => Object.hasOwn(vars, key) && vars[key] === raw)) return previous.history;
   const history = buildProgressHistory(chat, progress);
   progressHistories.set(chat, { progress, originStamp, messages, bot, id: chat.id, vars: Object.entries(vars),
-    source: (messages ?? []).map(message => [message, message?.chatId, !!progressMessage(message)]), history });
+    source: (messages ?? []).map(readOf), history });
   return history;
 }
 
 function buildProgressHistory(chat, progress) {
   const timeline = progressTimeline(chat, progress);
-  const table = timeline && progressTable(progress, readTable(chat));
+  const live = timeline && storedTable(chat), table = live && progressTable(progress, live);
   if (!table) return null;
   const game = { ...chat, message: timeline.messages, scriptstate: { ...chat.scriptstate } };
-  writeTable(game, table);
+
+  const same = tableStatus(chat) === 'ok' && TABLE_PARTS.every(part => { const own = Object.keys(live[part]); return Object.keys(table[part]).every((key, i) => key === own[i]); });
+  if (!same) game.scriptstate[TABLE_VAR] = tableText(table);
   const dormant = new Set([...(progress.dormant ?? []), ...progress.steps.slice(timeline.at + 1).map(step => step.id)]);
   const boundary = dormant.size ? keepProgressInputs(game, dormant, progress, (progress.prefix?.length ?? 0) + timeline.at) : undefined;
   const length = chat.message?.length ?? 0;
@@ -328,9 +366,10 @@ function buildProgressHistory(chat, progress) {
     return -1;
   };
   const resume = progress.prefix ? { at: progress.prefix.length, point: progress.base } : null;
-  let inputs;
+  let inputs, survey;
   return { ...timeline, game, table, indexOf, dormant, ...boundary, resume, view: { chat: game, indexOf },
-    get inputs() { return inputs ??= capturedInputs(game, table); } };
+    get survey() { return survey ??= surveyBattles(game, table); },
+    get inputs() { return inputs ??= capturedInputs(game, table, true); } };
 }
 
 const PROGRESS_COMPACT_AT = 128 * 1024;
@@ -352,19 +391,99 @@ function tryProgressCompact(chat, ctx, progress) {
   return candidate;
 }
 
-function appendedProgress(history, old, view) {
-  if (!history.fork || history.at !== old.steps.length - 1 || view.status !== 'changed') return null;
-  if (old.inputs !== history.inputs) return null;
-  const at = history.indexOf(view.changed);
-  if (at !== (old.prefix?.length ?? 0) + old.steps.length) return null;
-  for (const message of history.game.message.slice(at)) {
-    const text = String(message.data ?? '');
-    if (findTags(text).length || findMarks(text).length || findBlocks(text).some(block => block.kind === 'battle' || block.kind === 'end')) return null;
+const REACHES_BACK = /<pkb[#!]|<\s*pkb-(?:battle|end)\b/i;
+
+const recordChats = new WeakMap();
+
+function recordMessages(progress) {
+  let kept = recordChats.get(progress);
+  if (kept?.steps !== progress.steps) recordChats.set(progress, kept = { steps: progress.steps, messages: [...prefixMessages(progress), ...progress.steps.map(archivedMessage)] });
+  return kept.messages;
+}
+
+function anchoredRecords(chat) {
+  const found = new Map();
+  for (const key of [IMPORT_VAR, SETTING_CHANGES_VAR, BATTLE_RULE_VAR, CHAT_RULES_VAR, WORLD_VAR]) {
+    const { status, value } = readStored(chat.scriptstate?.[key]);
+    if (status !== 'ok') continue;
+    for (const list of [value.imports, value.changes, value.options?.changes, value.rules, value.rulesMore]) {
+      for (const record of Object.values(list ?? {})) if (isRecord(record?.at)) found.set(JSON.stringify([record.at, record.time, record.anchored ? record.id : null]), record);
+    }
   }
-  const survey = surveyBattles(history.game, history.table);
-  if ([...survey.battles.values()].some(battle => battle.phase === 'open')) return null;
-  const point = progressPoint(old, history.at);
-  return point ? { at, point, survey } : null;
+  return [...found.values()];
+}
+
+function battlesDiffer(one, other, upto) {
+  const read = ({ chat, table, survey }) => {
+    const use = tagUse(table, survey);
+    const first = compatPartnerStart(chat) ? [...survey.battles.values()].filter(info => !info.discarded).sort((a, b) => a.at - b.at)[0] : null;
+    return { survey, first, messages: chat.message, tagsAt: text => findTags(text).map(({ key }) => {
+      const info = survey.battles.get(table.meta?.[key]?.blockKey);
+      return [use(key), info?.index, info?.committed, info?.ended?.index, info?.ended?.outcome].join(':');
+    }).join() };
+  };
+  const a = read(one), b = read(other);
+  let at = a.first?.key === b.first?.key && a.first?.index === b.first?.index ? Infinity : Math.min(a.first?.index ?? Infinity, b.first?.index ?? Infinity);
+  for (const [held, against] of [[a.survey.held, b.survey.held], [b.survey.held, a.survey.held]]) for (const change of held) if (!against.has(change)) at = Math.min(at, Number.parseInt(change, 10));
+  for (let i = 0; i <= Math.min(upto, at - 1); i++) {
+    const text = String(b.messages[i].data ?? '');
+    if (text.includes('<pkb#') && a.tagsAt(text) !== b.tagsAt(text)) return i;
+  }
+  return at;
+}
+
+function keptUpto(history, progress) {
+  const start = progress.prefix?.length ?? 0, { messages, table, game } = history;
+  let upto = start + history.at;
+  for (const at of history.indices.values()) {
+    if (at > upto) break;
+    if (progress.steps[at - start].stamp !== progressStamp(messages[at])) upto = at - 1;
+  }
+  let before = table;
+  if (progress.inputs !== history.inputs) {
+
+    before = progress.table && progress.inputs !== undefined ? progressTable(progress, NO_TABLE) : null;
+    if (!before || capturedInputs(game, before) !== progress.inputs) return -1;
+    const differ = part => [...new Set([...Object.keys(before[part]), ...Object.keys(table[part])])]
+      .filter(key => !Object.hasOwn(before[part], key) || !Object.hasOwn(table[part], key) || progressChanges(before[part][key], table[part][key]).length);
+    const tags = new Set(['snaps', 'meta', 'acts'].flatMap(differ)), blocks = new Set(differ('fills').map(key => key.split(':').slice(0, -2).join(':')));
+    const reads = messages.findIndex((message, i) => blocks.has(messageId(message, i)) || findTags(message.data ?? '').some(tag => tags.has(tag.key)));
+    if (reads >= 0) upto = Math.min(upto, reads - 1);
+  }
+  const record = { ...game, message: recordMessages(progress) };
+  for (const row of anchoredRecords(game)) for (const place of [importPlace, markPlace]) {
+    const [was, is] = [place(record.message, row), place(messages, row)];
+    if (was !== is) upto = Math.min(upto, Math.min(was, is) - 1);
+  }
+  const reaches = message => REACHES_BACK.test(String(message.data ?? ''));
+  if (messages.slice(upto + 1).some(reaches) || record.message.slice(upto + 1).some(reaches)) {
+    upto = Math.min(upto, battlesDiffer({ chat: record, table: before, survey: surveyBattles(record, before) }, { chat: game, table, survey: history.survey }, upto) - 1);
+  }
+  return upto;
+}
+
+function leagueKept(history, point, index) {
+  const { game } = history, league = history.league === undefined ? history.league = readLeague(game) : history.league;
+  if (!league?.entries.length) return true;
+  const places = history.leaguePlaces ??= leaguePlaces(league, game, (scene => at => scene.latest(at))(sceneAt(game)));
+  const own = new Set(point.state.badges ?? []), here = new Set(leagueAt(league, places, index));
+  return league.entries.every(({ id }) => own.has(id) === here.has(id));
+}
+
+function savedStart(history, progress, last) {
+  const start = progress.prefix?.length ?? 0, { messages, table } = history;
+  let at = Math.min(history.kept ??= keptUpto(history, progress), last + 1);
+  while (at > start && findTags(messages[at]?.data ?? '').some(tag => table.meta[tag.key]?.storyEnd)) at--;
+  const point = at > start ? progressPoint(progress, at - 1 - start) : null;
+  return point && leagueKept(history, point, at - 1) ? { at, point } : null;
+}
+
+// The messages RisuAI draws at once: each of them folds up to its own place
+const DRAWN = 30;
+
+function drawnStart(history, progress, last) {
+  const from = savedStart(history, progress, last), left = from && last + 1 - from.at;
+  return from && (left <= 2 || left * DRAWN <= last) ? from : null;
 }
 
 function progressStep(message, source, before, point, archived) {
@@ -373,18 +492,17 @@ function progressStep(message, source, before, point, archived) {
 }
 
 function extendProgress(history, ctx, old, resume) {
-  const steps = [...old.steps];
+  const steps = old.steps.slice(0, resume.at - (old.prefix?.length ?? 0));
   let previous = resume.point;
   const reading = rulesAt(history.game);
   const result = computeLegacyState(history.game, ctx, {
-    resume,
-    survey: resume.survey,
+    resume, survey: history.survey,
     onState(index, point, mentions) {
       if (index < resume.at) return;
-      const message = history.game.message[index];
-      const source = progressSource(message, reading(index), mentions);
+      const message = history.game.message[index], prior = history.archived.get(message.chatId);
+      const source = prior ? prior.source : progressSource(message, reading(index), mentions);
       const next = clone(point);
-      steps.push(progressStep(message, source, previous, next));
+      steps.push(progressStep(message, source, previous, next, prior));
       previous = next;
     },
   });
@@ -466,8 +584,8 @@ export function syncProgress(chat, ctx, { force = false } = {}) {
     const candidate = tryProgressCompact(chat, ctx, value);
     return candidate && recordProgress(chat, candidate) ? candidate : null;
   }
-  const appended = appendedProgress(history, value, view);
-  const recalculated = appended ? extendProgress(history, ctx, value, appended) : captureProgress(history.game, ctx, history.archived, value.prefix, value.base);
+  const from = savedStart(history, value, history.game.message.length - 1);
+  const recalculated = from ? extendProgress(history, ctx, value, from) : captureProgress(history.game, ctx, history.archived, value.prefix, value.base);
   if (!recalculated) return null;
   if (history.ruleEnd013 !== undefined) recalculated.ruleEnd013 = history.ruleEnd013;
   if (history.ruleOrigin013) recalculated.ruleOrigin013 = history.ruleOrigin013;
@@ -502,13 +620,13 @@ export function computeState(chat, ctx, options = {}) {
     && (value.inputs === history.inputs || history.at < value.steps.length - 1);
   if (useSaved) {
     const asSet = list => new Set(list ?? []);
-    return { state: saved.state, status: saved.scene, table: clone(history.table), changed: false, counted: asSet(saved.counted),
+    return { state: saved.state, status: saved.scene, table: ownTable(history.table), changed: false, counted: asSet(saved.counted),
       reflected: asSet(saved.reflected), imported: asSet(saved.imported), history: history.game };
   }
   if (saved.status === 'ambiguous' || saved.status === 'corrupt') return computeLegacyState(chat, ctx, options);
-  const appended = !open && uptoIndex === undefined && appendedProgress(history, value, saved);
-  const result = computeLegacyState(history.game, ctx, { open, resume: appended || history.resume, ...(appended ? { survey: appended.survey } : {}),
-    ...(uptoIndex === undefined ? {} : { uptoIndex: history.indexOf(uptoIndex) }), checkedFolds: options.checkedFolds });
+  const upto = uptoIndex === undefined ? {} : { uptoIndex: history.indexOf(uptoIndex) };
+  const from = drawnStart(history, value, Math.min(upto.uptoIndex ?? Infinity, history.game.message.length - 1));
+  const result = computeLegacyState(history.game, ctx, { open, survey: history.survey, resume: from ?? history.resume, ...upto, checkedFolds: options.checkedFolds });
   return { ...result, history: history.game };
 }
 
@@ -1151,7 +1269,7 @@ export function storyTick(state, name, ctx) {
     const slotted = !!ruleValues(ctx).eraAbilities;
     const parents = [breeding.a, breeding.b].map(m => next.party.find(p => p.uid === m.uid));
     const [a, b] = parents.map(p => (slotted || !p?.abilitySlot ? p : (({ abilitySlot: _, ...rest }) => rest)(p)));
-    const { set, ball } = breedEgg(sim.Dex, a, b, rng, { levelUp: joiningLevelUp(ctx), oneSpecial: oneSpecialAt(ctx) }); // one Special IV in generations 1-2 (0.1.0 G4b)
+    const { set, ball } = breedEgg(sim.Dex, a, b, rng, { levelUp: joiningLevelUp(ctx), oneSpecial: oneSpecialAt(ctx) }); // one Special IV in generations 1-2
     const egg = newEgg(ctx, set, uniqueUid(next, `e${hashKey(name)}`), ball);
     const list = next.party.length < PARTY_MAX ? next.party : next.box;
     list.push(egg);

@@ -445,7 +445,6 @@ export class AnimationPlayer {
         await delay(scene, frameMs && anim.bgFrames.some(Boolean) ? AFTER_ANIM_MS : 17);
         return;
       }
-      // Fast sweep still presents one rendered state per variant; all data frames used the same renderer path.
       await delay(scene, frameMs && hasBackground(anim.frameTimedEvents) ? Math.max(0, backgroundEnd(anim.frameTimedEvents) - anim.frames.length) * frameMs + AFTER_ANIM_MS : 17);
     } finally {
       tweens.forEach(t => t.remove());

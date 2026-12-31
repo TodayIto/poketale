@@ -242,7 +242,7 @@ const EN = {
   'own.teraBlock': '{{pokemonNameWithAffix}}\nis unaffected by the move!',
   'own.teraBossReset': '{{pokemonNameWithAffix}} nullified\nyour team\'s stat changes!',
   'own.teraBossCleanse': '{{pokemonNameWithAffix}} cleared its\nlowered stats and status!',
-  'own.teraBossSteal': '{{pokemonNameWithAffix}} stole a bit of\nyour Tera Orb\'s charge!', // the games' line (user research 2026-12-13)
+  'own.teraBossSteal': '{{pokemonNameWithAffix}} stole a bit of\nyour Tera Orb\'s charge!', // the games' line
   'own.teraExtraMove': '{{pokemonNameWithAffix}}\nused another move!',
   'own.teraCheerattack': 'Go all out!\nYour team\'s attacks grew stronger!',
   'own.teraCheerdefend': 'Hang tough!\nYour team\'s defenses grew stronger!',
@@ -263,7 +263,7 @@ const EN = {
   'own.gmaxSteelsurgeEndPlayer': 'The pieces of steel surrounding\nyour ally Pokémon disappeared!',
   'own.gmaxSteelsurgeEndEnemy': 'The pieces of steel surrounding\nthe opposing Pokémon disappeared!',
   'own.gmaxWildfireDamage': '{{pokemonNameWithAffix}} is burning up within\nG-Max Wildfire’s flames!',
-  'own.gmaxCannonadeDamage': '{{pokemonNameWithAffix}} is hurt by\nG-Max Cannonade’s vortex!', // Showdown gmaxcannonade.damage (the dump line not seen)
+  'own.gmaxCannonadeDamage': '{{pokemonNameWithAffix}} is hurt by\nG-Max Cannonade’s vortex!', // Showdown gmaxcannonade.damage
   'own.gmaxVineLashDamage': '{{pokemonNameWithAffix}} is hurt by G-Max Vine Lash’s\nferocious beating!',
   'own.gmaxVolcalithDamage': '{{pokemonNameWithAffix}} is hurt by the rocks thrown out\nby G-Max Volcalith!',
   'own.gmaxSteelsurgeDamage': 'The sharp steel bit into\n{{pokemonNameWithAffix}}!',

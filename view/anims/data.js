@@ -72,7 +72,7 @@ export function animation(file) {
   const t0 = globalThis.performance?.now?.();
   const work = inflated(chunk).then(bytes => {
     const anim = decode(file, bytes, start, end);
-    globalThis.performance?.measure?.(`pb:anim:${file}`, { start: t0 }); // tools/measure-plugin.mjs
+    globalThis.performance?.measure?.(`pb:anim:${file}`, { start: t0 });
     return anim;
   });
   decoded.set(file, work);

@@ -7,7 +7,7 @@ export const POSITIONS = Object.freeze(['player', 'player2', 'enemy', 'enemy2'])
 const SINGLE = Object.freeze(['player', 'enemy']);
 
 export const QUAD = 'quad';
-/** A Titan battle (public PR #85): two of ours, one boss in the middle */
+/** A Titan battle: two of ours, one boss in the middle */
 export const TITAN = 'titan';
 const TITAN_POSITIONS = Object.freeze(['player', 'player2', 'enemy']);
 export const QUAD_POSITIONS = Object.freeze(['player', 'player2', 'player3', 'player4', 'enemy']);

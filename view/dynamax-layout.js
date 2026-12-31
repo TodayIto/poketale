@@ -6,7 +6,7 @@ export const MESSAGE_TOP = 132;
 export const axisPoint = (t, lift = 0) => [P0[0] + (P1[0] - P0[0]) * t, P0[1] + (P1[1] - P0[1]) * t - lift];
 const AXIS_WIDTH = P1[0] - P0[0];
 
-// rule 1: camera
+// camera
 export const ZOOM = Object.freeze({ mine: 0.55, foe: 0.75, both: 0.55 });
 const DOUBLE_ZOOM = 0.92;
 const TILT = Object.freeze({ mine: -15, foe: 30, both: 7 });
@@ -27,7 +27,7 @@ const REFERENCE = Object.freeze({
   player: { body: [74, 61], zoom: { single: { mine: 2.4, both: 2.2 }, double: { mine: 2.3, both: 2.1 } } },
   enemy: { body: [94, 90], zoom: { single: {}, double: {} } },
 });
-// rule 4: the middle of the field (doubles)
+// the middle of the field (doubles)
 export const LIFT = 8, SPREAD = 0.18, MID_SCALE = 0.55;
 const MID_BASE_WIDTH = Object.freeze({ player: 44, enemy: 40 });
 
@@ -86,7 +86,7 @@ export function fieldLayout(double, mons) {
     const raise = double && who === 'foe' && side === 'player' ? -RAISE : 0;
     out.bases[side] = { show: !has, centre: BASE_CENTRE[side], zoom: has ? 1 : cam.zoom, move: [slide, raise] };
   }
-  // rule 4: the partners of giants, far (the foe's) first
+  // the partners of giants, far (the foe's) first
   const middles = double ? positions.filter(p => !mons[p].giant && sideHasGiant(team(p))).sort((a, b) => (team(a) === 'enemy' ? -1 : 1) - (team(b) === 'enemy' ? -1 : 1)) : [];
 
   const tOf = position => (who === 'both' ? (team(position) === 'enemy' ? 0.5 + SPREAD : 0.5 - SPREAD) : 0.5);
@@ -96,7 +96,7 @@ export function fieldLayout(double, mons) {
     if (!who) { out.mons[position] = { kind: 'normal', centre: foot, zoom: 1, move: [0, 0], depth: foot[1] }; continue; }
     if (mons[position].giant) {
       const spot = giantSpot(double, who, side), zoom = giantZoom(double, who, side, box.right - box.left, foot[1] - box.top);
-      // my giant is in front of everything, the foe's behind everything (rule 5)
+      // my giant is in front of everything, the foe's behind everything
       out.mons[position] = { kind: 'giant', centre: foot, zoom, move: [spot.x - foot[0], spot.feet - foot[1]], depth: side === 'player' ? Infinity : -Infinity };
     } else if (middles.includes(position)) {
       const [x, y] = axisPoint(tOf(position), LIFT);
@@ -114,7 +114,7 @@ export const mapPoint = (t, [x, y]) => [t.centre[0] + (x - t.centre[0]) * t.zoom
 
 export const QUAD_FIT = Object.freeze({ width: 64, height: 50 });
 export const QUAD_GIANT = 60;
-export const QUAD_BOSS = Object.freeze({ width: 116 * 0.85, height: 112 * 0.85 }); // x0.85 of the spec's 116x112, foot (262,80)
+export const QUAD_BOSS = Object.freeze({ width: 116 * 0.85, height: 112 * 0.85 }); // x0.85 of 116x112, foot (262,80)
 const QUAD_BOX = Object.freeze({ x: 1, step: 80, y: 109 });
 const QUAD_BASE = 40;
 
@@ -162,7 +162,7 @@ export function quadLayout(mons) {
   return out;
 }
 
-/** Thin boxes of ours, left to right in slot order (spec 6-1) */
+/** Thin boxes of ours, left to right in slot order */
 export function quadSpots(positions) {
   const spots = {};
   for (const p of positions) {

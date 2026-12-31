@@ -55,6 +55,16 @@ const resultOf = (table, tagKey, blockKey) => { const meta = table.meta?.[tagKey
 
 const endSource = (blockKey, message, index, n, body) => hashKey(`end:${blockKey}:${messageId(message, index)}:${n}:${String(body ?? '').trim()}`);
 
+const plains = new WeakMap();
+
+function isPlain(message) {
+  const data = message?.data, kept = message && plains.get(message);
+  if (kept && kept.data === data) return kept.plain;
+  const plain = !/pkb/i.test(String(data ?? ''));
+  if (message) plains.set(message, { data, plain });
+  return plain;
+}
+
 export function surveyBattles(chat, table = readTable(chat)) {
   const battles = new Map();
   const order = [];
@@ -64,6 +74,7 @@ export function surveyBattles(chat, table = readTable(chat)) {
   // Marks on block messages (open, discarded), and per key its openedAt marks and its last result tag
   const open = new Set(), discarded = new Set(), openedAt = new Map(), lastResult = new Map();
   messages.forEach((message, index) => {
+    if (isPlain(message)) return;
     const text = message?.data ?? '';
     for (const mark of findMarks(text)) {
       if (mark.kind === MARK.open) open.add(mark.key);
@@ -91,9 +102,10 @@ export function surveyBattles(chat, table = readTable(chat)) {
   const readAt = rulesAt(chat);
   messages.forEach((message, index) => {
     const text = message?.data ?? '';
+    if (isPlain(message) && !(openings.size && openings.has(spot(index, text.length)))) return;
     const opened = start => openings.get(spot(index, start));
-    const blocks = findBlocks(text, readAt(index));
     const anchored = opened(text.length);
+    const blocks = findBlocks(text, readAt(index));
     const events = [
       ...battlesFromBlocks(blocks, messageId(message, index)).map(b => ({ ...b, type: 'battle' })),
       ...blocks.filter(b => b.kind === 'end').map((b, n) => ({ ...b, type: 'end', n })),
@@ -148,8 +160,8 @@ export function surveyBattles(chat, table = readTable(chat)) {
 
 function openingsOf(messages, { open, openedAt, lastResult, attempt, spot }) {
   const openings = new Map();
-  const ids = new Map(messages.map((m, i) => [messageId(m, i), i]));
-  const endOf = id => { const i = ids.get(id); return i === undefined ? undefined : spot(i, String(messages[i]?.data ?? '').length); };
+  let ids = null;
+  const endOf = id => { const i = (ids ??= new Map(messages.map((m, n) => [messageId(m, n), n]))).get(id); return i === undefined ? undefined : spot(i, String(messages[i]?.data ?? '').length); };
   for (const [key, marks] of openedAt) {
     const result = lastResult.get(key);
     for (const at of marks) if (result !== undefined && at < result) openings.set(at, { key, attempt: false });

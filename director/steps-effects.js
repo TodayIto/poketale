@@ -190,7 +190,7 @@ export function createEffects({ battle, view, names, warn, ledger, lang = DEFAUL
     }
     if (bar && !event.tag?.effects?.some(e => e.id === bar.by.id && e.uid === bar.by.uid)) await hideBar();
   }
-  /** order.js cues: R4 doll steps aside / returns, R3 endured text */
+  /** order.js cues: the doll steps aside / returns, endured text */
   async function cue({ cue: kind, move, event }) {
     if (kind === 'survive') return surviveMessage(event);
     const user = ledger.pokemon.get(uidOf(move, move.args[0])), side = positionOf(move.args[0]);
@@ -576,7 +576,7 @@ export function createEffects({ battle, view, names, warn, ledger, lang = DEFAUL
       return true;
     }
     switch (item) {
-    case 'focussash': return true; // R3: text after that hit's HP (order.js survive cue)
+    case 'focussash': return true; // text after that hit's HP (order.js survive cue)
     case 'airballoon': await say('own.airBalloonPopped', v); return true;
     case 'micleberry': return true;
     }

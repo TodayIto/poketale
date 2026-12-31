@@ -253,7 +253,7 @@ for (const kind of kinds) {
   if (!missing[kind].length) lines.push('없음.');
 }
 lines.push('', `## 애니메이션 없는 기술 ${noAnims.length}개 (실전 ${noAnims.filter(e => e.isNonstandard === null).length}개)`, '',
-  'T03은 아래 기술의 `anim: null`을 공통 대체 연출로 처리한다.', '');
+  '아래 기술의 `anim: null`은 공통 대체 연출로 처리한다.', '');
 for (const entry of noAnims) lines.push(`- \`${entry.id}\` — ${entry.name} (${entry.isNonstandard ?? '실전'})`);
 lines.push('', '## 플러그인 엔진에 없는 ID', '', '`sim: false`는 Showdown 원본 champions 모드에서 같은 ID를 찾지 못했다는 뜻이다. 효과·세대별 사용 가능성까지 비교하지 않는다.', '');
 for (const kind of kinds) {

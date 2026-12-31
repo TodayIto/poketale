@@ -41,7 +41,7 @@ export function expText(key, values = {}, { keepCodes = false, lang = DEFAULT_LA
   return keepCodes ? result : result.replace(/@[ds]\{[^}]*\}/g, '');
 }
 
-/** One move slot for the learn-move screen (view-api.md LearnMoveOption) */
+/** One move slot for the learn-move screen (LearnMoveOption) */
 export function learnMoveOption(battle, names, id, pp, maxpp, lang = DEFAULT_LANG) {
   const phrases = requireExpText(lang);
   const move = battle.dex.moves.get(id);
@@ -197,7 +197,7 @@ export function createExpSteps({ battle, view, names, warn, ledger = createLedge
       const stats = JSON.parse(json), next = { hp: stats.maxhp, ...Object.fromEntries(NON_HP_STATS.map(s => [s, stats[s]])) };
       const prev = mergedFrom.get(uid) ?? record?.stats ?? next;
       if (record) { record.stats = next; record.level = Number(level); }
-      if (event.merged) { mergedFrom.set(uid, prev); return; } // intermediate level (R5)
+      if (event.merged) { mergedFrom.set(uid, prev); return; } // intermediate level
       mergedFrom.delete(uid);
       await showLevelUp(ident, uid, Number(level), stats, prev);
       return;

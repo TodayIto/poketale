@@ -108,7 +108,6 @@ if (BATTLE_ENTRY_011.split('\nplace: place\n').length !== 2 || BATTLE_ENTRY_011.
 
 export const RANK_LINE_011 = '- rank: boss for Gym Leaders, Elite Four members, Champions, and other climactic battles; otherwise normal.';
 const RANK_LINE_016 = '- rank: boss for Gym Leaders, Elite Four members, Champions, and other climactic battles, including a legendary or other special wild Pokémon; otherwise normal.';
-// Confirmed 028 (dev/ai-text 58890f65).
 export const BATTLE_RANK_LINE = "- rank: boss for Gym Leaders, Elite Four members, Champions, {{user}}'s rival, the leader of the villains behind the current trouble, the opponent in a tournament final, and a legendary or other special wild Pokémon, such as a Titan or a Totem Pokémon. elite for an opponent clearly a cut above the others around it: a Trainer such as an Ace Trainer, a trial captain, a tournament contender or a villain team's admin under a leader, or a wild Pokémon such as an Alpha. Everyone else is normal.";
 if (BATTLE_ENTRY_011.split(`\n${RANK_LINE_011}\n`).length !== 2) throw new Error('BATTLE_ENTRY_011: no single rank line');
 

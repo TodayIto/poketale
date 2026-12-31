@@ -103,7 +103,7 @@ export class BattleInfo {
     if (!this.frame) return;
     if (this.red) { setColorMatrix(this.frame, null); this.frame.setTint(RED_TINT); return; }
     this.frame.clearTint();
-    setColorMatrix(this.frame, this.partner ? PARTNER_TINT : null); // a raid partner's thin box: green (red wins - spec 6-4 3)
+    setColorMatrix(this.frame, this.partner ? PARTNER_TINT : null); // a raid partner's thin box: green (red wins)
   }
 
   setPartner(on) { this.partner = !!on; this.setRed(this.red); }

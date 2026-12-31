@@ -14,7 +14,6 @@ export const IMPORT_AI_RECENT_MAX = 100;
 export const importAiRecent = value => (typeof value === 'number' && Number.isFinite(value)
   ? Math.min(IMPORT_AI_RECENT_MAX, Math.max(IMPORT_AI_RECENT_MIN, Math.round(value))) : IMPORT_AI_RECENT);
 
-// Confirmed AI text - word for word
 export const IMPORT_AI_INTRO = `You read a Pokémon story and write down the Pokémon {{user}} owns now. Write no story text.
 Write only what the story shows. Do not invent Pokémon the story never mentioned.`;
 

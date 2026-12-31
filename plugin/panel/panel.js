@@ -16,6 +16,7 @@ import { dexHome, preStoryRegions } from '../../story/dex.mjs';
 import { storyMentions } from '../../story/dex-mentions.mjs';
 import { sceneNow } from '../../story/scene-now.mjs';
 import { mapNow } from '../../story/map.mjs';
+import { listenerGroup } from '../listeners.js';
 import { belowSheet } from './host-bar.js'; // the host's chat input bar: the sheet stops above it
 import { chatRoom } from './chat-room.js'; // the room right of the host's chat text: the folded tabs fit into it
 
@@ -192,10 +193,10 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
   };
   const barLeave = () => clearDwell();
 
-  async function hoverBar(element, hit) {
+  async function hoverBar(heard, element, hit) {
     if (hit.t !== 'bar' || !ways().hover) return;
-    await element.addEventListener('pointerenter', barEnter);
-    await element.addEventListener('pointerleave', barLeave);
+    await heard.add(element, 'pointerenter', barEnter);
+    await heard.add(element, 'pointerleave', barLeave);
   }
 
   const hoverBeat = (box, hit) => box === tabsBox && hit.t !== 'bar' && hoverOpen && Date.now() - hoverAt < HOVER_SETTLE;
@@ -385,7 +386,20 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
     shown.states = key;
   }
 
-  async function fill(box, html, hits) {
+  const listeningIn = new Map();
+
+  function refilled(place) {
+    const before = [...listeningIn].filter(([name]) => name === place || name.startsWith(`${place}.`));
+    for (const [name] of before) listeningIn.delete(name);
+    const heard = listenerGroup();
+    listeningIn.set(place, heard);
+    return { heard, done: () => { for (const [, group] of before) group.clear(); } };
+  }
+  async function fill(place, box, html, hits) {
+    const { heard, done } = refilled(place);
+    try { await bindIn(heard, box, html, hits); } finally { done(); }
+  }
+  async function bindIn(heard, box, html, hits) {
     await box.setInnerHTML(html);
     const list = await box.querySelectorAll('.x-risu-pkbp-hit');
     const n = await list.length();
@@ -405,14 +419,14 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
         };
         if (hit.t === 'blank') return [element, listener];
         if (hit.hold) {
-          await element.addEventListener('pointerdown', event => { if (swipedJust() || stopped) return; took(event); startHold(hit); });
+          await heard.add(element, 'pointerdown', event => { if (swipedJust() || stopped) return; took(event); startHold(hit); });
           // a click with no pointer before it (the keyboard) steps once
-          await element.addEventListener('click', event => { took(event); if (Date.now() - heldAt > ECHO_MS * 3) press(hit).catch(error => console.warn('[poke-battle] 패널', error)); });
+          await heard.add(element, 'click', event => { took(event); if (Date.now() - heldAt > ECHO_MS * 3) press(hit).catch(error => console.warn('[poke-battle] 패널', error)); });
           return null;
         }
         if (hit.bar) {
 
-          await element.addEventListener('click', event => {
+          await heard.add(element, 'click', event => {
             took(event);
             element.getBoundingClientRect().then(r => {
               const v = barValue(event?.clientX - r?.left, r?.width, hit.bar);
@@ -422,8 +436,8 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
           });
           return null;
         }
-        await element.addEventListener('click', listener);
-        await hoverBar(element, hit);
+        await heard.add(element, 'click', listener);
+        await hoverBar(heard, element, hit);
         return null;
       }));
       for (const one of bound) {
@@ -436,7 +450,7 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
     const owned = await own.length();
     for (let i = 0; i < owned; i++) {
       const element = await own.at(i);
-      if ((await element.getClassName()).split(' ').includes(OWN_CLASS)) await element.addEventListener('click', took);
+      if ((await element.getClassName()).split(' ').includes(OWN_CLASS)) await heard.add(element, 'click', took);
     }
 
     const swipes = await box.querySelectorAll('.x-risu-pkbp-swipe');
@@ -446,8 +460,8 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
       const name = await element.getClassName();
       const prev = hits[Number(name.match(/x-risu-pkbp-sp(\d+)/)?.[1])], next = hits[Number(name.match(/x-risu-pkbp-sn(\d+)/)?.[1])];
       if (!prev || !next) continue;
-      await element.addEventListener('pointerdown', ({ clientX, clientY }) => { swipeFrom = { x: clientX, y: clientY }; });
-      await element.addEventListener('pointerup', ({ clientX, clientY }) => {
+      await heard.add(element, 'pointerdown', ({ clientX, clientY }) => { swipeFrom = { x: clientX, y: clientY }; });
+      await heard.add(element, 'pointerup', ({ clientX, clientY }) => {
         const from = swipeFrom;
         swipeFrom = null;
         const dx = clientX - from?.x, dy = clientY - from?.y;
@@ -462,10 +476,10 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
     for (let i = 0; i < passed; i++) {
       const element = await passes.at(i);
       const hit = hits[Number((await element.getClassName()).match(/x-risu-pkbp-hv(\d+)/)?.[1])];
-      if (hit) await element.addEventListener('pointerenter', () => { press(hit, { hover: true }).catch(error => console.warn('[poke-battle] 패널', error)); });
+      if (hit) await heard.add(element, 'pointerenter', () => { press(hit, { hover: true }).catch(error => console.warn('[poke-battle] 패널', error)); });
     }
 
-    for (const [element, listener] of blanks) await element.addEventListener('click', listener);
+    for (const [element, listener] of blanks) await heard.add(element, 'click', listener);
   }
 
   async function fillSlots(view) {
@@ -473,7 +487,7 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
       if (shown.slots?.[name] === html) continue;
       const list = await sheetBox.querySelectorAll(`.${name}`);
       if (!(await list.length())) return false;
-      await fill(await list.at(0), html, view.hits);
+      await fill(`sheet.${name}`, await list.at(0), html, view.hits);
     }
     return true;
   }
@@ -509,7 +523,7 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
     if (stopped) return;
     if (!now?.show) {
 
-      if (shown.tabs) { await tabsBox.setInnerHTML(''); shown.tabs = ''; }
+      if (shown.tabs) { await tabsBox.setInnerHTML(''); shown.tabs = ''; listeningIn.get('tabs')?.clear(); listeningIn.delete('tabs'); }
       mapOff(); listenOutside(false); endHover(); listenHover(false); listenLift(false);
       return setStates([PANEL_STATES.gone]);
     }
@@ -523,7 +537,7 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
     const states = [view.open && PANEL_STATES.open, view.locked && PANEL_STATES.locked, view.gathered && PANEL_STATES.gathered].filter(Boolean);
 
     if (view.open && view.sheet !== shown.sheet) {
-      if (!(view.base !== null && view.base === shown.base && await fillSlots(view))) await fill(sheetBox, view.sheet, view.hits);
+      if (!(view.base !== null && view.base === shown.base && await fillSlots(view))) await fill('sheet', sheetBox, view.sheet, view.hits);
       shown.sheet = view.sheet; shown.base = view.base; shown.slots = view.slots;
     }
 
@@ -532,7 +546,7 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
       if (art !== shown.art) { await artBox.setInnerHTML(sheetArt(art)); shown.art = art; }
     }
 
-    if (view.tabs !== shown.tabs) { await fill(tabsBox, view.tabs, view.hits); shown.tabs = view.tabs; }
+    if (view.tabs !== shown.tabs) { await fill('tabs', tabsBox, view.tabs, view.hits); shown.tabs = view.tabs; }
 
     const onMap = !!(view.open && view.mapSlot && now.map && mapWindow);
     if (onMap) {
@@ -618,6 +632,7 @@ export async function startPanel({ doc, read, queueAction, screens, changes = ()
       mapWindow.retry();
       ui = { ...ui, sub: 'map' };
       now.map = { ...now.map, failed: false };
+      lastSig = null; // failing again is shown again
       return void await draw();
     }
     if (hit.t === 'mapRegions') return void mapWindow?.toggleRegions();   // the region menu opens in the map window

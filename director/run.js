@@ -27,7 +27,7 @@ export function createRun({ sim, battle, names, wild, lang = DEFAULT_LANG }) {
   }
 
   return {
-    /** "Run" in this turn's command menu (view-api.md RunOption) */
+    /** "Run" in this turn's command menu (RunOption) */
     menu() {
       const check = checkRun(battle);
 

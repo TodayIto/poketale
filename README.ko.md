@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img alt="PokéTale 1.0.0" src="https://img.shields.io/badge/Pok%C3%A9Tale-1.0.0-df334b"></a>
+  <a href="CHANGELOG.md"><img alt="PokéTale 1.0.1" src="https://img.shields.io/badge/Pok%C3%A9Tale-1.0.1-df334b"></a>
   <img alt="RisuAI Plugin API 3.0" src="https://img.shields.io/badge/RisuAI-API%203.0-1b65bd">
   <a href="LICENSE"><img alt="AGPL-3.0-only" src="https://img.shields.io/badge/License-AGPL--3.0--only-19365d"></a>
 </p>
