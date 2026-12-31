@@ -2,15 +2,15 @@
 
 Version links open the corresponding public commits. Dates are in UTC.
 
-## 1.0.1 — 2026-12-31
+## [1.0.1](https://github.com/TodayIto/poketale/commit/44f651b4b10efc2c8a75298517c486387586f462) — 2026-12-31
 
-- Long chats and chats with many Pokémon use much less memory. On a PC, peak memory dropped from about 1.3 GB to 0.6 GB when opening a chat with 4,000 messages, and from about 1.4 GB to 0.5 GB when opening a chat with 100 Pokémon.
-- The panel no longer builds up memory with long use. Map pictures are loaded only while they are shown.
-- **Battle style** (**Set** or **Switch**) now follows the setting at the start of a battle, even if you change it after the battle card appears. **Retry** works the same way. Battles already in progress are unchanged.
-- If the map download fails again, the message and **Try again** stay on screen.
-- Fixed Pokémon generations going wrong after **Turn Map Off**. Chats saved with the wrong generation while the map was on are corrected the next time they save.
+- Reduced peak memory use in long chats and chats with many Pokémon. In a simulated RisuAI session on desktop Chromium, opening a 4,000-message chat took 570 MB (down from 1,312 MB). Opening a chat with 100 Pokémon took 500 MB (down from 1,426 MB).
+- Fixed a memory leak when switching panels. **Summary**, **Pokémon-Amie** and other screens opened from the panel now follow your **Quality** setting.
+- In single battles against trainers, you can change **Battle style** (**Set** or **Switch**) after the battle card appears. The setting takes effect when you start the battle or choose **Retry**. Battles in progress keep their original setting.
+- Map images now load into memory when you open each map. If an image fails to load, reopening the map triggers another attempt. The error message and **Try again** button remain available after repeated download failures.
+- Fixed an issue that could record the wrong generation for a Pokémon encounter after you turned off the map. In chats with the map enabled, the next save also corrects affected records.
 
-**Upgrading from 1.0.0** — Keep playing with your existing saves. Chats played on 1.0.1 still open on 1.0.0 if you go back. The plugin file is about 0.5 MB larger than 1.0.0.
+**Upgrading from 1.0.0** — Keep playing with your existing saves. Chats saved in 1.0.1 still open in 1.0.0. The plugin file is about 0.5 MB larger than in 1.0.0.
 
 ## [1.0.0](https://github.com/TodayIto/poketale/commit/07dab84b4f8fb2b1ddc5af60b4d764e0b9ba87b7) — 2026-12-30
 
